@@ -64,6 +64,9 @@ lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
 const colliders: THREE.Box3[] = [];
 const interactables: RoomInteractable[] = [];
 const room = createRoom(scene, colliders, interactables);
+// Interactable geometry is static after room creation; cache it instead of rebuilding arrays every frame.
+const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
+const centerScreen = new THREE.Vector2(0, 0);
 applyDailyRoomChanges(scene, state.day);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead } = room;
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
@@ -638,11 +641,9 @@ function choose(value: 'help' | 'leave') {
   beginStory();
 }
 function updateTarget() {
-  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-  // Raycast every registered part of each interactable, then use the full scene
-  // only for occlusion so walls and unrelated furniture still block selection.
-  const targetObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
-  const targetHit = raycaster.intersectObjects(targetObjects, true)[0];
+  raycaster.setFromCamera(centerScreen, camera);
+  // Reuse the cached interactable list; only the scene occlusion check is dynamic.
+  const targetHit = raycaster.intersectObjects(targetRaycastObjects, true)[0];
   if (!targetHit) {
     currentTarget = null;
   } else {

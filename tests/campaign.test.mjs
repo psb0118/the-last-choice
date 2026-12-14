@@ -110,3 +110,13 @@ test('ending evaluation combines final choice with the full run history', async(
  assert.equal(getEndingPresentation('truth').title,'진실 엔딩');
  assert.notEqual(getEndingPresentation('stay').description,getEndingPresentation('escape').description);
 });
+
+
+test('render loop reuses cached interactable raycast objects and center pointer', async()=>{
+ const fs=await import('node:fs/promises');
+ const source=await fs.readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(source,/const targetRaycastObjects = interactables\.flatMap/);
+ assert.match(source,/const centerScreen = new THREE\.Vector2\(0, 0\)/);
+ assert.match(source,/raycaster\.setFromCamera\(centerScreen, camera\)/);
+ assert.doesNotMatch(source,/const targetObjects = interactables\.flatMap/);
+});
