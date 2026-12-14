@@ -411,7 +411,7 @@ const storyChapters = [
 ];
 function renderStory() {
  const chapter=storyChapters[storyStep];
- ui.storyEyebrow.textContent=chapter.chapter; ui.storyTitle.textContent=chapter.title; ui.storyCopy.textContent=chapter.body(); ui.storyOptions.innerHTML='';
+ ui.storyEyebrow.textContent=chapter.chapter; ui.storyTitle.textContent=chapter.title; ui.storyCopy.textContent=chapter.body; ui.storyOptions.innerHTML='';
  const add=(label:string, value:StoryChoice, secondary=false)=>{const b=document.createElement('button');b.textContent=label;if(secondary)b.classList.add('secondary');b.addEventListener('click',()=>{
   if (value === 'truth' || value === 'hide') {
    state.storyChoices.push(value);
