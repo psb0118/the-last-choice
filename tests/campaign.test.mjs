@@ -221,3 +221,17 @@ test('NPC gaze response is camera-aligned, smooth, and allocation-free in the re
  assert.ok(source.includes('figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend)'));
  assert.ok(source.includes('const gazeHeadTilt = gazeAlignment > 0.78'));
 });
+
+
+test('NPC behavior changes after sustained gaze and recorded archive discoveries',async()=>{
+ const {getNpcBehavior}=await import('../src/story.ts');
+ const brief=getNpcBehavior(900,false);
+ assert.equal(brief.avoidGaze,false);
+ assert.equal(brief.evidenceCaution,false);
+ const watched=getNpcBehavior(2400,false);
+ assert.equal(watched.avoidGaze,true);
+ assert.equal(watched.gazeYawOffset,0.52);
+ const discovered=getNpcBehavior(900,true);
+ assert.equal(discovered.evidenceCaution,true);
+ assert.equal(discovered.distanceOffset,0.16);
+});

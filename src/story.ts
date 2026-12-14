@@ -179,3 +179,22 @@ export function getEndingPresentation(ending: Exclude<StoryEnding, null>) {
     creditLine: '밖으로 나왔지만, 모든 질문에 답한 것은 아니다.'
   };
 }
+
+
+export type NpcBehavior = {
+  avoidGaze: boolean;
+  evidenceCaution: boolean;
+  gazeYawOffset: number;
+  distanceOffset: number;
+};
+
+/** The visitor reacts to sustained attention and to the player's recorded discoveries. */
+export function getNpcBehavior(gazeDurationMs: number, hasArchiveEvidence: boolean): NpcBehavior {
+  const avoidGaze = Number.isFinite(gazeDurationMs) && gazeDurationMs >= 2200;
+  return {
+    avoidGaze,
+    evidenceCaution: hasArchiveEvidence,
+    gazeYawOffset: avoidGaze ? 0.52 : 0,
+    distanceOffset: hasArchiveEvidence ? 0.16 : 0
+  };
+}
