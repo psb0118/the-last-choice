@@ -319,3 +319,19 @@ test('NPC reacts differently to sprinting, sudden stops, and repeated inspection
  const neutral=getNpcActionReaction(false,false,false,0);
  assert.deepEqual(neutral,{bodyTilt:0,armTilt:0,headTilt:0,distanceOffset:0});
 });
+
+
+test('NPC final conversation recalls the player\'s observed movement and inspection habits', async () => {
+  const {getNpcActionMemory}=await import('../src/story.ts');
+  assert.match(getNpcActionMemory(3,0,0).actionLine,/서둘러 지나갈/);
+  assert.match(getNpcActionMemory(0,3,0).actionLine,/갑자기 멈추곤/);
+  assert.match(getNpcActionMemory(0,0,8).actionLine,/여러 번 확인/);
+  assert.match(getNpcActionMemory(0,0,3).actionLine,/꼼꼼히 살폈어/);
+  assert.match(getNpcActionMemory(0,0,0).actionLine,/천천히 주변/);
+  const {readFile}=await import('node:fs/promises');
+  const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  assert.match(source,/npcSprintCount \+= 1/);
+  assert.match(source,/npcStopCount \+= 1/);
+  assert.match(source,/npcInspectionCount \+= 1/);
+  assert.match(source,/actionMemory\.actionLine/);
+});

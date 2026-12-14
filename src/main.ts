@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -105,6 +105,10 @@ let npcInspectReactionUntil = 0;
 let npcLastInspectAt = Number.NEGATIVE_INFINITY;
 let npcRecentInspectCount = 0;
 let npcIsSprinting = false;
+let npcWasSprinting = false;
+let npcSprintCount = 0;
+let npcStopCount = 0;
+let npcInspectionCount = 0;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -283,6 +287,7 @@ function animateDrawer() {
 }
 function inspect(target: typeof interactables[number]) {
   const inspectNow = performance.now();
+  if (target.action !== 'choice' && target.action !== 'puzzle' && target.action !== 'sleep') npcInspectionCount += 1;
   npcRecentInspectCount = inspectNow - npcLastInspectAt < 12000 ? Math.min(5, npcRecentInspectCount + 1) : 1;
   npcLastInspectAt = inspectNow;
   npcInspectReactionUntil = inspectNow + 1800;
@@ -529,6 +534,7 @@ let storyStep = state.storyStep;
 function renderStory() {
   const step=state.storyStep;
   const memory=getNpcMemory(state);
+  const actionMemory=getNpcActionMemory(npcSprintCount,npcStopCount,npcInspectionCount);
   // The visitor's silhouette quietly reflects the accumulated relationship.
   // The visitor's distance and posture respond to the relationship, with a smooth in-scene transition.
   npcMoodActive = true;
@@ -574,7 +580,7 @@ function renderStory() {
   if(step===0){
     body += `\n\n${memory.openingLine}\n${memory.choiceLine}\n${memory.evidenceLine}`;
   } else if(step===1){
-    body += `\n\n${memory.attentionLine}\n${memory.lastChoiceLine}\n${memory.recordLine}`;
+    body += `\n\n${memory.attentionLine}\n${memory.lastChoiceLine}\n${memory.recordLine}\n${actionMemory.actionLine}`;
   } else {
     body += `\n\n${memory.finalLine}`;
   }
@@ -714,7 +720,9 @@ function tick(time: number) {
   if (gameActive && locked && modal.getActive() === 'none' && !paused && !inspecting && !choosing && time > cinematicUntil) {
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
     npcIsSprinting = actuallyMoved && keys.has('ShiftLeft');
-    if (wasMoving && !actuallyMoved) npcStopReactionUntil = time + 1050;
+    if (npcIsSprinting && !npcWasSprinting) npcSprintCount += 1;
+    if (wasMoving && !actuallyMoved) { npcStopReactionUntil = time + 1050; npcStopCount += 1; }
+    npcWasSprinting = npcIsSprinting;
     if (actuallyMoved) {
       if (footstepEchoTimer) { window.clearTimeout(footstepEchoTimer); footstepEchoTimer = 0; }
       footstepAccumulator += dt;
