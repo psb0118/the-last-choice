@@ -46,7 +46,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
 scene.fog = new THREE.FogExp2(0x090b10, 0.045);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 80);
-camera.position.set(0, 1.65, 3.7);
+camera.position.set(0, 1.65, 3.35);
 // Low-spec laptop profile: reduce GPU load and memory bandwidth.
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
@@ -230,9 +230,11 @@ function tick(time: number) {
     const right = new THREE.Vector3().crossVectors(forward, camera.up);
     const move = forward.multiplyScalar(-direction.z).add(right.multiplyScalar(direction.x)).multiplyScalar(speed * dt);
     const nx = camera.position.x + move.x, nz = camera.position.z + move.z;
+    const oldX = camera.position.x, oldZ = camera.position.z;
     if (canMoveTo(nx, camera.position.z)) camera.position.x = nx;
     if (canMoveTo(camera.position.x, nz)) camera.position.z = nz;
-    camera.position.y = 1.65 + Math.sin(time * .008) * (move.length() > 0 ? .018 : .004);
+    const actuallyMoved = Math.abs(camera.position.x - oldX) + Math.abs(camera.position.z - oldZ) > 0.0001;
+    camera.position.y = 1.65 + Math.sin(time * .008) * (actuallyMoved ? .018 : .004);
     updateTarget();
   }
   // Gentle irregular lamp flicker keeps the room alive without flashing.
