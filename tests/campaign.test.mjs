@@ -301,3 +301,21 @@ test('NPC briefly remembers the last visible bearing when the player circles beh
  assert.match(source,/npcLastKnownWorldYaw/);
  assert.match(source,/time - npcLastKnownAt/);
 });
+
+
+test('NPC reacts differently to sprinting, sudden stops, and repeated inspection', async () => {
+ const {getNpcActionReaction}=await import('../src/story.ts');
+ const sprint=getNpcActionReaction(true,false,false,0);
+ assert.ok(sprint.bodyTilt>0);
+ assert.ok(sprint.distanceOffset>0);
+ const stop=getNpcActionReaction(false,true,false,0);
+ assert.ok(stop.headTilt>0);
+ assert.equal(stop.distanceOffset,0);
+ const inspect=getNpcActionReaction(false,false,true,1);
+ const repeated=getNpcActionReaction(false,false,true,4);
+ assert.ok(inspect.headTilt<0);
+ assert.ok(repeated.distanceOffset>inspect.distanceOffset);
+ assert.ok(Math.abs(repeated.armTilt)>Math.abs(inspect.armTilt));
+ const neutral=getNpcActionReaction(false,false,false,0);
+ assert.deepEqual(neutral,{bodyTilt:0,armTilt:0,headTilt:0,distanceOffset:0});
+});

@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -100,6 +100,11 @@ let npcAvoidGazeOffset = 0.52;
 let npcProximityActive = false;
 let npcLastKnownWorldYaw = 0;
 let npcLastKnownAt = Number.NEGATIVE_INFINITY;
+let npcStopReactionUntil = 0;
+let npcInspectReactionUntil = 0;
+let npcLastInspectAt = Number.NEGATIVE_INFINITY;
+let npcRecentInspectCount = 0;
+let npcIsSprinting = false;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -277,6 +282,10 @@ function animateDrawer() {
   requestAnimationFrame(step);
 }
 function inspect(target: typeof interactables[number]) {
+  const inspectNow = performance.now();
+  npcRecentInspectCount = inspectNow - npcLastInspectAt < 12000 ? Math.min(5, npcRecentInspectCount + 1) : 1;
+  npcLastInspectAt = inspectNow;
+  npcInspectReactionUntil = inspectNow + 1800;
   if (target.id === 'desk-drawer') animateDrawer();
   if (target.action === 'choice') { openChoice(); return; }
   if (target.action === 'puzzle') { openPuzzle(); return; }
@@ -704,6 +713,8 @@ function tick(time: number) {
   const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
   if (gameActive && locked && modal.getActive() === 'none' && !paused && !inspecting && !choosing && time > cinematicUntil) {
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
+    npcIsSprinting = actuallyMoved && keys.has('ShiftLeft');
+    if (wasMoving && !actuallyMoved) npcStopReactionUntil = time + 1050;
     if (actuallyMoved) {
       if (footstepEchoTimer) { window.clearTimeout(footstepEchoTimer); footstepEchoTimer = 0; }
       footstepAccumulator += dt;
@@ -778,10 +789,17 @@ function tick(time: number) {
     npcProximityActive = proximity.retreating;
     let targetX = outsideFigureStartX;
     let targetZ = outsideFigureStartZ;
-    if (proximity.retreating && distance > 0.001) {
+    const actionReaction = getNpcActionReaction(
+      npcIsSprinting,
+      time < npcStopReactionUntil,
+      time < npcInspectReactionUntil,
+      npcRecentInspectCount
+    );
+    const actionDistance = proximity.retreatDistance + actionReaction.distanceOffset;
+    if ((proximity.retreating || actionDistance > 0) && distance > 0.001) {
       npcAwayDirection.set(dx / distance, 0, dz / distance);
-      targetX += npcAwayDirection.x * proximity.retreatDistance;
-      targetZ += npcAwayDirection.z * proximity.retreatDistance;
+      targetX += npcAwayDirection.x * actionDistance;
+      targetZ += npcAwayDirection.z * actionDistance;
     }
     const proximityBlend = Math.min(1, dt * 1.35);
     outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, targetX, proximityBlend);
@@ -811,7 +829,9 @@ function tick(time: number) {
     figureArms.rotation.y = THREE.MathUtils.lerp(figureArms.rotation.y, tracking.torsoYaw * 0.55, Math.min(1, dt * 1.2));
     const trackedHeadYaw = tracking.remembering || tracking.bodyYaw !== 0 ? tracking.headYaw : retreatYaw;
     figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, trackedHeadYaw, proximityBlend);
-    figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, proximity.retreating ? 0.035 : 0, proximityBlend);
+    figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, actionReaction.bodyTilt + (proximity.retreating ? 0.035 : 0), proximityBlend);
+    figureArms.rotation.z = THREE.MathUtils.lerp(figureArms.rotation.z, actionReaction.armTilt, proximityBlend);
+    figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, npcTargetHeadTilt + actionReaction.headTilt, proximityBlend);
   }
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);

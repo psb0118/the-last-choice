@@ -275,3 +275,37 @@ export function getNpcRememberedTrackingPose(
 
   return { bodyYaw, torsoYaw, headYaw, memoryYaw, remembering };
 }
+
+
+export type NpcActionReaction = {
+  bodyTilt: number;
+  armTilt: number;
+  headTilt: number;
+  distanceOffset: number;
+};
+
+/** Gives restrained physical feedback to the player's recent movement and investigation. */
+export function getNpcActionReaction(
+  sprinting: boolean,
+  stoppedRecently: boolean,
+  inspectingRecently: boolean,
+  repeatedInspections: number
+): NpcActionReaction {
+  const repeats = Number.isFinite(repeatedInspections) ? Math.max(0, Math.min(5, repeatedInspections)) : 0;
+  if (sprinting) {
+    return { bodyTilt: 0.065, armTilt: -0.11, headTilt: -0.075, distanceOffset: 0.2 };
+  }
+  if (inspectingRecently) {
+    const attention = Math.min(1, repeats / 3);
+    return {
+      bodyTilt: 0.018 + attention * 0.018,
+      armTilt: -0.035 - attention * 0.025,
+      headTilt: -0.035 - attention * 0.035,
+      distanceOffset: attention * 0.12
+    };
+  }
+  if (stoppedRecently) {
+    return { bodyTilt: -0.025, armTilt: 0.025, headTilt: 0.045, distanceOffset: 0 };
+  }
+  return { bodyTilt: 0, armTilt: 0, headTilt: 0, distanceOffset: 0 };
+}
