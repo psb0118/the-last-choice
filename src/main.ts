@@ -294,8 +294,7 @@ function showDayBriefing() {
         choiceButton.setAttribute('aria-pressed', String(selected));
       }
       ui.sleepAction.disabled=false;
-      ui.sleepCopy.textContent = ui.sleepCopy.textContent!.replace(/\\n\\n선택을 기록했다.*$/s, '');
-      ui.sleepCopy.textContent += '\n\n현재 선택: ${label}. 게임을 시작하기 전까지 다른 선택지를 눌러 변경할 수 있다.';
+      ui.sleepCopy.textContent = `${briefingText}\n\n현재 선택: ${label}. 게임을 시작하기 전까지 다른 선택지를 눌러 변경할 수 있다.`;
     });
     ui.dayChoices.append(button);
   };
