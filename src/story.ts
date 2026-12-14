@@ -1,4 +1,4 @@
-import type { StoryState, StoryEnding } from './state';
+import type { StoryState, StoryEnding } from './state.ts';
 
 export type StoryOption = 'truth' | 'hide' | 'escape' | 'stay';
 type Chapter = { chapter: string; title: string; body: (state: StoryState) => string };
