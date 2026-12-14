@@ -148,7 +148,7 @@ box('loose-floorboard-2', [1.1, .045, .13], [-.65, .025, -2.0], materials.wood, 
 
 // Bed, bedside table, lamp, framed photograph, clock, mirror and note.
 box('bed-frame', [2.5, .38, 3.1], [-2.25, .24, -.7], materials.wood);
-box('mattress', [2.38, .32, 2.95], [-2.25, .58, -.7], materials.cloth);
+const mattress = box('mattress', [2.38, .32, 2.95], [-2.25, .58, -.7], materials.cloth);
 box('pillow', [.85, .2, .55], [-2.25, .82, -1.7], materials.wall);
 box('nightstand', [.85, .9, .8], [-2.45, .45, -2.7], materials.wood);
 const photo = box('photo-frame', [.72, .9, .08], [-2.45, 1.25, -2.25], materials.metal, false);
