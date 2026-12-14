@@ -92,6 +92,8 @@ let panelAudioSnapshot: { enabled: boolean; ambientEnabled: boolean } | null = n
 let nextClockTickAt = 0;
 let clockBeat = 0;
 let lightStressUntil = 0;
+// Smoothly crossfade between gameplay lighting and readable-panel lighting.
+let panelLightingBlend = 0;
 const audio = createGameAudio();
 const initialClueCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
 let environmentStage = initialClueCount >= 4 ? 2 : initialClueCount >= 2 ? 1 : 0;
@@ -694,18 +696,25 @@ function tick(time: number) {
     const targetFog = Math.min(0.036, dayFog + clueFog);
     scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, Math.min(1, dt * .65));
   }
-  const stressFlash = !panelOpen && time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
-  const slowPulse = !panelOpen && state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
+  const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
+  const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
   const stageLightAngle = environmentStage >= 2 ? 0.48 : 0.68;
-  const targetLightAngle = panelOpen ? 0.68 : Math.max(0.42, stageLightAngle - dayPressure * 0.08);
-  playerLight.angle = THREE.MathUtils.lerp(playerLight.angle, targetLightAngle, Math.min(1, dt * 2));
-  playerLight.intensity = panelOpen ? 24 - dayPressure * 4 : (24 - dayPressure * 4) * stressFlash * slowPulse;
+  const normalPlayerAngle = Math.max(0.42, stageLightAngle - dayPressure * 0.08);
+  const normalPlayerIntensity = (24 - dayPressure * 4) * stressFlash * slowPulse;
   const baseLampIntensity = 10 - dayPressure * 2.8;
-  lamp.intensity = panelOpen ? baseLampIntensity : baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  if (panelOpen) ceilingLamp.intensity = 4;
-  else if (environmentStage === 1) ceilingLamp.intensity = 4 + Math.sin(time * .013) * .18 + Math.sin(time * .037) * .08 + Math.sin(time * .0047) * .1;
-  else if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7 + Math.sin(time * .031) * .16;
-  hallwayLight.intensity = choiceDarkness || hallwayBlackout ? 0 : panelOpen ? 3.0 - dayPressure * 1.2 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
+  const normalLampIntensity = baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
+  const normalCeilingIntensity = environmentStage === 1
+    ? 4 + Math.sin(time * .013) * .18 + Math.sin(time * .037) * .08 + Math.sin(time * .0047) * .1
+    : environmentStage >= 2 ? 3.4 + Math.sin(time * .009) * .7 + Math.sin(time * .031) * .16 : 4;
+  const normalHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
+  panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
+  const blend = panelLightingBlend;
+  playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.68, blend);
+  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 24 - dayPressure * 4, blend);
+  lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, baseLampIntensity, blend);
+  ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 4, blend);
+  const readableHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : 3.0 - dayPressure * 1.2;
+  hallwayLight.intensity = THREE.MathUtils.lerp(normalHallwayIntensity, readableHallwayIntensity, blend);
 
   // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.
   if (state.day === 10) {
