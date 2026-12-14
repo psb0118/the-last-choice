@@ -199,6 +199,7 @@ void knob;
     figureHead,
     mirrorSilhouette,
     ceilingLamp,
-    hallwayLight
+    hallwayLight,
+    archivePresence
   };
 }

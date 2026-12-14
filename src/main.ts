@@ -64,7 +64,9 @@ const colliders: THREE.Box3[] = [];
 const interactables: RoomInteractable[] = [];
 const room = createRoom(scene, colliders, interactables);
 const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence } = room;
-let mirrorRevealAt = Number.POSITIVE_INFINITY;\nlet archiveEventDay = 0;\nlet archivePresenceUntil = 0;
+let mirrorRevealAt = Number.POSITIVE_INFINITY;
+let archiveEventDay = 0;
+let archivePresenceUntil = 0;
 let mirrorEventTriggered = false;
 
 const keys = new Set<string>();
