@@ -99,18 +99,33 @@ function pointLight(color: number, intensity: number, pos: [number, number, numb
   light.position.set(...pos); scene.add(light); return light;
 }
 
-// Bedroom shell and a short hallway beyond the open doorway.
+// Abandoned-house bedroom. The rear wall has a real doorway aligned with the hall.
 box('bedroom-floor', [8, .2, 8], [0, -.12, 0], materials.floor, false);
-box('back-wall', [8, 3.5, .2], [0, 1.65, -4], materials.wall);
+// Rear wall: two side sections and a lintel leave a 1.8 m wide, 2.8 m high opening.
+box('back-wall-left', [3.1, 3.5, .2], [-2.45, 1.65, -4], materials.wall);
+box('back-wall-right', [3.1, 3.5, .2], [2.45, 1.65, -4], materials.wall);
+box('back-wall-lintel', [1.8, .7, .2], [0, 3.05, -4], materials.wall);
 box('left-wall', [.2, 3.5, 8], [-4, 1.65, 0], materials.wall);
 box('right-wall', [.2, 3.5, 8], [4, 1.65, 0], materials.wall);
-box('front-left', [2.4, 3.5, .2], [-2.8, 1.65, 4], materials.wall);
-box('front-right', [2.4, 3.5, .2], [2.8, 1.65, 4], materials.wall);
+box('front-wall', [8, 3.5, .2], [0, 1.65, 4], materials.wall);
 box('ceiling', [8, .2, 8], [0, 3.4, 0], materials.dark, false);
 box('hall-floor', [3.2, .2, 8], [0, -.12, -8], materials.floor, false);
 box('hall-left', [.2, 3.5, 8], [-1.7, 1.65, -8], materials.wall);
 box('hall-right', [.2, 3.5, 8], [1.7, 1.65, -8], materials.wall);
 box('hall-end', [3.2, 3.5, .2], [0, 1.65, -12], materials.wall);
+// Worn timber door frame around the open passage.
+box('door-jamb-left', [.12, 2.85, .16], [-.96, 1.42, -3.88], materials.wood, false);
+box('door-jamb-right', [.12, 2.85, .16], [.96, 1.42, -3.88], materials.wood, false);
+box('door-header', [2.04, .14, .16], [0, 2.84, -3.88], materials.wood, false);
+// Cracked, stained plaster patches and old floorboards add age without blocking movement.
+const stainMat = new THREE.MeshStandardMaterial({ color: 0x39342f, roughness: 1 });
+const plasterMat = new THREE.MeshStandardMaterial({ color: 0x62594d, roughness: 1 });
+box('plaster-wear-left', [.72, 1.15, .025], [-3.82, 1.85, -1.1], stainMat, false);
+box('plaster-wear-right', [.95, .72, .025], [3.82, 2.25, 1.7], stainMat, false);
+box('plaster-patch-back', [1.2, .42, .025], [-2.55, 2.35, -3.87], plasterMat, false);
+box('old-rug', [2.4, .035, 2.0], [.75, .015, -.25], new THREE.MeshStandardMaterial({ color: 0x40352d, roughness: 1 }), false);
+box('loose-floorboard', [1.7, .045, .16], [.65, .025, 1.45], materials.wood, false);
+box('loose-floorboard-2', [1.1, .045, .13], [-.65, .025, -2.0], materials.wood, false);
 
 // Bed, bedside table, lamp, framed photograph, clock, mirror and note.
 box('bed-frame', [2.5, .38, 3.1], [-2.25, .24, -.7], materials.wood);
@@ -126,8 +141,12 @@ clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
 const hand = new THREE.Mesh(new THREE.BoxGeometry(.025, .24, .025), new THREE.MeshStandardMaterial({ color: 0x171717 }));
 hand.position.z = .055; hand.position.y = .08; clock.add(hand);
 addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에 멈춰 있다. 초침은 움직이지 않는데, 어딘가에서 똑딱이는 소리가 들린다.');
-const mirror = box('mirror', [.95, 1.55, .08], [3.82, 1.55, -.8], materials.glass, false);
-addInteractable(mirror, 'mirror', '흐릿한 거울', '거울 표면은 먼지로 뒤덮여 있다. 당신의 모습이 어렴풋이 비치지만, 움직임이 아주 조금 늦는 것 같다.');
+// A boarded window on the right wall replaces the mirror's old visual role.
+const windowFrame = box('window-frame', [.08, 1.55, 1.45], [3.82, 1.75, -.8], materials.wood, false);
+box('window-dark-glass', [.035, 1.32, 1.22], [3.77, 1.75, -.8], materials.glass, false);
+box('window-board-a', [.09, .13, 1.5], [3.72, 1.35, -.8], materials.wood, false);
+box('window-board-b', [.09, .13, 1.5], [3.72, 2.0, -.8], materials.wood, false);
+addInteractable(windowFrame, 'mirror', '못 박힌 창문', '창문은 오래된 판자로 막혀 있다. 판자 틈 사이로 바깥의 빛이 거의 들어오지 않는다.');
 const desk = box('desk', [1.5, .16, .8], [1.9, .85, 2.1], materials.wood);
 box('desk-leg-a', [.12, .85, .12], [1.3, .4, 1.8], materials.wood);
 box('desk-leg-b', [.12, .85, .12], [2.5, .4, 1.8], materials.wood);
