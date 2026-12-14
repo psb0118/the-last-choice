@@ -45,7 +45,7 @@ function migrateState(value: unknown): StoryState | null {
     const priorEnding = v.version === 2 && (v.ending === null || v.ending === 'truth' || v.ending === 'escape' || v.ending === 'stay') ? v.ending : null;
     return {
       version: 3, choice: v.choice, inspected: v.inspected,
-      completedRunRecorded: priorEnding !== null && v.completedRunRecorded,
+      completedRunRecorded: v.completedRunRecorded,
       storyStep: Math.max(0, Math.min(4, priorStep)),
       storyChoices: [],
       truth: priorTruth,
