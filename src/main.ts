@@ -193,7 +193,8 @@ let notebookOpen = false;
 let footstepAccumulator = 0;
 let audioContext: AudioContext | null = null;
 let soundEnabled = true;
-let environmentStage = 0;
+const initialClueCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
+let environmentStage = initialClueCount >= 4 ? 2 : initialClueCount >= 2 ? 1 : 0;
 let dialogueLineIndex = 0;
 let dialogueTyping = false;
 const dialogueLines = [
@@ -558,6 +559,12 @@ ui.start.addEventListener('click', () => {
   closePanel(ui.intro);
   audioContext = audioContext ?? new AudioContext();
   if (audioContext.state === 'suspended') void audioContext.resume();
+  if (state.ending !== null) {
+    state = createInitialState();
+    save();
+    storyStep = 0;
+    storyFlags = { truth: false, compassion: false };
+  }
   if (state.choice && state.ending === null) beginStory();
   else renderer.domElement.requestPointerLock();
 });
