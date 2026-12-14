@@ -141,16 +141,30 @@ clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
 const hand = new THREE.Mesh(new THREE.BoxGeometry(.025, .24, .025), new THREE.MeshStandardMaterial({ color: 0x171717 }));
 hand.position.z = .055; hand.position.y = .08; clock.add(hand);
 addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에 멈춰 있다. 초침은 움직이지 않는데, 어딘가에서 똑딱이는 소리가 들린다.');
-// A boarded window on the right wall replaces the mirror's old visual role.
-const windowFrame = box('window-frame', [.08, 1.55, 1.45], [3.82, 1.75, -.8], materials.wood, false);
-box('window-dark-glass', [.035, 1.32, 1.22], [3.77, 1.75, -.8], materials.glass, false);
-box('window-board-a', [.09, .13, 1.5], [3.72, 1.35, -.8], materials.wood, false);
-box('window-board-b', [.09, .13, 1.5], [3.72, 2.0, -.8], materials.wood, false);
-addInteractable(windowFrame, 'mirror', '못 박힌 창문', '창문은 오래된 판자로 막혀 있다. 판자 틈 사이로 바깥의 빛이 거의 들어오지 않는다.');
-const desk = box('desk', [1.5, .16, .8], [1.9, .85, 2.1], materials.wood);
-box('desk-leg-a', [.12, .85, .12], [1.3, .4, 1.8], materials.wood);
-box('desk-leg-b', [.12, .85, .12], [2.5, .4, 1.8], materials.wood);
-const note = box('note', [.42, .03, .32], [1.9, .96, 2.1], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
+// Move the mirror to the rear-right wall, fully visible from the room's central aisle.
+const mirrorFrame = box('mirror-frame', [1.12, 1.72, .10], [2.55, 1.62, -3.82], materials.wood, false);
+const mirror = box('mirror', [.94, 1.48, .035], [2.55, 1.62, -3.75], materials.glass, false);
+addInteractable(mirror, 'mirror', '흐릿한 거울', '거울 표면은 먼지로 뒤덮여 있다. 당신의 모습이 어렴풋이 비치지만, 움직임이 아주 조금 늦는 것 같다.');
+// A boarded window remains on the right wall, away from the mirror and furniture.
+const windowFrame = box('window-frame', [.08, 1.55, 1.45], [3.82, 1.75, -1.8], materials.wood, false);
+box('window-dark-glass', [.035, 1.32, 1.22], [3.77, 1.75, -1.8], materials.glass, false);
+box('window-board-a', [.09, .13, 1.5], [3.72, 1.35, -1.8], materials.wood, false);
+box('window-board-b', [.09, .13, 1.5], [3.72, 2.0, -1.8], materials.wood, false);
+addInteractable(windowFrame, 'boarded-window', '못 박힌 창문', '창문은 오래된 판자로 막혀 있다. 판자 틈 사이로 바깥의 빛이 거의 들어오지 않는다.');
+// A complete writing desk placed along the right side, leaving the room's center aisle clear.
+const desk = box('desk', [1.5, .16, .8], [2.55, .85, .35], materials.wood);
+box('desk-leg-front-left', [.12, .85, .12], [1.95, .4, .02], materials.wood);
+box('desk-leg-front-right', [.12, .85, .12], [3.15, .4, .02], materials.wood);
+box('desk-leg-back-left', [.12, .85, .12], [1.95, .4, .68], materials.wood);
+box('desk-leg-back-right', [.12, .85, .12], [3.15, .4, .68], materials.wood);
+box('desk-drawer', [1.12, .22, .58], [2.55, .68, .35], materials.wood, false);
+box('desk-drawer-pull', [.18, .045, .035], [2.55, .68, .045], materials.metal, false);
+// A small chair is tucked under the front edge, not across the walking route.
+box('desk-chair-seat', [.72, .14, .62], [2.55, .48, 1.12], materials.wood);
+box('desk-chair-back', [.72, .85, .12], [2.55, .88, 1.42], materials.wood);
+box('desk-chair-leg-a', [.09, .48, .09], [2.27, .22, .9], materials.wood);
+box('desk-chair-leg-b', [.09, .48, .09], [2.83, .22, .9], materials.wood);
+const note = box('note', [.42, .03, .32], [2.55, .96, .35], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
 addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 짧은 문장이 적혀 있다. “이번에는 네가 먼저 선택해야 해.” 글씨는 낯설지 않다.');
 // Door at the end of the hall.
 const door = box('hall-door', [2.2, 2.8, .16], [0, 1.35, -11.82], materials.wood, false);
@@ -240,7 +254,7 @@ function choose(value: 'help' | 'leave') {
 function updateTarget() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hits = raycaster.intersectObjects(interactables.map(x => x.mesh), true);
-  const hit = hits.find(x => x.distance < 2.8);
+  const hit = hits.find(x => x.distance < 3.2);
   currentTarget = hit ? interactables.find(x => x.mesh === hit.object || x.mesh === hit.object.parent) ?? null : null;
   ui.prompt.textContent = currentTarget ? `[ E ] ${currentTarget.title} 조사하기` : '';
   ui.prompt.classList.toggle('visible', !!currentTarget && gameActive && !paused && !inspecting && !choosing);
