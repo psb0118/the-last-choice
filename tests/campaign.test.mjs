@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection } from '../src/campaign.ts';
+import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere } from '../src/campaign.ts';
 
 test('campaign contains ten distinct daily missions',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
