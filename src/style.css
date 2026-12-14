@@ -71,3 +71,9 @@ button.secondary:hover { background: #28231e; }
 /* The reticle subtly changes when a nearby, unobstructed object can be inspected. */
 #crosshair { transition: width .14s, height .14s, border-color .14s, background .14s; }
 #crosshair.targeting { width: 9px; height: 9px; border-color: #d0b58c; background: rgba(208,181,140,.18); }
+
+#mission-hud{position:absolute;z-index:2;top:50px;left:28px;padding:7px 10px;background:rgba(8,9,11,.68);border:1px solid rgba(211,190,157,.18);color:rgba(232,223,206,.78);font:10px 'DM Mono',monospace;letter-spacing:.08em;pointer-events:none}
+#day-choice-options{margin:18px 0 16px}
+button:disabled{opacity:.45;cursor:default;filter:grayscale(.5)}
+#story{min-height:300px}
+@media(max-width:560px){#mission-hud{left:14px;top:48px;font-size:9px}}

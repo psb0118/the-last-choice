@@ -14,14 +14,14 @@ function makeRoom() {
 test('bedroom and hallway scene creates the expected clue interactions', () => {
   const { scene, interactables } = makeRoom();
   const ids = new Set(interactables.map(item => item.id));
-  for (const id of ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'bed', 'door', 'desk-drawer']) {
+  for (const id of ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'bed', 'door', 'desk-drawer', 'archive-recorder', 'archive-files']) {
     assert.equal(ids.has(id), true, `missing interaction: ${id}`);
   }
   assert.ok(scene.getObjectByName('bed-frame'));
   assert.ok(scene.getObjectByName('desk'));
   assert.ok(scene.getObjectByName('mirror-frame'));
   assert.ok(scene.getObjectByName('desk-drawer'));
-  assert.ok(scene.getObjectByName('desk-drawer-pull'));
+  assert.ok(scene.getObjectByName('desk-drawer-pull'));\n  assert.ok(scene.getObjectByName('archive-floor'));\n  assert.ok(scene.getObjectByName('archive-recorder'));\n  assert.ok(scene.getObjectByName('archive-files'));
   assert.ok(scene.getObjectByName('drawer-paper'));
   assert.equal(scene.getObjectByName('drawer-paper').visible, false);
   assert.equal(interactables.some(item => item.id === 'drawer-paper'), true);

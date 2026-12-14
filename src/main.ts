@@ -21,7 +21,7 @@ const ui = {
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action'), pause: $('#pause'), resume: $('#resume'),
-  dayChoices: $('#day-choice-options'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
+  dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story });
 modal.setModal('intro');
@@ -100,7 +100,7 @@ let drawerAnimating = false;
 const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 7.55, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 
-function save() { saveState(state); }
+function save() { saveState(state); }\nfunction updateCampaignHud() {\n  const progress=getMissionProgress(state.day,state.dayInspected);\n  ui.dayHud.textContent=\`DAY \${String(state.day).padStart(2,'0')} / 10\`;\n  ui.missionHud.textContent=\`오늘의 임무 \${progress.complete}/\${progress.required} · 핵심 흔적 \${['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length}/8\`;\n}
 function showMessage(text: string) {
   ui.message.textContent = text; ui.message.classList.add('visible');
   window.clearTimeout(messageTimer);
@@ -473,7 +473,7 @@ function updateTarget() {
   // block an interactable instead of allowing the player to select through it.
   const hit = raycaster.intersectObjects(scene.children, true)[0];
   currentTarget = hit ? findInteractableAncestor(hit.object, interactables) : null;
-  const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
+  updateCampaignHud();\n  const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
   if (currentTarget?.id === 'bed') {
     const progress=getMissionProgress(state.day,state.dayInspected);
     ui.prompt.textContent = state.day===10 ? `[ E ] 마지막 날 · 임무 ${progress.complete}/${progress.required}` : `[ E ] 침대 · DAY ${state.day} 임무 ${progress.complete}/${progress.required}`;
