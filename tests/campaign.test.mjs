@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere } from '../src/campaign.ts';
+import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent } from '../src/campaign.ts';
 
 test('campaign contains ten distinct daily missions',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
@@ -41,4 +41,12 @@ test('day atmosphere changes in four clear stages without harsh flashing',()=>{
  assert.notEqual(day4.roomLightColor,day1.roomLightColor);
  assert.match(day7.sleepLine,/수첩/);
  assert.match(day7.notebookLine,/눈을 감았어/);
+});
+
+test('daily room events are tied to the intended objective for all ten days',()=>{
+ const expected=['photo','mirror','boarded-window','drawer-paper','clock','archive-files','drawer-paper','photo','drawer-paper','archive-files'];
+ for(let day=1;day<=10;day++){
+  assert.equal(typeof getDailyRoomEvent(day,expected[day-1]),'string',`missing day ${day} event`);
+  assert.equal(getDailyRoomEvent(day,'bed'),null);
+ }
 });

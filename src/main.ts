@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
-import { createRoom, type RoomInteractable } from './room';
+import { createRoom, applyDailyRoomChanges, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent } from './campaign';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -63,6 +63,7 @@ lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
 const colliders: THREE.Box3[] = [];
 const interactables: RoomInteractable[] = [];
 const room = createRoom(scene, colliders, interactables);
+applyDailyRoomChanges(scene, state.day);
 const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence } = room;
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let archiveEventDay = 0;
@@ -245,7 +246,9 @@ function inspect(target: typeof interactables[number]) {
   if (target.action === 'choice') { openChoice(); return; }
   if (target.action === 'puzzle') { openPuzzle(); return; }
   if (target.action === 'sleep') { attemptSleep(); return; }
-  inspecting = true; ui.inspectTitle.textContent = target.title; ui.inspectCopy.textContent = target.copy;
+  inspecting = true; ui.inspectTitle.textContent = target.title;
+  const dailyEvent = getDailyRoomEvent(state.day, target.id);
+  ui.inspectCopy.textContent = dailyEvent ? `${target.copy}\\n\\n${dailyEvent}` : target.copy;
   openPanel(ui.inspect);
   state.inspected = [...new Set([...state.inspected, target.id])];
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
@@ -359,6 +362,7 @@ function attemptSleep() {
   ui.sleepAction.disabled=false;
   ui.sleepAction.onclick=()=>{
     state.day=Math.min(10,state.day+1);
+    applyDailyRoomChanges(scene, state.day);
     state.dayInspected=[];
     state.morningBriefed=false;
     save();

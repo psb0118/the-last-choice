@@ -10,6 +10,22 @@ export type RoomInteractable = {
   hitObjects?: THREE.Object3D[];
 };
 
+export function applyDailyRoomChanges(scene: THREE.Scene, day: number): void {
+  const photo = scene.getObjectByName('photo-frame');
+  const photoImage = scene.getObjectByName('photo-image');
+  const clockHand = scene.getObjectByName('clock-hand');
+  const note = scene.getObjectByName('note');
+  const archiveFile = scene.getObjectByName('archive-files');
+  if (photo) photo.rotation.z = day >= 8 ? -0.035 : 0;
+  if (photoImage) photoImage.rotation.z = day >= 8 ? -0.035 : 0;
+  if (clockHand) clockHand.rotation.z = day >= 5 ? (day - 4) * 0.045 : 0;
+  if (note) note.rotation.z = day >= 7 ? 0.055 : day >= 4 ? 0.025 : 0;
+  if (archiveFile) {
+    archiveFile.rotation.y = day >= 6 ? 0.045 : 0;
+    archiveFile.rotation.z = day >= 10 ? -0.035 : 0;
+  }
+}
+
 export function createRoom(
   scene: THREE.Scene,
   colliders: THREE.Box3[],
@@ -105,6 +121,7 @@ const clock = new THREE.Group(); clock.position.set(-1.35, 2.55, -3.82); scene.a
 const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .08, 32), materials.metal);
 clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
 const hand = new THREE.Mesh(new THREE.BoxGeometry(.025, .24, .025), new THREE.MeshStandardMaterial({ color: 0x171717 }));
+hand.name = 'clock-hand';
 hand.position.z = .055; hand.position.y = .08; clock.add(hand);
 addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에 멈춰 있다. 사진의 숫자와 쪽지의 문장을 함께 생각해 보자.');
 // Move the mirror to the rear-right wall, fully visible from the room's central aisle.
