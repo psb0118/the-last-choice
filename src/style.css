@@ -54,7 +54,6 @@ button.secondary:hover { background: #28231e; }
 #choice h2 { margin-bottom: 10px; }
 
 
-.notebook-toggle{position:absolute;z-index:4;top:52px;right:18px;padding:8px 12px;background:rgba(12,13,15,.82);border-color:rgba(207,184,145,.45);color:#e8e3d9;font-size:11px}
 #notebook{max-height:82vh;overflow-y:auto;text-align:left}
 #notebook h2{text-align:center}
 #notebook-progress{ text-align:center }
