@@ -22,6 +22,9 @@ test('bedroom and hallway scene creates the expected clue interactions', () => {
   assert.ok(scene.getObjectByName('mirror-frame'));
   assert.ok(scene.getObjectByName('desk-drawer'));
   assert.ok(scene.getObjectByName('desk-drawer-pull'));
+  assert.ok(scene.getObjectByName('drawer-paper'));
+  assert.equal(scene.getObjectByName('drawer-paper').visible, false);
+  assert.equal(interactables.some(item => item.id === 'drawer-paper'), true);
 });
 
 test('hallway exit door and its collider share the same center', () => {

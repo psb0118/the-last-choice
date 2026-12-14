@@ -117,6 +117,24 @@ drawerPull.name = 'desk-drawer-pull';
 drawerPull.position.set(0, 0, -.305);
 deskDrawer.add(drawerPull);
 addInteractable(deskDrawer, 'desk-drawer', '책상 서랍', '서랍 안에는 오래된 종이 몇 장이 들어 있다.');
+const drawerPaper = new THREE.Group();
+drawerPaper.name = 'drawer-paper';
+drawerPaper.position.set(0, .125, -.015);
+drawerPaper.visible = false;
+deskDrawer.add(drawerPaper);
+const paperSheet = new THREE.Mesh(
+  new THREE.BoxGeometry(.48, .012, .34),
+  new THREE.MeshStandardMaterial({ color: 0xc7b995, roughness: 1 })
+);
+paperSheet.name = 'drawer-paper-sheet';
+drawerPaper.add(paperSheet);
+const paperMark = new THREE.Mesh(
+  new THREE.BoxGeometry(.24, .004, .018),
+  new THREE.MeshBasicMaterial({ color: 0x51483b })
+);
+paperMark.position.set(0, .009, -.07);
+drawerPaper.add(paperMark);
+addInteractable(drawerPaper, 'drawer-paper', '서랍 속 메모', '종이에는 짧은 문장이 적혀 있다. “문이 열렸다고 해서, 밖이 출구라는 뜻은 아니다.” 누군가 이 방을 나간 뒤에도 돌아온 흔적이 남아 있다.');
 // A small chair is tucked under the front edge, not across the walking route.
 box('desk-chair-seat', [.72, .14, .62], [2.55, .48, 1.12], materials.wood);
 box('desk-chair-back', [.72, .85, .12], [2.55, .88, 1.42], materials.wood);
