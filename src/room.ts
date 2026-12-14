@@ -26,6 +26,26 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number): void {
   }
 }
 
+
+/** Small prop shifts reflect the player's accumulated trust/doubt choices. */
+export function applyChoiceRoomChanges(scene: THREE.Scene, day: number, dailyChoices: readonly string[]): void {
+  const trust = dailyChoices.filter(choice => choice.endsWith(':trust')).length;
+  const doubt = dailyChoices.filter(choice => choice.endsWith(':doubt')).length;
+  const leaning = trust > doubt ? 1 : doubt > trust ? -1 : 0;
+  const photo = scene.getObjectByName('photo-frame');
+  const photoImage = scene.getObjectByName('photo-image');
+  const paperA = scene.getObjectByName('paper-scrap-a');
+  const paperB = scene.getObjectByName('paper-scrap-b');
+  const cable = scene.getObjectByName('bedside-cable-loop');
+  const archiveFile = scene.getObjectByName('archive-files');
+  if (photo) photo.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018;
+  if (photoImage) photoImage.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018;
+  if (paperA) paperA.position.x = 1.25 + leaning * 0.12;
+  if (paperB) paperB.position.z = 0.72 - leaning * 0.1;
+  if (cable) cable.rotation.z = leaning * 0.22;
+  if (archiveFile) archiveFile.rotation.x = leaning * 0.025;
+}
+
 export function createRoom(
   scene: THREE.Scene,
   colliders: THREE.Box3[],

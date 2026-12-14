@@ -187,3 +187,16 @@ test('room includes subtle lived-in environmental details without adding collide
  assert.match(source, /bedside-cable-loop/);
  assert.match(source, /bedside-adapter/);
 });
+
+
+test('choice-driven room details are deterministic and based on accumulated daily choices',async()=>{
+ const { readFile } = await import('node:fs/promises');
+ const source = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+ const mainSource = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ assert.match(source, /export function applyChoiceRoomChanges\(scene: THREE\.Scene, day: number, dailyChoices: readonly string\[\]\)/);
+ assert.match(source, /choice\.endsWith\(':trust'\)/);
+ assert.match(source, /choice\.endsWith\(':doubt'\)/);
+ assert.match(source, /paper-scrap-a/);
+ assert.match(source, /bedside-cable-loop/);
+ assert.match(mainSource, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
+});

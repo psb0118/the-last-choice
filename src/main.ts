@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
-import { createRoom, applyDailyRoomChanges, type RoomInteractable } from './room';
+import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
@@ -72,6 +72,7 @@ const room = createRoom(scene, colliders, interactables);
 const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
 const centerScreen = new THREE.Vector2(0, 0);
 applyDailyRoomChanges(scene, state.day);
+applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead } = room;
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let archiveEventDay = 0;
@@ -319,6 +320,8 @@ function showDayBriefing() {
       if(currentIndex >= 0) state.dailyChoices[currentIndex] = entry;
       else state.dailyChoices.push(entry);
       save();
+      applyDailyRoomChanges(scene, state.day);
+      applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
       for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) {
         const choiceButton = item as HTMLButtonElement;
         const selected = choiceButton === button;
