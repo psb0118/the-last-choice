@@ -279,3 +279,25 @@ test('NPC tracking turns body, torso, and head toward a nearby player with dista
  assert.match(source,/figureBody\.rotation\.y = THREE\.MathUtils\.lerp/);
  assert.match(source,/figureArms\.rotation\.y = THREE\.MathUtils\.lerp/);
 });
+
+
+test('NPC briefly remembers the last visible bearing when the player circles behind', async () => {
+ const {getNpcRememberedTrackingPose}=await import('../src/story.ts');
+ const visible=getNpcRememberedTrackingPose(2,4,4.47,0,0,0);
+ assert.equal(visible.remembering,false);
+ assert.ok(visible.memoryYaw>0);
+ const behind=getNpcRememberedTrackingPose(0,-4,4,0,visible.memoryYaw,500);
+ assert.equal(behind.remembering,true);
+ assert.equal(behind.memoryYaw,visible.memoryYaw);
+ assert.ok(behind.bodyYaw>0);
+ const expired=getNpcRememberedTrackingPose(0,-4,4,0,visible.memoryYaw,1600);
+ assert.equal(expired.remembering,false);
+ assert.equal(expired.bodyYaw,0);
+ const far=getNpcRememberedTrackingPose(0,-12,12,0,visible.memoryYaw,500);
+ assert.equal(far.remembering,false);
+ assert.equal(far.bodyYaw,0);
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(source,/npcLastKnownWorldYaw/);
+ assert.match(source,/time - npcLastKnownAt/);
+});
