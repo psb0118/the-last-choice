@@ -266,19 +266,36 @@ function showDayBriefing() {
   ui.sleepCopy.textContent = `${mission.story}\n\n오늘의 임무: ${mission.required.map(id => ({photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모','archive-recorder':'오래된 녹음기','archive-files':'기록철'}[id] ?? id)).join(', ')} 조사하기.\n진행: ${progress.complete}/${progress.required}`;
   ui.dayChoices.innerHTML = '';
   const prior = state.dailyChoices.find(item => item.startsWith(`${state.day}:`));
+  const selectedValue = prior?.split(':')[1] as 'trust'|'doubt'|undefined;
   const addChoice = (label:string, value:'trust'|'doubt') => {
     const button=document.createElement('button');
-    button.textContent=label;
+    const isSelected = selectedValue === value;
+    button.textContent = isSelected ? `${label} ✓` : label;
     button.classList.toggle('secondary', value==='doubt');
-    button.disabled=!!prior;
+    button.classList.toggle('selected', isSelected);
+    button.setAttribute('aria-pressed', String(isSelected));
     button.addEventListener('click',()=>{
-      if(state.dailyChoices.some(item=>item.startsWith(`${state.day}:`))) return;
-      state.dailyChoices.push(`${state.day}:${value}`);
-      if(value==='trust') state.trust += 1; else state.doubt += 1;
+      const currentIndex = state.dailyChoices.findIndex(item=>item.startsWith(`${state.day}:`));
+      const currentValue = currentIndex >= 0 ? state.dailyChoices[currentIndex].split(':')[1] : null;
+      if(currentValue === value) return;
+      if(currentValue === 'trust') state.trust = Math.max(0, state.trust - 1);
+      if(currentValue === 'doubt') state.doubt = Math.max(0, state.doubt - 1);
+      if(value === 'trust') state.trust += 1; else state.doubt += 1;
+      const entry = `${state.day}:${value}`;
+      if(currentIndex >= 0) state.dailyChoices[currentIndex] = entry;
+      else state.dailyChoices.push(entry);
       save();
-      for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) (item as HTMLButtonElement).disabled=true;
+      for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) {
+        const choiceButton = item as HTMLButtonElement;
+        const selected = choiceButton === button;
+        const baseLabel = choiceButton.textContent!.replace(/ ✓$/, '');
+        choiceButton.textContent = selected ? `${baseLabel} ✓` : baseLabel;
+        choiceButton.classList.toggle('selected', selected);
+        choiceButton.setAttribute('aria-pressed', String(selected));
+      }
       ui.sleepAction.disabled=false;
-      ui.sleepCopy.textContent += '\n\n선택이 기록됐다. 이 선택은 마지막 대화에 영향을 준다.';
+      ui.sleepCopy.textContent = ui.sleepCopy.textContent!.replace(/\\n\\n선택을 기록했다.*$/s, '');
+      ui.sleepCopy.textContent += '\n\n현재 선택: ${label}. 게임을 시작하기 전까지 다른 선택지를 눌러 변경할 수 있다.';
     });
     ui.dayChoices.append(button);
   };
