@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import './style.css';
-
-type StoryState = { choice: 'help' | 'leave' | null; inspected: string[] };
-const SAVE_KEY = 'the-last-choice-save-v1';
+import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, type StoryState } from './state';
+import { createModalController, type ActiveModal } from './ui';
+import { createBox, createPointLight } from './world';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
+const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
 app.innerHTML = `
   <div id="game">
     <div id="vignette"></div>
@@ -12,7 +13,7 @@ app.innerHTML = `
     <div id="crosshair"></div>
     <div id="prompt"></div>
     <div id="message" aria-live="polite"></div>
-    <div id="debug" aria-live="off">입력 확인 대기 중</div>
+    ${debugMarkup}
     <div id="intro" class="panel">
       <p class="eyebrow">A PSYCHOLOGICAL HORROR EXPERIENCE</p>
       <h1>THE LAST<br><em>CHOICE</em></h1>
@@ -25,11 +26,11 @@ app.innerHTML = `
     <div id="sleep" class="panel hidden"><p class="eyebrow">NIGHT CHECK</p><h2 id="sleep-title"></h2><p id="sleep-copy"></p><button id="sleep-action">잠들기</button></div>
     <div id="dialogue" class="panel hidden"><p class="eyebrow">A VOICE OUTSIDE</p><h2 id="dialogue-speaker">문밖의 사람</h2><p id="dialogue-copy" aria-live="polite"></p><button id="dialogue-next">다음</button></div>
     <div id="notebook" class="panel hidden"><p class="eyebrow">FIELD NOTES</p><h2>조사 수첩</h2><p id="notebook-progress">아직 기록된 단서가 없다.</p><ul id="notebook-list"></ul><button id="notebook-close">닫기</button></div>
-    <button id="notebook-toggle" class="notebook-toggle">수첩 N</button>
+    <div id="notebook-toggle" class="notebook-toggle" aria-hidden="true">[N] 조사 수첩</div>
     <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>그 사람이 당신을 바라본다.</h2><p>잠깐의 침묵 끝에, 대답을 기다리는 듯하다.</p><p id="choice-hesitation" aria-live="polite"></p><div class="choice-buttons"><button id="choose-help">무슨 일이 있었는지 묻는다</button><button id="choose-leave" class="secondary">문을 닫고 물러난다</button></div></div>
     <div id="pause" class="panel hidden"><p class="eyebrow">PAUSED</p><h2>잠시 멈춤</h2><button id="resume">계속하기</button></div>
     <div id="story" class="panel hidden"><p class="eyebrow" id="story-eyebrow">CHAPTER 02</p><h2 id="story-title"></h2><p id="story-copy"></p><div class="choice-buttons" id="story-options"></div><button id="story-next" class="hidden">계속</button></div>
-    <div id="footer"><span>W A S D 이동</span><span>E 조사</span></div>
+    <div id="footer"><span>W A S D 이동</span><span>E 조사</span><span>N 수첩</span></div>
   </div>
 `;
 
@@ -43,25 +44,12 @@ const ui = {
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action'), pause: $('#pause'), resume: $('#resume'),
   story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
+const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story });
+modal.setModal('intro');
 
-let state: StoryState = { choice: null, inspected: [] };
-const VISIT_KEY = 'the-last-choice-visits-v1';
-const VISIT_SESSION_KEY = 'the-last-choice-visit-counted-v1';
-let visitCount = 0;
-try {
-  visitCount = Number(localStorage.getItem(VISIT_KEY) || '0');
-  if (!sessionStorage.getItem(VISIT_SESSION_KEY)) {
-    visitCount += 1;
-    localStorage.setItem(VISIT_KEY, String(visitCount));
-    sessionStorage.setItem(VISIT_SESSION_KEY, 'yes');
-  }
-} catch { visitCount = Math.max(1, visitCount); }
+let state: StoryState = loadState();
 const introCopy = $('#intro .intro-copy');
-if (visitCount >= 2) introCopy.textContent = '다시 돌아왔군요. 이번엔 다른 선택을 할 건가요?';
-try {
-  const saved = localStorage.getItem(SAVE_KEY);
-  if (saved) state = { ...state, ...JSON.parse(saved) as Partial<StoryState> };
-} catch { /* Ignore invalid or unavailable local storage. */ }
+if (getCompletedRuns() >= 1) introCopy.textContent = '다시 돌아왔군요. 이번엔 다른 선택을 할 건가요?';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
@@ -106,17 +94,13 @@ const colliders: THREE.Box3[] = [];
 const interactables: { mesh: THREE.Object3D; id: string; title: string; copy: string; action?: 'choice' | 'puzzle' | 'sleep' }[] = [];
 
 function box(name: string, size: [number, number, number], pos: [number, number, number], mat: THREE.Material, solid = true) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
-  mesh.name = name; mesh.position.set(...pos); mesh.castShadow = false; mesh.receiveShadow = false; scene.add(mesh);
-  if (solid) colliders.push(new THREE.Box3().setFromObject(mesh));
-  return mesh;
+  return createBox(scene, colliders, name, size, pos, mat, solid);
 }
 function addInteractable(mesh: THREE.Object3D, id: string, title: string, copy: string, action?: 'choice' | 'puzzle' | 'sleep') {
   interactables.push({ mesh, id, title, copy, action });
 }
 function pointLight(color: number, intensity: number, pos: [number, number, number], distance: number) {
-  const light = new THREE.PointLight(color, intensity, distance, 2);
-  light.position.set(...pos); scene.add(light); return light;
+  return createPointLight(scene, color, intensity, pos, distance);
 }
 
 // Abandoned-house bedroom. The rear wall has a real doorway aligned with the hall.
@@ -239,9 +223,9 @@ let environmentStage = 0;
 let dialogueLineIndex = 0;
 let dialogueTyping = false;
 const dialogueLines = [
-  '……やっと、気づいてくれた。',
-  'ここから出ようとしているんだね。でも、その扉を開けたのは本当に君の意思？',
-  '部屋にあったものを、もう一度思い出して。君が見つけたものは、誰かが置いたものだ。',
+  '……드디어 알아차렸구나.',
+  '여기서 나가려고 하는 거지? 그런데 그 문을 연 건 정말 네 의지였을까?',
+  '방 안에 있던 것들을 다시 떠올려 봐. 네가 발견한 것들은 누군가 일부러 놓아둔 거야.',
   '부탁이 있어. 지금 여기서, 네가 누구의 말을 믿는지 말해 줘.'
 ];
 const TARGET_FRAME_MS = 1000 / 60;
@@ -251,16 +235,19 @@ const raycaster = new THREE.Raycaster();
 let currentTarget: typeof interactables[number] | null = null;
 const bounds = { minX: -3.55, maxX: 3.55, minZ: -20.5, maxZ: 3.55 };
 
-function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* Storage is optional. */ }
-}
+function save() { saveState(state); }
 function showMessage(text: string) {
   ui.message.textContent = text; ui.message.classList.add('visible');
   window.clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => ui.message.classList.remove('visible'), 3200);
 }
-function openPanel(panel: HTMLElement) { panel.classList.remove('hidden'); }
-function closePanel(panel: HTMLElement) { panel.classList.add('hidden'); }
+function modalName(panel: HTMLElement): Exclude<ActiveModal, 'none'> {
+  const entry = Object.entries({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story }).find(([, element]) => element === panel);
+  if (!entry) throw new Error('Unknown modal panel');
+  return entry[0] as Exclude<ActiveModal, 'none'>;
+}
+function openPanel(panel: HTMLElement) { modal.setModal(modalName(panel)); }
+function closePanel(panel: HTMLElement) { modal.close(modalName(panel)); }
 function renderNotebook() {
   const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문' };
   const details: Record<string, string> = { photo: '사진 뒷면의 첫 번째 숫자: 3', clock: '시계가 멈춘 시각: 3시 17분', note: '사진의 숫자를 앞에 쓰고 시계의 분을 뒤에 붙인다.', mirror: '거울 속 모습이 아주 조금 늦게 움직이는 것 같다.', 'boarded-window': '창문은 낡은 판자로 막혀 있다.' };
@@ -271,8 +258,8 @@ function renderNotebook() {
   for (const id of found) { const li=document.createElement('li'); const strong=document.createElement('strong'); strong.textContent=labels[id]; const p=document.createElement('p'); p.textContent=details[id]; li.append(strong,p); ui.notebookList.append(li); }
 }
 function toggleNotebook() {
-  if (!gameActive || paused || inspecting || choosing || !ui.dialogue.classList.contains('hidden') || !ui.choice.classList.contains('hidden') || !ui.story.classList.contains('hidden')) return;
-  notebookOpen = !notebookOpen;
+  if (!gameActive || paused || inspecting || choosing || !['none', 'notebook'].includes(modal.getActive())) return;
+  notebookOpen = modal.getActive() !== 'notebook';
   if (notebookOpen) { renderNotebook(); openPanel(ui.notebook); document.exitPointerLock(); }
   else { closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); }
 }
@@ -310,7 +297,7 @@ function attemptSleep() {
     ui.sleepTitle.textContent = '아직 잠들면 안 됐다';
     ui.sleepCopy.textContent = '확인하지 않은 흔적: ' + missing.map(id => labels[id]).join(', ') + '. 놓친 것이 남아 있던 밤은 조용히 지나가지 않았다. GAME OVER';
     ui.sleepAction.textContent = '처음부터 다시';
-    ui.sleepAction.onclick = () => { state = { choice: null, inspected: [] }; save(); location.reload(); };
+    ui.sleepAction.onclick = () => { state = createInitialState(); save(); location.reload(); };
   } else {
     ui.sleepTitle.textContent = '밤이 지나갔다';
     ui.sleepCopy.textContent = '방 안의 다섯 흔적을 모두 확인했다. 이번 밤은 무사히 지나갔다. 잠시 후 다시 눈을 뜬다.';
@@ -450,7 +437,7 @@ function beginStory(){storyStep=0;openPanel(ui.story);renderStory();document.exi
 function choose(value: 'help' | 'leave') {
   window.clearTimeout(choiceHesitationTimer);
   ui.choiceHesitation.textContent = '';
-  state.choice = value; save(); choosing = false; closePanel(ui.choice);
+  state.choice = value; recordCompletedRun(state); save(); choosing = false; closePanel(ui.choice);
   showMessage(value === 'help' ? '당신은 그 사람에게 말을 걸었다.' : '당신은 문에서 물러섰다. 하지만 그 사람의 시선이 따라온다.');
   lamp.intensity = value === 'help' ? 10 : 7;
   // The decision begins a multi-scene story; it is not an immediate ending.
@@ -492,16 +479,15 @@ function tick(time: number) {
     const actuallyMoved = Math.abs(camera.position.x - oldX) + Math.abs(camera.position.z - oldZ) > 0.0001;
     if (actuallyMoved) { footstepAccumulator += dt; if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; playTone(72 + Math.random()*18, .11, Math.sin(camera.rotation.y), 'triangle'); } } else footstepAccumulator = 0;
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
-    ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`;
-    ui.debug.textContent += ` | ${mouseDebug}`;
+    if (import.meta.env.DEV) { ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`; ui.debug.textContent += ` | ${mouseDebug}`; }
     camera.position.y = 1.65 + Math.sin(time * .008) * (actuallyMoved ? .018 : .004);
     updateTarget();
   } else {
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
-    ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
+    if (import.meta.env.DEV) ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
   }
   // Narrow the field of view during inspection and decisions, then ease back to normal.
-  const storyVisible = !ui.story.classList.contains('hidden');
+  const storyVisible = modal.getActive() === 'story';
   const pressureActive = inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible;
   const targetFov = pressureActive ? 61 : 72;
   const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
@@ -533,7 +519,7 @@ function tick(time: number) {
   if (environmentStage >= 1) lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + Math.sin(time * .006) * .35;
   if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7;
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
-  lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12;
+  lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
   hallwayLight.intensity = hallwayBlackout ? 0 : time < omenLightUntil ? 1.0 : 3.0 + Math.sin(time * .0007) * .18;
   if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
     const omens = [
@@ -556,7 +542,6 @@ function tick(time: number) {
 requestAnimationFrame(tick);
 
 ui.start.addEventListener('click', () => { gameActive = true; paused = false; closePanel(ui.intro); audioContext = audioContext ?? new AudioContext(); if (audioContext.state === 'suspended') void audioContext.resume(); renderer.domElement.requestPointerLock(); });
-ui.notebookToggle.addEventListener('click', toggleNotebook);
 ui.notebookClose.addEventListener('click', toggleNotebook);
 ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); renderer.domElement.requestPointerLock(); });
 ui.chooseHelp.addEventListener('click', () => choose('help'));
@@ -567,10 +552,7 @@ ui.dialogue.addEventListener('keydown', event => { if (event.key === 'Enter' || 
 ui.puzzleCode.addEventListener('keydown', event => { if (event.key === 'Enter') submitPuzzle(); });
 ui.puzzleClose.addEventListener('click', () => { closePanel(ui.puzzle); renderer.domElement.requestPointerLock(); });
 ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); renderer.domElement.requestPointerLock(); });
-function hasBlockingPanelOpen() {
-  return [ui.intro, ui.inspect, ui.puzzle, ui.sleep, ui.dialogue, ui.notebook, ui.choice, ui.story]
-    .some(panel => !panel.classList.contains('hidden'));
-}
+function hasBlockingPanelOpen() { return modal.getActive() !== 'none'; }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (locked) {
@@ -600,7 +582,11 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyE' && gameActive && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
   if (event.code === 'KeyN' && !event.repeat) { event.preventDefault(); toggleNotebook(); }
-  if (event.code === 'Escape') { keys.clear(); if (gameActive && !inspecting && !choosing) { paused = true; openPanel(ui.pause); } }
+  if (event.code === 'Escape') {
+    keys.clear();
+    if (modal.getActive() === 'notebook') { notebookOpen = false; closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); return; }
+    if (gameActive && modal.getActive() === 'none' && !inspecting && !choosing) { paused = true; openPanel(ui.pause); document.exitPointerLock(); }
+  }
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
 // Capture mouse movement at document level while the renderer canvas owns pointer lock.
