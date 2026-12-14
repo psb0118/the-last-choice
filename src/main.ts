@@ -141,7 +141,7 @@ box('door-header', [1.72, .08, .16], [0, 2.76, -3.78], materials.wood, false);
 // Cracked, stained plaster patches and old floorboards add age without blocking movement.
 const stainMat = new THREE.MeshStandardMaterial({ color: 0x39342f, roughness: 1 });
 const plasterMat = new THREE.MeshStandardMaterial({ color: 0x62594d, roughness: 1 });
-box('plaster-wear-left', [.72, 1.15, .025], [-3.82, 1.85, -1.1], stainMat, false);
+// Removed the incorrectly oriented left-wall plaster slab that protruded into the bedroom.
 box('plaster-wear-right', [.95, .72, .025], [3.82, 2.25, 1.7], stainMat, false);
 box('plaster-patch-back', [1.2, .42, .025], [-2.55, 2.35, -3.87], plasterMat, false);
 box('old-rug', [2.4, .035, 2.0], [.75, .015, -.25], new THREE.MeshStandardMaterial({ color: 0x40352d, roughness: 1 }), false);
