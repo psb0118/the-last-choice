@@ -28,3 +28,17 @@ test('daily inspection recording is unique but repeatable across days after rese
  assert.deepEqual(recordDailyInspection(['photo'],'photo'),['photo']);
  assert.deepEqual(recordDailyInspection([],'photo'),['photo']);
 });
+
+test('day atmosphere changes in four clear stages without harsh flashing',()=>{
+ const day1=getDayAtmosphere(1), day4=getDayAtmosphere(4), day7=getDayAtmosphere(7), day10=getDayAtmosphere(10);
+ assert.equal(day1.band,'calm');
+ assert.equal(day4.band,'cold');
+ assert.equal(day7.band,'unsettling');
+ assert.equal(day10.band,'final');
+ assert.ok(day1.fogDensity < day4.fogDensity);
+ assert.ok(day4.fogDensity < day7.fogDensity);
+ assert.ok(day7.fogDensity < day10.fogDensity);
+ assert.notEqual(day4.roomLightColor,day1.roomLightColor);
+ assert.match(day7.sleepLine,/수첩/);
+ assert.match(day7.notebookLine,/눈을 감았어/);
+});

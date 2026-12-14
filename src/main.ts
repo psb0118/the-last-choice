@@ -7,7 +7,7 @@ import { createGameAudio } from './audio';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere } from './campaign';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -194,7 +194,7 @@ function renderNotebook() {
   if (state.day >= 2 && found.length >= 1) {
     const intrusion=document.createElement('li'); intrusion.className='notebook-intrusion';
     const mark=document.createElement('span'); mark.textContent='손글씨 · 기록되지 않은 문장';
-    const note=document.createElement('p'); note.textContent=state.day >= 7 ? '오늘은 네가 잠들기 전에 내가 먼저 눈을 감았어.' : '뒤돌아보지 마.';
+    const note=document.createElement('p'); note.textContent=getDayAtmosphere(state.day).notebookLine;
     intrusion.append(mark,note); ui.notebookList.append(intrusion);
   }
   if (state.day >= 5 || state.inspected.includes('archive-recorder')) {
@@ -354,7 +354,7 @@ function attemptSleep() {
     return;
   }
   ui.sleepTitle.textContent=`DAY ${state.day} 완료`;
-  ui.sleepCopy.textContent='오늘의 임무를 완료했다. 침대에서 잠들면 다음 날 아침이 시작된다. 하루의 선택은 사라지지 않는다.';
+  ui.sleepCopy.textContent=getDayAtmosphere(state.day).sleepLine + '\\n\\n하루의 선택은 사라지지 않는다.';
   ui.sleepAction.textContent='잠들기';
   ui.sleepAction.disabled=false;
   ui.sleepAction.onclick=()=>{
@@ -691,9 +691,9 @@ function tick(time: number) {
   }
   const dayPressure = (state.day - 1) / 9;
   if (scene.fog instanceof THREE.FogExp2) {
-    const dayFog = state.day <= 3 ? 0.018 : state.day <= 6 ? 0.024 : state.day <= 9 ? 0.029 : 0.033;
+    const atmosphere = getDayAtmosphere(state.day);
     const clueFog = environmentStage >= 1 ? 0.003 : 0;
-    const targetFog = Math.min(0.036, dayFog + clueFog);
+    const targetFog = Math.min(0.036, atmosphere.fogDensity + clueFog);
     scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, Math.min(1, dt * .65));
   }
   const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
@@ -717,15 +717,10 @@ function tick(time: number) {
   hallwayLight.intensity = THREE.MathUtils.lerp(normalHallwayIntensity, readableHallwayIntensity, blend);
 
   // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.
-  if (state.day === 10) {
-    playerLight.color.setHex(0xd9dce4);
-    lamp.color.setHex(0xb9a6a4);
-    ceilingLamp.color.setHex(0xb9a6a4);
-  } else {
-    playerLight.color.setHex(0xffdfb5);
-    lamp.color.setHex(0xffc184);
-    ceilingLamp.color.setHex(0xffc184);
-  }
+  const atmosphere = getDayAtmosphere(state.day);
+  playerLight.color.setHex(atmosphere.playerLightColor);
+  lamp.color.setHex(atmosphere.roomLightColor);
+  ceilingLamp.color.setHex(atmosphere.roomLightColor);
   if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && time >= nextOmenAt) {
     const omens = [
       '복도 쪽에서 바닥이 한 번 삐걱였다.',

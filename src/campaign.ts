@@ -27,3 +27,33 @@ export function canOpenFinalDoor(day:number, dayInspected:string[], collected:st
 export function recordDailyInspection(dayInspected:string[], id:string):string[] {
  return [...new Set([...dayInspected,id])];
 }
+
+export type DayAtmosphere = {
+ band: 'calm' | 'cold' | 'unsettling' | 'final';
+ fogDensity: number;
+ playerLightColor: number;
+ roomLightColor: number;
+ sleepLine: string;
+ notebookLine: string;
+};
+export function getDayAtmosphere(day:number):DayAtmosphere {
+ if(day>=10) return {
+  band:'final', fogDensity:0.033, playerLightColor:0xd9dce4, roomLightColor:0xb9a6a4,
+  sleepLine:'', notebookLine:'오늘 밤에는 네가 먼저 잠들지 못할 거야.'
+ };
+ if(day>=7) return {
+  band:'unsettling', fogDensity:0.029, playerLightColor:0xd8dce8, roomLightColor:0xb5b8c4,
+  sleepLine:'잠들기 전 수첩을 덮었다. 그런데 종이를 넘기는 소리는 아직 멈추지 않았다.',
+  notebookLine:'오늘은 네가 잠들기 전에 내가 먼저 눈을 감았어.'
+ };
+ if(day>=4) return {
+  band:'cold', fogDensity:0.024, playerLightColor:0xe0d7c5, roomLightColor:0xd0b5a0,
+  sleepLine:'방 안의 공기가 차갑다. 눈을 감아도 복도의 기척이 쉽게 사라지지 않는다.',
+  notebookLine:'뒤돌아보지 마. 오늘은 어제보다 가까이 있어.'
+ };
+ return {
+  band:'calm', fogDensity:0.018, playerLightColor:0xffdfb5, roomLightColor:0xffc184,
+  sleepLine:'오늘의 임무를 마쳤다. 잠들면 다음 날 아침이 시작된다.',
+  notebookLine:'뒤돌아보지 마.'
+ };
+}
