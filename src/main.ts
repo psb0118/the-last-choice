@@ -22,6 +22,7 @@ app.innerHTML = `
     </div>
     <div id="inspect" class="panel hidden"><p class="eyebrow">OBSERVATION</p><h2 id="inspect-title"></h2><p id="inspect-copy"></p><button id="close-inspect">닫기</button></div>
     <div id="puzzle" class="panel hidden"><p class="eyebrow">OBSERVATION / LOCK</p><h2>세 자리 숫자를 입력하라</h2><p>방에서 찾은 단서를 조합해 문을 열어야 한다.</p><input id="puzzle-code" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="___" /><p id="puzzle-feedback" aria-live="polite"></p><div class="choice-buttons"><button id="puzzle-submit">확인</button><button id="puzzle-close" class="secondary">돌아가기</button></div></div>
+    <div id="sleep" class="panel hidden"><p class="eyebrow">NIGHT CHECK</p><h2 id="sleep-title"></h2><p id="sleep-copy"></p><button id="sleep-action">잠들기</button></div>
     <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>문 너머에서 누군가 도움을 청한다.</h2><p>목소리는 희미하지만 분명히 당신을 부르고 있다.</p><p id="choice-hesitation" aria-live="polite"></p><div class="choice-buttons"><button id="choose-help">문을 열어 확인한다</button><button id="choose-leave" class="secondary">모른 척하고 돌아선다</button></div></div>
     <div id="pause" class="panel hidden"><p class="eyebrow">PAUSED</p><h2>잠시 멈춤</h2><button id="resume">계속하기</button></div>
     <div id="story" class="panel hidden"><p class="eyebrow" id="story-eyebrow">CHAPTER 02</p><h2 id="story-title"></h2><p id="story-copy"></p><div class="choice-buttons" id="story-options"></div><button id="story-next" class="hidden">계속</button></div>
@@ -34,7 +35,7 @@ const ui = {
   intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), message: $('#message'), choiceHesitation: $('#choice-hesitation'),
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
-  chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), pause: $('#pause'), resume: $('#resume'),
+  chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action'), pause: $('#pause'), resume: $('#resume'),
   story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 
@@ -97,7 +98,7 @@ const materials = {
   glass: new THREE.MeshStandardMaterial({ color: 0x171b22, metalness: 0.45, roughness: 0.16 }),
 };
 const colliders: THREE.Box3[] = [];
-const interactables: { mesh: THREE.Object3D; id: string; title: string; copy: string; action?: 'choice' | 'puzzle' }[] = [];
+const interactables: { mesh: THREE.Object3D; id: string; title: string; copy: string; action?: 'choice' | 'puzzle' | 'sleep' }[] = [];
 
 function box(name: string, size: [number, number, number], pos: [number, number, number], mat: THREE.Material, solid = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
@@ -105,7 +106,7 @@ function box(name: string, size: [number, number, number], pos: [number, number,
   if (solid) colliders.push(new THREE.Box3().setFromObject(mesh));
   return mesh;
 }
-function addInteractable(mesh: THREE.Object3D, id: string, title: string, copy: string, action?: 'choice' | 'puzzle') {
+function addInteractable(mesh: THREE.Object3D, id: string, title: string, copy: string, action?: 'choice' | 'puzzle' | 'sleep') {
   interactables.push({ mesh, id, title, copy, action });
 }
 function pointLight(color: number, intensity: number, pos: [number, number, number], distance: number) {
@@ -124,10 +125,13 @@ box('left-wall', [.2, 3.5, 8], [-4, 1.65, 0], materials.wall);
 box('right-wall', [.2, 3.5, 8], [4, 1.65, 0], materials.wall);
 box('front-wall', [8, 3.5, .2], [0, 1.65, 4], materials.wall);
 box('ceiling', [8, .2, 8], [0, 3.4, 0], materials.dark, false);
-box('hall-floor', [3.2, .2, 8], [0, -.12, -8], materials.floor, false);
-box('hall-left', [.2, 3.5, 8], [-1.7, 1.65, -8], materials.wall);
-box('hall-right', [.2, 3.5, 8], [1.7, 1.65, -8], materials.wall);
-box('hall-end', [3.2, 3.5, .2], [0, 1.65, -12], materials.wall);
+box('hall-floor', [3.2, .2, 12], [0, -.12, -10], materials.floor, false);
+box('hall-left', [.2, 3.5, 12], [-1.7, 1.65, -10], materials.wall);
+box('hall-right', [.2, 3.5, 12], [1.7, 1.65, -10], materials.wall);
+box('hall-end-left', [.5, 3.5, .2], [-1.35, 1.65, -16], materials.wall);
+box('hall-end-right', [.5, 3.5, .2], [1.35, 1.65, -16], materials.wall);
+box('hall-end-lintel', [2.2, .7, .2], [0, 3.05, -16], materials.wall, false);
+box('outside-floor', [3.2, .2, 5], [0, -.12, -18.5], materials.dark, false);
 // Worn timber door frame around the open passage.
 box('door-jamb-left', [.08, 2.72, .16], [-.86, 1.36, -3.78], materials.wood, false);
 box('door-jamb-right', [.08, 2.72, .16], [.86, 1.36, -3.78], materials.wood, false);
@@ -160,6 +164,7 @@ addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에
 const mirrorFrame = box('mirror-frame', [1.12, 1.72, .10], [2.55, 1.62, -3.82], materials.wood, false);
 const mirror = box('mirror', [.94, 1.48, .035], [2.55, 1.62, -3.75], materials.glass, false);
 addInteractable(mirror, 'mirror', '흐릿한 거울', '거울 표면은 먼지로 뒤덮여 있다. 당신의 모습이 어렴풋이 비치지만, 움직임이 아주 조금 늦는 것 같다.');
+addInteractable(mattress, 'bed', '낡은 침대', '침대에 누워 잠들 수 있을 것 같다. 하지만 방 안에 남은 흔적을 먼저 확인해야 하지 않을까?', 'sleep');
 // A boarded window remains on the right wall, away from the mirror and furniture.
 const windowFrame = box('window-frame', [.08, 1.55, 1.45], [3.82, 1.75, -1.8], materials.wood, false);
 box('window-dark-glass', [.035, 1.32, 1.22], [3.77, 1.75, -1.8], materials.glass, false);
@@ -182,7 +187,17 @@ box('desk-chair-leg-b', [.09, .48, .09], [2.83, .22, .9], materials.wood);
 const note = box('note', [.42, .03, .32], [2.55, .96, .35], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
 addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 “사진의 숫자를 앞에 쓰고, 시계에 적힌 분을 뒤에 붙여라”라고 적혀 있다. 세 단서를 연결하면 세 자리 숫자가 된다.');
 // Door at the end of the hall.
-const door = box('hall-door', [2.2, 2.8, .16], [0, 1.35, -11.82], materials.wood, false);
+const doorPivot = new THREE.Group();
+doorPivot.position.set(-1.08, 1.35, -11.82); scene.add(doorPivot);
+const door = new THREE.Mesh(new THREE.BoxGeometry(2.16, 2.7, .12), materials.wood);
+door.position.set(1.08, 0, 0); door.castShadow = false; doorPivot.add(door);
+const doorCollider = new THREE.Box3(new THREE.Vector3(-1.08, 0, -11.9), new THREE.Vector3(1.08, 2.7, -11.74));
+colliders.push(doorCollider);
+const outsideFigure = new THREE.Group(); outsideFigure.position.set(-.05, 0, -14.25); scene.add(outsideFigure);
+const figureMat = new THREE.MeshBasicMaterial({ color: 0x030405 });
+const figureBody = new THREE.Mesh(new THREE.CapsuleGeometry(.23, .95, 4, 8), figureMat); figureBody.position.y = 1.15; outsideFigure.add(figureBody);
+const figureHead = new THREE.Mesh(new THREE.SphereGeometry(.19, 10, 8), figureMat); figureHead.position.y = 1.9; outsideFigure.add(figureHead);
+outsideFigure.visible = false;
 const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -11.5], 2);
 addInteractable(door, 'door', '복도 끝의 잠긴 문', '문에는 세 자리 숫자 잠금장치가 달려 있다. 방 안에서 찾은 단서를 조합해야 할 것 같다.', 'puzzle');
 
@@ -203,7 +218,7 @@ const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
 let currentTarget: typeof interactables[number] | null = null;
-const bounds = { minX: -3.55, maxX: 3.55, minZ: -11.3, maxZ: 3.55 };
+const bounds = { minX: -3.55, maxX: 3.55, minZ: -15.2, maxZ: 3.55 };
 
 function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* Storage is optional. */ }
@@ -218,6 +233,7 @@ function closePanel(panel: HTMLElement) { panel.classList.add('hidden'); }
 function inspect(target: typeof interactables[number]) {
   if (target.action === 'choice') { openChoice(); return; }
   if (target.action === 'puzzle') { openPuzzle(); return; }
+  if (target.action === 'sleep') { attemptSleep(); return; }
   inspecting = true; ui.inspectTitle.textContent = target.title; ui.inspectCopy.textContent = target.copy;
   openPanel(ui.inspect); state.inspected = [...new Set([...state.inspected, target.id])]; save();
   document.exitPointerLock();
@@ -234,13 +250,54 @@ function openPuzzle() {
   document.exitPointerLock();
   setTimeout(() => ui.puzzleCode.focus(), 0);
 }
+function attemptSleep() {
+  const required = ['photo', 'clock', 'note', 'mirror', 'boarded-window'];
+  const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춘 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문' };
+  const missing = required.filter(id => !state.inspected.includes(id));
+  document.exitPointerLock();
+  openPanel(ui.sleep);
+  if (missing.length) {
+    ui.sleepTitle.textContent = '아직 잠들면 안 됐다';
+    ui.sleepCopy.textContent = '확인하지 않은 흔적: ' + missing.map(id => labels[id]).join(', ') + '. 놓친 것이 남아 있던 밤은 조용히 지나가지 않았다. GAME OVER';
+    ui.sleepAction.textContent = '처음부터 다시';
+    ui.sleepAction.onclick = () => { state = { choice: null, inspected: [] }; save(); location.reload(); };
+  } else {
+    ui.sleepTitle.textContent = '밤이 지나갔다';
+    ui.sleepCopy.textContent = '방 안의 다섯 흔적을 모두 확인했다. 이번 밤은 무사히 지나갔다. 잠시 후 다시 눈을 뜬다.';
+    ui.sleepAction.textContent = '아침을 맞이한다';
+    ui.sleepAction.onclick = () => { closePanel(ui.sleep); showMessage('아침이 왔다. 하지만 복도 끝의 문은 여전히 열려 있다.'); renderer.domElement.requestPointerLock(); };
+  }
+}
+function revealDoor() {
+  choosing = true;
+  document.exitPointerLock();
+  showMessage('잠금장치가 풀렸다. 문 너머에서 희미한 기척이 느껴진다.');
+  const start = performance.now();
+  const from = doorPivot.rotation.y;
+  const duration = 1500;
+  const animateDoor = (now: number) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = t * t * (3 - 2 * t);
+    doorPivot.rotation.y = from + (Math.PI / 2) * eased;
+    if (t > .48 && !outsideFigure.visible) outsideFigure.visible = true;
+    if (t < 1) requestAnimationFrame(animateDoor);
+    else {
+      const index = colliders.indexOf(doorCollider);
+      if (index >= 0) colliders.splice(index, 1);
+      window.setTimeout(() => {
+        outsideFigure.visible = false;
+        showMessage('눈을 깜빡이자, 문밖에 있던 형체가 사라졌다.');
+        openPanel(ui.choice);
+        startChoiceHesitation();
+      }, 900);
+    }
+  };
+  requestAnimationFrame(animateDoor);
+}
 function submitPuzzle() {
   if (ui.puzzleCode.value.trim() === '317') {
     closePanel(ui.puzzle);
-    choosing = true;
-    openPanel(ui.choice);
-    startChoiceHesitation();
-    showMessage('잠금장치가 풀렸다. 문 너머에서 목소리가 들린다.');
+    revealDoor();
   } else {
     ui.puzzleFeedback.textContent = '맞지 않는다. 단서들을 다시 살펴보자.';
     ui.puzzleCode.value = '';
@@ -301,7 +358,7 @@ function choose(value: 'help' | 'leave') {
   ui.choiceHesitation.textContent = '';
   state.choice = value; save(); choosing = false; closePanel(ui.choice);
   showMessage(value === 'help' ? '당신은 문을 열기로 했다. 누군가 이 선택을 기억할 것이다.' : '당신은 발걸음을 돌렸다. 복도 끝에서 시계 소리가 멈췄다.');
-  if (value === 'help') door.rotation.y = -.18;
+  if (value === 'help') doorPivot.rotation.y = Math.PI / 2;
   lamp.intensity = value === 'help' ? 10 : 7;
   beginStory();
 }
@@ -356,7 +413,9 @@ function tick(time: number) {
   if (!hallwayBlackout && camera.position.z < -5.2) {
     const viewDirection = new THREE.Vector3();
     camera.getWorldDirection(viewDirection);
-    const doorDirection = new THREE.Vector3().subVectors(door.position, camera.position).normalize();
+    const doorWorldPosition = new THREE.Vector3();
+    door.getWorldPosition(doorWorldPosition);
+    const doorDirection = new THREE.Vector3().subVectors(doorWorldPosition, camera.position).normalize();
     if (viewDirection.dot(doorDirection) < -0.15) {
       hallwayBlackout = true;
       showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.');
