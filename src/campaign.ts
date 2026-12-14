@@ -78,20 +78,47 @@ export function getDailyRoomEvent(day:number,id:string):string|null {
 export type CorridorReaction = {
   x:number;
   z:number;
+  rotationY:number;
+  headTurn:number;
   durationMs:number;
   message:string;
 };
-export function getCorridorReaction(day:number, dayInspectedCount:number):CorridorReaction|null {
+/** The visitor's distance and body language reflect the player's accumulated choices. */
+export function getCorridorReaction(
+  day:number,
+  dayInspectedCount:number,
+  trust:number=0,
+  doubt:number=0,
+  noticedDrawer:boolean=false
+):CorridorReaction|null {
   if(day<2 || day>10) return null;
   const rushed=dayInspectedCount<2;
+  const trusting=trust>doubt;
+  const doubtful=doubt>trust;
+  const xBase=rushed ? 0.68 : 1.38;
+  const zBase=rushed ? -8.75 : -9.75;
+  const x=trusting ? xBase+0.12 : doubtful ? xBase-0.16 : xBase;
+  const z=trusting ? zBase-0.28 : doubtful ? zBase+0.24 : zBase;
+  const message=noticedDrawer
+    ? (trusting
+      ? '복도 끝의 사람이 책상 쪽을 한 번 돌아본 뒤, 당신을 바라봤다.'
+      : doubtful
+        ? '복도 끝의 사람이 서랍 쪽을 가리키듯 손을 들었다가 내렸다.'
+        : '복도 끝의 사람이 당신이 살핀 흔적을 세는 듯 잠시 멈췄다.')
+    : trusting
+      ? '복도 끝의 사람이 이번에는 당신을 향해 고개를 들었다.'
+      : doubtful
+        ? '복도 끝의 사람이 시선을 피한 채 한 걸음 가까이 서 있었다.'
+        : rushed
+          ? '방을 살피지 않았는데도, 누군가는 당신을 먼저 알아봤다.'
+          : day>=7
+            ? '복도 옆 어둠이 잠깐 사람의 형태를 띠었다.'
+            : '복도 옆에서 시선이 느껴졌다.';
   return {
-    x:rushed ? 0.68 : 1.38,
-    z:rushed ? -8.75 : -9.75,
+    x,z,
+    rotationY:trusting ? 0 : doubtful ? 0.58 : 0.22,
+    headTurn:trusting ? -0.18 : doubtful ? 0.62 : 0.12,
     durationMs:day>=8 ? 1650 : 1250,
-    message:rushed
-      ? '방을 살피지 않았는데도, 누군가는 당신을 먼저 알아봤다.'
-      : day>=7
-        ? '복도 옆 어둠이 잠깐 사람의 형태를 띠었다.'
-        : '복도 옆에서 시선이 느껴졌다.'
+    message
   };
 }

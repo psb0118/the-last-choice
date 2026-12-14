@@ -98,7 +98,11 @@ const corridorShadowMaterial = new THREE.MeshBasicMaterial({ color: 0x020304, tr
 const corridorShadowBody = new THREE.Mesh(new THREE.CapsuleGeometry(.19, .88, 4, 8), corridorShadowMaterial);
 corridorShadowBody.position.y = .82;
 corridorShadow.add(corridorShadowBody);
-const corridorShadowHead = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), corridorShadowMaterial);
+const corridorShadowHead = new THREE.Group();
+corridorShadowHead.name = 'corridor-shadow-head';
+const corridorShadowHeadShape = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), corridorShadowMaterial);
+corridorShadowHeadShape.position.y = 0;
+corridorShadowHead.add(corridorShadowHeadShape);
 corridorShadowHead.position.y = 1.72;
 corridorShadow.add(corridorShadowHead);
 corridorShadow.position.set(.68, 0, -8.75);
@@ -240,6 +244,7 @@ void knob;
     ceilingLamp,
     hallwayLight,
     archivePresence,
-    corridorShadow
+    corridorShadow,
+    corridorShadowHead
   };
 }

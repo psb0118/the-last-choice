@@ -60,6 +60,15 @@ test('rushing past the story still triggers a closer corridor reaction',()=>{
  assert.ok(rushed.z > attentive.z);
  assert.match(rushed.message,/먼저 알아봤다/);
  assert.ok(getCorridorReaction(10,0).durationMs > rushed.durationMs);
+ const trusting=getCorridorReaction(5,3,4,1,false);
+ const doubtful=getCorridorReaction(5,3,1,4,false);
+ assert.ok(trusting && doubtful);
+ assert.notEqual(trusting.rotationY,doubtful.rotationY);
+ assert.notEqual(trusting.headTurn,doubtful.headTurn);
+ assert.ok(trusting.z < attentive.z);
+ assert.ok(doubtful.z > attentive.z);
+ const noticedDrawer=getCorridorReaction(5,3,2,1,true);
+ assert.match(noticedDrawer.message,/책상/);
 });
 
 

@@ -65,12 +65,13 @@ const colliders: THREE.Box3[] = [];
 const interactables: RoomInteractable[] = [];
 const room = createRoom(scene, colliders, interactables);
 applyDailyRoomChanges(scene, state.day);
-const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow } = room;
+const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead } = room;
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let archiveEventDay = 0;
 let archivePresenceUntil = 0;
 let corridorReactionDay = 0;
 let corridorReactionUntil = 0;
+let corridorHeadTarget = 0;
 let mirrorEventTriggered = false;
 let mirrorRevealPending = false;
 let mirrorEndTonePlayed = false;
@@ -660,17 +661,35 @@ function tick(time: number) {
   }
 
   if (!panelOpen && state.day >= 2 && corridorReactionDay !== state.day && camera.position.z < -5.5 && camera.position.z > -14.8) {
-    const reaction = getCorridorReaction(state.day, state.dayInspected.length);
+    const reaction = getCorridorReaction(
+      state.day,
+      state.dayInspected.length,
+      state.trust,
+      state.doubt,
+      state.inspected.includes('desk-drawer')
+    );
     if (reaction) {
       corridorReactionDay = state.day;
       corridorShadow.position.set(reaction.x, 0, reaction.z);
+      corridorShadow.rotation.y = reaction.rotationY;
+      corridorShadowHead.rotation.y = 0;
+      corridorHeadTarget = reaction.headTurn;
+      corridorShadow.scale.setScalar(0.92);
       corridorShadow.visible = true;
       corridorReactionUntil = time + reaction.durationMs;
       showMessage(reaction.message);
       audio.playTone(64 + Math.min(18, state.day * 1.5), .42, .55, 'sine');
     }
   }
-  if (corridorShadow.visible && time >= corridorReactionUntil) corridorShadow.visible = false;
+  if (corridorShadow.visible) {
+    corridorShadow.scale.setScalar(THREE.MathUtils.lerp(corridorShadow.scale.x, 1, Math.min(1, dt * 2.4)));
+    corridorShadowHead.rotation.y = THREE.MathUtils.lerp(corridorShadowHead.rotation.y, corridorHeadTarget, Math.min(1, dt * 2.8));
+    if (time >= corridorReactionUntil) {
+      corridorShadow.visible = false;
+      corridorShadowHead.rotation.y = 0;
+      corridorShadow.rotation.y = 0;
+    }
+  }
 
   if (!panelOpen && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
     archiveEventDay = state.day;
