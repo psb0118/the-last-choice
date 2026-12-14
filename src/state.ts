@@ -66,3 +66,51 @@ export function recordCompletedRun(state: StoryState): number {
   saveState(state);
   return next;
 }
+
+
+export type EndingHistoryRecord = {
+  ending: Exclude<StoryEnding, null>;
+  run: number;
+  day: number;
+  clues: number;
+  trust: number;
+  doubt: number;
+  choice: StoryChoice;
+  timestamp: number;
+};
+export const ENDING_HISTORY_KEY = 'the-last-choice-ending-history-v1';
+
+export function getEndingHistory(): EndingHistoryRecord[] {
+  try {
+    const raw = localStorage.getItem(ENDING_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is EndingHistoryRecord =>
+      !!item && typeof item === 'object'
+      && (item.ending === 'truth' || item.ending === 'escape' || item.ending === 'stay')
+      && Number.isInteger(item.run) && Number.isInteger(item.day)
+      && Number.isInteger(item.clues) && Number.isFinite(item.trust)
+      && Number.isFinite(item.doubt) && Number.isFinite(item.timestamp)
+    );
+  } catch { return []; }
+}
+
+export function recordEndingHistory(state: StoryState): EndingHistoryRecord[] {
+  if (!state.ending || state.completedRunRecorded) return getEndingHistory();
+  const history = getEndingHistory();
+  const clueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const record: EndingHistoryRecord = {
+    ending: state.ending,
+    run: history.length + 1,
+    day: state.day,
+    clues: clueIds.filter(id => state.inspected.includes(id)).length,
+    trust: state.trust,
+    doubt: state.doubt,
+    choice: state.choice,
+    timestamp: Date.now()
+  };
+  history.push(record);
+  try { localStorage.setItem(ENDING_HISTORY_KEY, JSON.stringify(history.slice(-30))); } catch { /* History is optional. */ }
+  return history;
+}

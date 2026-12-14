@@ -84,3 +84,9 @@ button:disabled{opacity:.45;cursor:default;filter:grayscale(.5)}
 #notebook-list .notebook-intrusion span{font:9px 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:rgba(191,130,120,.68)}
 #notebook-list .notebook-intrusion p{margin:7px 0 0;color:rgba(231,195,185,.9)}
 @keyframes ink-arrive{from{opacity:0;transform:translateX(5px)}to{opacity:1;transform:translateX(0)}}
+
+
+/* Ending presentation and archive controls. */
+#story:has(#story-options button:nth-child(3)) { border-color: rgba(220,194,151,.5); }
+#story-options button { min-width: 145px; }
+#story-copy { white-space: pre-line; }

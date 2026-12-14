@@ -92,3 +92,21 @@ test('NPC memory reflects morning choices, first evidence, and optional attentio
  const complete=getNpcMemory({dailyChoices:[],inspected:['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'],trust:0,doubt:0});
  assert.match(complete.finalLine,/모든 기록/);
 });
+
+
+test('ending evaluation combines final choice with the full run history', async()=>{
+ const {evaluateEnding,getEndingPresentation}=await import('../src/story.ts');
+ const complete={
+  choice:'help',
+  inspected:['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'],
+  dailyChoices:['1:trust','2:trust','3:trust','4:trust','5:trust','6:trust','7:trust','8:trust','9:trust','10:trust'],
+  trust:10,doubt:0,truth:true
+ };
+ assert.equal(evaluateEnding(complete,'truth-final').ending,'truth');
+ assert.equal(evaluateEnding(complete,'stay').ending,'stay');
+ assert.equal(evaluateEnding({...complete,choice:'leave'},'truth-final').ending,'escape');
+ assert.equal(evaluateEnding({...complete,trust:1,doubt:9},'truth-final').ending,'escape');
+ assert.equal(evaluateEnding({...complete,inspected:['photo']},'truth-final').ending,'escape');
+ assert.equal(getEndingPresentation('truth').title,'진실 엔딩');
+ assert.notEqual(getEndingPresentation('stay').description,getEndingPresentation('escape').description);
+});

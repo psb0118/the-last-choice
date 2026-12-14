@@ -97,3 +97,65 @@ export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected
         : '“아직 빈칸이 남아 있어. 네가 무엇을 믿을지는 그 빈칸을 보고 정해.”';
   return { choiceLine, evidenceLine, attentionLine, finalLine, pose };
 }
+
+
+export type EndingChoice = 'truth-final' | 'trust' | 'stay';
+export type EndingEvaluation = {
+  ending: Exclude<StoryEnding, null>;
+  clueCount: number;
+  choiceCount: number;
+  trustCount: number;
+  doubtCount: number;
+  reason: string;
+};
+
+/** Evaluates the whole run, not just the final button pressed. */
+export function evaluateEnding(
+  state: Pick<StoryState, 'choice' | 'inspected' | 'dailyChoices' | 'trust' | 'doubt' | 'truth'>,
+  finalChoice: EndingChoice
+): EndingEvaluation {
+  const clueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const clueCount = clueIds.filter(id => state.inspected.includes(id)).length;
+  const trustCount = state.dailyChoices.filter(item => item.endsWith(':trust')).length;
+  const doubtCount = state.dailyChoices.filter(item => item.endsWith(':doubt')).length;
+  const choiceCount = state.dailyChoices.length;
+  if (finalChoice === 'stay') {
+    return { ending: 'stay', clueCount, choiceCount, trustCount, doubtCount, reason: '마지막에 반복을 선택했다.' };
+  }
+  const trust = Math.max(state.trust, trustCount);
+  const doubt = Math.max(state.doubt, doubtCount);
+  const completeRecord = clueCount === clueIds.length && choiceCount >= 8;
+  const compassionate = state.choice === 'help' && trust >= doubt;
+  if (state.truth && completeRecord && compassionate) {
+    return { ending: 'truth', clueCount, choiceCount, trustCount, doubtCount, reason: '기록을 완성했고, 상대에게 손을 내밀었다.' };
+  }
+  return {
+    ending: 'escape',
+    clueCount,
+    choiceCount,
+    trustCount,
+    doubtCount,
+    reason: !completeRecord ? '기록의 빈칸이 남아 있다.' : !compassionate ? '마지막까지 서로를 믿지 못했다.' : '진실을 선택하지 않았다.'
+  };
+}
+
+export function getEndingPresentation(ending: Exclude<StoryEnding, null>) {
+  if (ending === 'truth') return {
+    title: '진실 엔딩',
+    subtitle: '기록의 끝',
+    description: '열흘 동안 모은 기록이 하나로 이어졌다. 문밖의 사람은 당신이 외면했던 또 다른 선택이었다. 복도에 처음으로 아침빛이 들어온다.',
+    creditLine: '기록은 끝났지만, 선택의 의미는 남는다.'
+  };
+  if (ending === 'stay') return {
+    title: '반복 엔딩',
+    subtitle: '다시 첫날',
+    description: '당신은 문을 닫았다. 복도 끝의 시계가 다시 움직이고, 침대 위에는 새로운 날짜가 적힌 종이가 놓였다. 방은 다시 조용해졌다.',
+    creditLine: '어떤 선택은 다음 시작이 된다.'
+  };
+  return {
+    title: '탈출 엔딩',
+    subtitle: '문 너머',
+    description: '당신은 문을 통과했다. 뒤에서 누군가 부르는 듯했지만, 이번에는 돌아보지 않았다. 바깥 공기는 낯설 만큼 차갑다.',
+    creditLine: '밖으로 나왔지만, 모든 질문에 답한 것은 아니다.'
+  };
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, type StoryState } from './state';
+import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyDailyRoomChanges, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory } from './story';
+import { getNpcMemory, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -534,20 +534,69 @@ function renderStory() {
   }
   ui.storyTitle.textContent=speaker;
   ui.storyCopy.textContent=body;
-  const finish=(ending:'truth'|'escape'|'stay')=>{
+  const finish=(finalChoice:'truth-final'|'trust'|'stay')=>{
+    const result=evaluateEnding(state,finalChoice);
+    const ending=result.ending;
     state.ending=ending;
+    recordEndingHistory(state);
     recordCompletedRun(state);
     save();
-    ui.storyEyebrow.textContent='ENDING';
-    ui.storyTitle.textContent=ending==='truth'?'진실 엔딩':ending==='stay'?'반복 엔딩':'탈출 엔딩';
-    ui.storyCopy.textContent=ending==='truth'
-      ? '열흘 동안 모은 기록이 하나로 이어졌다. 문밖의 사람은 당신의 또 다른 선택이었고, 반복은 끝났다. 처음으로 복도에 아침빛이 들어온다.'
-      : ending==='stay'
-        ? '당신은 문을 닫았다. 복도 끝의 시계가 다시 움직이고, 침대 위에는 새로운 날짜가 적힌 종이가 놓였다. 반복은 계속된다.'
-        : '당신은 문을 통과했다. 뒤에서 누군가 당신의 이름을 부르는 듯했지만, 이번에는 돌아보지 않았다.';
+    const presentation=getEndingPresentation(ending);
+    ui.storyEyebrow.textContent='ENDING · '+presentation.subtitle.toUpperCase();
+    ui.storyTitle.textContent=presentation.title;
+    ui.storyCopy.textContent=presentation.description
+      + '\\n\\n플레이 기록'
+      + `\\n발견한 핵심 단서: ${result.clueCount}/8`
+      + `\\n아침 선택: ${result.choiceCount}/10 · 신뢰 ${result.trustCount} · 의심 ${result.doubtCount}`
+      + `\\n결말에 영향을 준 기록: ${result.reason}`;
+    // Each ending changes the room's final lighting and the visitor's position.
+    if(ending==='truth'){
+      scene.background = new THREE.Color(0x555448);
+      scene.fog = new THREE.FogExp2(0x777363,0.009);
+      lamp.color.setHex(0xffd7a0); lamp.intensity=16;
+      ceilingLamp.color.setHex(0xffd9a8); ceilingLamp.intensity=8;
+      hallwayLight.color.setHex(0xffe4bd); hallwayLight.intensity=8;
+      outsideFigure.position.x=2.5; outsideFigure.position.z=outsideFigureStartZ-0.7;
+      figureHead.rotation.y=0;
+    } else if(ending==='stay'){
+      scene.background = new THREE.Color(0x030406);
+      scene.fog = new THREE.FogExp2(0x090b10,0.045);
+      lamp.intensity=2; ceilingLamp.intensity=1.2; hallwayLight.intensity=.25;
+      outsideFigure.position.x=1.05; outsideFigure.position.z=outsideFigureStartZ+0.35;
+      figureHead.rotation.y=.55;
+    } else {
+      scene.background = new THREE.Color(0x252c38);
+      scene.fog = new THREE.FogExp2(0x252c38,0.012);
+      lamp.color.setHex(0xaebbd0); lamp.intensity=5;
+      ceilingLamp.intensity=2; hallwayLight.color.setHex(0xb7c7dc); hallwayLight.intensity=9;
+      outsideFigure.position.z=outsideFigureStartZ-1.8;
+      figureHead.rotation.y=Math.PI*.45;
+    }
+    const credits=document.createElement('button');
+    credits.textContent='크레딧 보기';
+    credits.addEventListener('click',()=>{
+      ui.storyEyebrow.textContent='THE LAST CHOICE · CREDITS';
+      ui.storyTitle.textContent='만든 사람보다, 남긴 선택';
+      ui.storyCopy.textContent='THE LAST CHOICE\\n심리 공포 게임\\n\\n기획 · 개발 · 이야기 · 사운드\\nTHE LAST CHOICE PROJECT\\n\\n'+presentation.creditLine+'\\n\\n플레이해 주셔서 감사합니다.';
+    });
+    const archive=document.createElement('button');
+    archive.className='secondary';
+    archive.textContent='엔딩 기록 보기';
+    archive.addEventListener('click',()=>{
+      const history=getEndingHistory();
+      const names:Record<string,string>={truth:'진실 엔딩',escape:'탈출 엔딩',stay:'반복 엔딩'};
+      const unlocked=new Set(history.map(item=>item.ending));
+      const catalogue=['truth','escape','stay'].map(key=>unlocked.has(key)?names[key]:'??? · 아직 발견하지 못함');
+      const recent=history.slice().reverse().slice(0,8).map(item=>`#${item.run} · ${names[item.ending]} · 단서 ${item.clues}/8 · 신뢰 ${item.trust}/의심 ${item.doubt}`);
+      ui.storyEyebrow.textContent='ENDING ARCHIVE';
+      ui.storyTitle.textContent='엔딩 도감';
+      ui.storyCopy.textContent='발견한 결말\\n'+catalogue.join('\\n')+'\\n\\n최근 플레이\\n'+(recent.length?recent.join('\\n'):'아직 완료한 플레이가 없다.');
+    });
+    const again=document.createElement('button');
+    again.textContent='새로운 선택으로 다시 시작';
+    again.addEventListener('click',()=>{state=createInitialState();save();location.reload();});
     ui.storyOptions.innerHTML='';
-    const again=document.createElement('button');again.textContent='처음부터 다시';again.addEventListener('click',()=>{state=createInitialState();save();location.reload();});
-    ui.storyOptions.append(again);
+    ui.storyOptions.append(credits,archive,again);
   };
   for(const option of options){
     const button=document.createElement('button');
@@ -561,8 +610,7 @@ function renderStory() {
         state.storyStep=step+1;save();renderStory();return;
       }
       if(option.kind==='stay'){finish('stay');return;}
-      if(option.kind==='trust'&&state.trust>=4&&state.truth){finish('truth');return;}
-      finish(state.truth&&state.trust>=2?'truth':'escape');
+      finish(option.kind==='trust'?'trust':'truth-final');
     });
     ui.storyOptions.append(button);
   }
