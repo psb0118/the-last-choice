@@ -39,6 +39,10 @@ const materials = {
   cloth: new THREE.MeshStandardMaterial({ color: 0x55504b, roughness: 1 }),
   metal: new THREE.MeshStandardMaterial({ color: 0x77716a, metalness: 0.65, roughness: 0.38 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x171b22, metalness: 0.45, roughness: 0.16 }),
+  woodEdge: new THREE.MeshStandardMaterial({ color: 0x59402e, roughness: 0.76 }),
+  brass: new THREE.MeshStandardMaterial({ color: 0x88704b, metalness: 0.58, roughness: 0.42 }),
+  paperLight: new THREE.MeshStandardMaterial({ color: 0xd1c3a6, roughness: 1 }),
+  fabricSeam: new THREE.MeshStandardMaterial({ color: 0x71685f, roughness: 1 }),
 };
 
 function box(name: string, size: [number, number, number], pos: [number, number, number], mat: THREE.Material, solid = true) {
@@ -135,6 +139,13 @@ box('pillow', [.88, .16, .5], [-2.25, .79, -1.7], new THREE.MeshStandardMaterial
 box('nightstand', [.85, .9, .8], [-2.45, .45, -2.7], materials.wood);
 const photo = box('photo-frame', [.72, .9, .08], [-2.45, 1.35, -2.7], materials.metal, false);
 const photoImage = box('photo-image', [.57, .72, .025], [-2.45, 1.35, -2.64], materials.glass, false);
+// A narrow inner mat and four corner pins give the photograph a readable frame silhouette.
+box('photo-inner-mat', [.61, .76, .018], [-2.45, 1.35, -2.625], materials.woodEdge, false);
+for (const [x, y] of [[-.29, -.37], [.29, -.37], [-.29, .37], [.29, .37]] as const) {
+  const pin = new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), materials.brass);
+  pin.position.set(-2.45 + x, 1.35 + y, -2.57);
+  scene.add(pin);
+}
 addInteractable(photo, 'photo', '낡은 사진', '사진 뒷면에는 희미하게 숫자 세 개가 적혀 있다. 첫 번째 숫자는 3이다. 나머지는 다른 물건에 남아 있을지 모른다.', undefined, [photoImage]);
 const clock = new THREE.Group(); clock.position.set(-1.35, 2.55, -3.82); scene.add(clock);
 const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .08, 32), materials.metal);
@@ -142,10 +153,21 @@ clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
 const hand = new THREE.Mesh(new THREE.BoxGeometry(.025, .24, .025), new THREE.MeshStandardMaterial({ color: 0x171717 }));
 hand.name = 'clock-hand';
 hand.position.z = .055; hand.position.y = .08; clock.add(hand);
+const clockTicks = new THREE.Group();
+clockTicks.name = 'clock-ticks';
+for (let i = 0; i < 12; i++) {
+  const angle = (i / 12) * Math.PI * 2;
+  const tick = new THREE.Mesh(new THREE.BoxGeometry(i % 3 === 0 ? .035 : .018, i % 3 === 0 ? .075 : .045, .012), materials.dark);
+  tick.position.set(Math.sin(angle) * .265, Math.cos(angle) * .265, .052);
+  tick.rotation.z = -angle;
+  clockTicks.add(tick);
+}
+clock.add(clockTicks);
 addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에 멈춰 있다. 사진의 숫자와 쪽지의 문장을 함께 생각해 보자.');
 // Move the mirror to the rear-right wall, fully visible from the room's central aisle.
 const mirrorFrame = box('mirror-frame', [1.12, 1.72, .10], [2.55, 1.62, -3.82], materials.wood, false);
 const mirror = box('mirror', [.94, 1.48, .035], [2.55, 1.62, -3.75], materials.glass, false);
+box('mirror-inner-lip', [1.0, 1.54, .025], [2.55, 1.62, -3.69], materials.woodEdge, false);
 // A delayed silhouette appears on the mirror only while the player is looking at it.
 const mirrorSilhouette = new THREE.Group(); mirrorSilhouette.position.set(2.55, 1.55, -3.715); scene.add(mirrorSilhouette);
 const silhouetteMat = new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: .92, depthWrite: false });
@@ -166,6 +188,12 @@ box('desk-leg-front-left', [.12, .85, .12], [1.95, .4, .02], materials.wood);
 box('desk-leg-front-right', [.12, .85, .12], [3.15, .4, .02], materials.wood);
 box('desk-leg-back-left', [.12, .85, .12], [1.95, .4, .68], materials.wood);
 box('desk-leg-back-right', [.12, .85, .12], [3.15, .4, .68], materials.wood);
+// Thin edge bands and a pair of lower stretchers make the desk read as joined timber.
+box('desk-front-edge', [1.46, .045, .045], [2.55, .755, .735], materials.woodEdge, false);
+box('desk-back-edge', [1.46, .045, .045], [2.55, .755, -.035], materials.woodEdge, false);
+box('desk-left-edge', [.045, .045, .72], [1.81, .755, .35], materials.woodEdge, false);
+box('desk-right-edge', [.045, .045, .72], [3.29, .755, .35], materials.woodEdge, false);
+box('desk-stretcher-front', [1.12, .075, .07], [2.55, .34, .08], materials.woodEdge, false);
 const deskDrawer = new THREE.Group();
 deskDrawer.name = 'desk-drawer';
 deskDrawer.position.set(2.55, .68, .35);
@@ -201,6 +229,11 @@ box('desk-chair-seat', [.72, .14, .62], [2.55, .48, 1.12], materials.wood);
 box('desk-chair-back', [.72, .85, .12], [2.55, .88, 1.42], materials.wood);
 box('desk-chair-leg-a', [.09, .48, .09], [2.27, .22, .9], materials.wood);
 box('desk-chair-leg-b', [.09, .48, .09], [2.83, .22, .9], materials.wood);
+box('desk-chair-rear-leg-a', [.09, .48, .09], [2.27, .22, 1.34], materials.wood);
+box('desk-chair-rear-leg-b', [.09, .48, .09], [2.83, .22, 1.34], materials.wood);
+box('desk-chair-back-rail', [.56, .07, .045], [2.55, .57, 1.35], materials.woodEdge, false);
+box('desk-chair-side-brace-a', [.055, .07, .34], [2.27, .35, 1.12], materials.woodEdge, false);
+box('desk-chair-side-brace-b', [.055, .07, .34], [2.83, .35, 1.12], materials.woodEdge, false);
 const note = box('note', [.42, .03, .32], [2.55, .945, .35], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
 addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 “사진의 숫자를 앞에 쓰고, 시계에 적힌 분을 뒤에 붙여라”라고 적혀 있다. 세 단서를 연결하면 세 자리 숫자가 된다.');
 // Door at the end of the hall.
