@@ -198,3 +198,9 @@ export function getNpcBehavior(gazeDurationMs: number, hasArchiveEvidence: boole
     distanceOffset: hasArchiveEvidence ? 0.16 : 0
   };
 }
+
+/** Keeps the visitor's gaze for a brief beat after the player looks away. */
+export function shouldMaintainNpcGaze(isWatching: boolean, elapsedSinceLookAwayMs: number, holdDurationMs = 1050): boolean {
+  if (isWatching) return true;
+  return Number.isFinite(elapsedSinceLookAwayMs) && elapsedSinceLookAwayMs >= 0 && elapsedSinceLookAwayMs < holdDurationMs;
+}
