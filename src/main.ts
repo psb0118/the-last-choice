@@ -174,7 +174,7 @@ function choose(value: 'help' | 'leave') {
   showMessage(value === 'help' ? '당신은 문을 열기로 했다. 누군가 이 선택을 기억할 것이다.' : '당신은 발걸음을 돌렸다. 복도 끝에서 시계 소리가 멈췄다.');
   if (value === 'help') door.rotation.y = -.18;
   lamp.intensity = value === 'help' ? 9 : 4;
-  document.body.requestPointerLock();
+  renderer.domElement.requestPointerLock();
 }
 function updateTarget() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
@@ -210,11 +210,11 @@ function tick(time: number) {
 }
 requestAnimationFrame(tick);
 
-ui.start.addEventListener('click', () => { closePanel(ui.intro); document.body.requestPointerLock(); });
-ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); document.body.requestPointerLock(); });
+ui.start.addEventListener('click', () => { closePanel(ui.intro); renderer.domElement.requestPointerLock(); });
+ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); renderer.domElement.requestPointerLock(); });
 ui.chooseHelp.addEventListener('click', () => choose('help'));
 ui.chooseLeave.addEventListener('click', () => choose('leave'));
-ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); document.body.requestPointerLock(); });
+ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); renderer.domElement.requestPointerLock(); });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (!locked && !inspecting && !choosing && !ui.intro.classList.contains('hidden')) return;
@@ -228,7 +228,7 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keyup', event => keys.delete(event.code));
 renderer.domElement.addEventListener('click', () => {
-  if (!locked && !paused && ui.intro.classList.contains('hidden') && !inspecting && !choosing) document.body.requestPointerLock();
+  if (!locked && !paused && ui.intro.classList.contains('hidden') && !inspecting && !choosing) renderer.domElement.requestPointerLock();
 });
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
