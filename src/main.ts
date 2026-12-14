@@ -94,6 +94,8 @@ let ignoreNextMouseDelta = true;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
 let nextOmenAt = 28000, omenLightUntil = 0;
 let hallwayBlackout = false;
+let hallwayBlackoutPending = false;
+let hallwayFlickerStartedAt = Number.NEGATIVE_INFINITY;
 let choiceHesitationTimer = 0;
 let dialogueTimer = 0;
 let notebookOpen = false;
@@ -715,8 +717,10 @@ function tick(time: number) {
     door.getWorldPosition(doorWorldPosition);
     const doorDirection = new THREE.Vector3().subVectors(doorWorldPosition, camera.position).normalize();
     if (viewDirection.dot(doorDirection) < -0.15) {
-      hallwayBlackout = true;
-      showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.');
+      hallwayBlackoutPending = true;
+      hallwayFlickerStartedAt = time;
+      showMessage('복도 조명이 불안하게 흔들렸다.');
+      audio.playTone(110, .34, .18, 'sine');
     }
   }
 
@@ -812,7 +816,18 @@ function tick(time: number) {
   const normalCeilingIntensity = environmentStage === 1
     ? 4.6 + Math.sin(time * .013) * .14 + Math.sin(time * .037) * .06 + Math.sin(time * .0047) * .08
     : environmentStage >= 2 ? 3.8 + Math.sin(time * .009) * .42 + Math.sin(time * .031) * .1 : 4.6;
-  const normalHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
+  const blackoutElapsed = time - hallwayFlickerStartedAt;
+  if (hallwayBlackoutPending && blackoutElapsed >= 1120) {
+    hallwayBlackoutPending = false;
+    hallwayBlackout = true;
+    showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.');
+    audio.playTone(72, .48, .22, 'sine');
+  }
+  // Three slow, uneven dips make the failure readable without rapid strobing.
+  const flickerPulse = 0.22 + 0.78 * Math.abs(Math.sin(blackoutElapsed * 0.0085));
+  const normalHallwayIntensity = choiceDarkness || hallwayBlackout ? 0
+    : hallwayBlackoutPending ? (blackoutElapsed < 1120 ? (3.0 - dayPressure * 1.2) * flickerPulse : 0)
+    : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
   panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
   const blend = panelLightingBlend;
   playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.68, blend);

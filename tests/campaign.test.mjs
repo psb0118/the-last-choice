@@ -130,3 +130,14 @@ test('room lighting keeps secondary surfaces readable with a restrained fill sou
  assert.match(source, /roomFillLight\.intensity = 1\.8 - dayPressure \* 0\.45/);
  assert.match(source, /ceilingLamp\.intensity = THREE\.MathUtils\.lerp\(normalCeilingIntensity, 4\.6, blend\)/);
 });
+
+
+test('corridor blackout has a readable slow flicker before the permanent light-off state',async()=>{
+ const { readFile } = await import('node:fs/promises');
+ const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ assert.match(source, /let hallwayBlackoutPending = false/);
+ assert.match(source, /hallwayFlickerStartedAt = time/);
+ assert.match(source, /blackoutElapsed >= 1120/);
+ assert.match(source, /0\.22 \+ 0\.78 \* Math\.abs\(Math\.sin\(blackoutElapsed \* 0\.0085\)\)/);
+ assert.match(source, /showMessage\('뒤돌아본 순간, 복도 조명이 꺼졌다\.'/);
+});
