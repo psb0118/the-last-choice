@@ -585,8 +585,9 @@ function renderStory() {
     archive.addEventListener('click',()=>{
       const history=getEndingHistory();
       const names:Record<string,string>={truth:'진실 엔딩',escape:'탈출 엔딩',stay:'반복 엔딩'};
-      const unlocked=new Set(history.map(item=>item.ending));
-      const catalogue=['truth','escape','stay'].map(key=>unlocked.has(key)?names[key]:'??? · 아직 발견하지 못함');
+      const unlocked=new Set<'truth'|'escape'|'stay'>(history.map(item=>item.ending));
+      const endingKeys:('truth'|'escape'|'stay')[]=['truth','escape','stay'];
+      const catalogue=endingKeys.map(key=>unlocked.has(key)?names[key]:'??? · 아직 발견하지 못함');
       const recent=history.slice().reverse().slice(0,8).map(item=>`#${item.run} · ${names[item.ending]} · 단서 ${item.clues}/8 · 신뢰 ${item.trust}/의심 ${item.doubt}`);
       ui.storyEyebrow.textContent='ENDING ARCHIVE';
       ui.storyTitle.textContent='엔딩 도감';
