@@ -48,14 +48,17 @@ export function getStoryEnding(
 
 export type NpcMemory = {
   choiceLine: string;
+  openingLine: string;
   evidenceLine: string;
   attentionLine: string;
+  lastChoiceLine: string;
+  recordLine: string;
   finalLine: string;
   pose: 'open' | 'guarded' | 'neutral';
 };
 
 /** Builds the visitor's memory and visible demeanor from the player's actual actions. */
-export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected' | 'trust' | 'doubt'>): NpcMemory {
+export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected' | 'trust' | 'doubt' | 'choice'>): NpcMemory {
   const trustChoices = state.dailyChoices.filter(item => item.endsWith(':trust')).length;
   const doubtChoices = state.dailyChoices.filter(item => item.endsWith(':doubt')).length;
   const trust = Math.max(state.trust, trustChoices);
@@ -67,6 +70,18 @@ export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected
       ? '“매번 내 말을 의심했어. 그래도 끝까지 여기까지 왔네.”'
       : '“믿지도, 완전히 의심하지도 않았지. 네 선택은 늘 중간에 걸쳐 있었어.”';
 
+  const openingLine = state.choice === 'help'
+    ? '“처음 문 앞에서 내게 말을 걸었지. 그 선택을 기억하고 있어.”'
+    : state.choice === 'leave'
+      ? '“처음에는 나를 두고 떠나려 했어. 그래도 결국 내 앞에 다시 섰네.”'
+      : '“아직 네가 처음 내린 결정을 알 수 없어.”';
+  const lastDailyChoice = state.dailyChoices[state.dailyChoices.length - 1];
+  const lastChoiceKind = lastDailyChoice?.split(':')[1];
+  const lastChoiceLine = lastChoiceKind === 'trust'
+    ? '“마지막 아침에는 내 말을 믿는 쪽을 골랐더라.”'
+    : lastChoiceKind === 'doubt'
+      ? '“마지막 아침에도 내 말을 의심하는 쪽을 골랐지.”'
+      : '“마지막 아침의 선택은 기록에 남아 있지 않아.”';
   const firstEvidence = state.inspected.find(id =>
     ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].includes(id)
   );
@@ -88,6 +103,11 @@ export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected
     : '“책상 서랍은 끝내 열지 않았지. 급하게 답을 찾느라 바로 옆의 흔적은 지나쳤어.”';
   const clueCount = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files']
     .filter(id => state.inspected.includes(id)).length;
+  const recordLine = clueCount >= 8
+    ? '“여덟 가지 흔적을 전부 모았어. 이제 모른 척할 수는 없겠지.”'
+    : clueCount >= 4
+      ? `“네가 찾은 흔적은 ${clueCount}개야. 아직 설명되지 않은 부분이 남아 있어.”`
+      : '“아직 기록을 충분히 살펴보지 않았어. 네가 지나친 곳에도 답이 있을지 몰라.”';
   const finalLine = trust > doubt
     ? '“네가 내 쪽으로 한 걸음 다가온 건 알아. 하지만 마지막 한 걸음은 내가 대신 걸을 수 없어.”'
     : doubt > trust
@@ -95,7 +115,7 @@ export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected
       : clueCount >= 8
         ? '“모든 기록을 읽었는데도 아직 결론을 내리지 못했구나. 어쩌면 그게 가장 솔직한 대답일지도 몰라.”'
         : '“아직 빈칸이 남아 있어. 네가 무엇을 믿을지는 그 빈칸을 보고 정해.”';
-  return { choiceLine, evidenceLine, attentionLine, finalLine, pose };
+  return { choiceLine, openingLine, evidenceLine, attentionLine, lastChoiceLine, recordLine, finalLine, pose };
 }
 
 

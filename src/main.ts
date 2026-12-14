@@ -538,9 +538,9 @@ function renderStory() {
     ];
   }
   if(step===0){
-    body += `\n\n${memory.choiceLine}\n${memory.evidenceLine}`;
+    body += `\n\n${memory.openingLine}\n${memory.choiceLine}\n${memory.evidenceLine}`;
   } else if(step===1){
-    body += `\n\n${memory.attentionLine}`;
+    body += `\n\n${memory.attentionLine}\n${memory.lastChoiceLine}\n${memory.recordLine}`;
   } else {
     body += `\n\n${memory.finalLine}`;
   }
