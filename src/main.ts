@@ -413,12 +413,12 @@ function renderStory() {
  const chapter=storyChapters[storyStep];
  ui.storyEyebrow.textContent=chapter.chapter; ui.storyTitle.textContent=chapter.title; ui.storyCopy.textContent=chapter.body(); ui.storyOptions.innerHTML='';
  const add=(label:string, value:StoryChoice, secondary=false)=>{const b=document.createElement('button');b.textContent=label;if(secondary)b.classList.add('secondary');b.addEventListener('click',()=>{
-  if(value==='truth')storyFlags.truth=true;
-  if(value==='hide')storyFlags.truth=false;
-  state.storyChoices.push(value);
-  storyFlags.truth = state.storyChoices.filter(item => item === 'truth').length >= 2;
-  state.truth = storyFlags.truth;
-  save();
+  if (value === 'truth' || value === 'hide') {
+   state.storyChoices.push(value);
+   storyFlags.truth = state.storyChoices.filter(item => item === 'truth').length >= 2;
+   state.truth = storyFlags.truth;
+   save();
+  }
   if(value==='escape'||value==='stay'){
    const ending = value==='stay' ? 'stay' : storyFlags.truth&&storyFlags.compassion ? 'truth' : 'escape';
    state.ending = ending;
@@ -538,7 +538,7 @@ function tick(time: number) {
     ];
     const omenIndex = Math.floor(Math.random() * omens.length);
     showMessage(omens[omenIndex]);
-    if (omenIndex === 3) playTone(180, .42, Math.random() < .5 ? -.8 : .8, 'sine');
+    if (omenIndex === 3) audio.playTone(180, .42, Math.random() < .5 ? -.8 : .8, 'sine');
     omenLightUntil = time + 1100;
     nextOmenAt = time + 36000 + Math.random() * 18000;
   }
