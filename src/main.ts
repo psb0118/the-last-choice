@@ -276,11 +276,13 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'Escape') { keys.clear(); if (gameActive && !inspecting && !choosing) { paused = true; openPanel(ui.pause); } }
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
-// Rotate the first-person camera while the browser pointer is locked.
-document.addEventListener('mousemove', (event) => {
-  if (!locked || !gameActive || paused || inspecting || choosing) return;
-  camera.rotation.y -= event.movementX * MOUSE_SENSITIVITY;
-  camera.rotation.x -= event.movementY * MOUSE_SENSITIVITY;
+// Pointer-lock mouse events are delivered to the locked canvas in some browsers.
+renderer.domElement.addEventListener('mousemove', (event) => {
+  if (document.pointerLockElement !== renderer.domElement || !gameActive || paused || inspecting || choosing) return;
+  const dx = event.movementX || 0;
+  const dy = event.movementY || 0;
+  camera.rotation.y -= dx * MOUSE_SENSITIVITY;
+  camera.rotation.x -= dy * MOUSE_SENSITIVITY;
   camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -PITCH_LIMIT, PITCH_LIMIT);
 });
 window.addEventListener('blur', () => keys.clear());
