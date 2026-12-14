@@ -30,3 +30,5 @@ button.secondary:hover { background: #28231e; }
 .controls span { padding: 0 5px; color: #b79a70; }
 .choice-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
 @media (max-width: 560px) { #topline, #footer { left: 14px; right: 14px; font-size: 8px; } .panel { padding: 32px 22px; } .controls { line-height: 2; } }
+
+#story{max-height:88vh;overflow-y:auto}#story-copy{white-space:pre-line}#story-options{margin:22px 0 0}

@@ -22,6 +22,7 @@ app.innerHTML = `
     <div id="inspect" class="panel hidden"><p class="eyebrow">OBSERVATION</p><h2 id="inspect-title"></h2><p id="inspect-copy"></p><button id="close-inspect">닫기</button></div>
     <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>문 너머에서 누군가 도움을 청한다.</h2><p>목소리는 희미하지만 분명히 당신을 부르고 있다.</p><div class="choice-buttons"><button id="choose-help">문을 열어 확인한다</button><button id="choose-leave" class="secondary">모른 척하고 돌아선다</button></div></div>
     <div id="pause" class="panel hidden"><p class="eyebrow">PAUSED</p><h2>잠시 멈춤</h2><button id="resume">계속하기</button></div>
+    <div id="story" class="panel hidden"><p class="eyebrow" id="story-eyebrow">CHAPTER 02</p><h2 id="story-title"></h2><p id="story-copy"></p><div class="choice-buttons" id="story-options"></div><button id="story-next" class="hidden">계속</button></div>
     <div id="footer"><span>W A S D 이동</span><span>E 조사</span></div>
   </div>
 `;
@@ -32,6 +33,7 @@ const ui = {
   inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), pause: $('#pause'), resume: $('#resume'),
+  story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 
 let state: StoryState = { choice: null, inspected: [] };
@@ -169,12 +171,40 @@ function openChoice() {
   };
   requestAnimationFrame(animateCue);
 }
+type StoryChoice = 'truth' | 'hide' | 'escape' | 'stay';
+let storyStep = 0;
+let storyFlags = { truth: false, compassion: state.choice === 'help' };
+const storyChapters = [
+ { chapter:'CHAPTER 02 — THE CHOICE', title:'문 너머의 목소리', body:()=>state.choice==='help'?'문을 열자 복도에는 아무도 없다. 바닥에는 젖은 발자국만 남아 있다. 발자국은 당신의 방 안쪽에서 시작해 문 앞에서 끝난다.':'돌아서려는 순간 복도 끝의 시계가 멈춘다. 쪽지 뒷면에 없던 문장이 떠오른다. “외면한 것도 선택이다.”' },
+ { chapter:'CHAPTER 03 — THE RECORD', title:'기록실', body:()=>'벽 뒤에서 작은 문이 열린다. 안에는 오래된 모니터와 수많은 녹음 파일이 있다. 가장 최근 파일에는 오늘 날짜가 적혀 있다. 파일의 이름은 당신이 방금 내린 선택이다.' },
+ { chapter:'CHAPTER 04 — THE FUTURE', title:'아직 오지 않은 방', body:()=>'방으로 돌아오자 가구의 위치가 달라져 있다. 거울에는 지금의 당신이 아니라 낯선 방에 서 있는 모습이 비친다. 책상 위 종이에는 다음에 일어날 일이 적혀 있고, 마지막 줄만 비어 있다.' },
+ { chapter:'CHAPTER 05 — THE LAST CHOICE', title:'마지막 선택', body:()=>'이 집은 미래를 예언한 것이 아니다. 당신의 선택을 기록하고 다음 선택의 조건으로 사용해 왔다. 마지막 파일에는 아직 저장되지 않은 한 줄이 남아 있다. “이 기록을 끝낼 것인가, 반복할 것인가?”' }
+];
+function renderStory() {
+ const chapter=storyChapters[storyStep];
+ ui.storyEyebrow.textContent=chapter.chapter; ui.storyTitle.textContent=chapter.title; ui.storyCopy.textContent=chapter.body(); ui.storyOptions.innerHTML='';
+ const add=(label:string, value:StoryChoice, secondary=false)=>{const b=document.createElement('button');b.textContent=label;if(secondary)b.classList.add('secondary');b.addEventListener('click',()=>{
+  if(value==='truth')storyFlags.truth=true;
+  if(value==='hide')storyFlags.truth=false;
+  if(value==='escape'||value==='stay'){
+   ui.storyTitle.textContent=value==='stay'?'반복 엔딩':storyFlags.truth&&storyFlags.compassion?'진실 엔딩':'탈출 엔딩';
+   ui.storyCopy.textContent=value==='stay'?'당신은 기록실에 남는다. 모니터 하나가 켜지고 새로운 관찰 대상의 파일이 생성된다.':storyFlags.truth&&storyFlags.compassion?'당신은 기록을 공개하고 반복을 끝냈다. 문밖에는 처음으로 아침이 찾아온다.':'당신은 집을 빠져나왔지만, 마지막 기록 한 줄은 여전히 비어 있다.';
+   ui.storyOptions.innerHTML='';const again=document.createElement('button');again.textContent='처음부터 다시';again.addEventListener('click',()=>{state={choice:null,inspected:[]};save();location.reload();});ui.storyOptions.append(again);return;
+  }
+  storyStep++;renderStory();
+ });ui.storyOptions.append(b);};
+ if(storyStep===0){add('쪽지의 뒷면을 확인한다','truth');add('아무것도 보지 않은 척한다','hide',true);}
+ else if(storyStep===1){add('녹음 파일을 듣는다','truth');add('기록을 끄고 나간다','hide',true);}
+ else if(storyStep===2){add('빈 마지막 줄에 진실을 적는다','truth');add('종이를 접어 숨긴다','hide',true);}
+ else {add('기록을 끝내고 밖으로 나간다','escape');add('기록실에 남는다','stay',true);}
+}
+function beginStory(){storyStep=0;openPanel(ui.story);renderStory();document.exitPointerLock();}
 function choose(value: 'help' | 'leave') {
   state.choice = value; save(); choosing = false; closePanel(ui.choice);
   showMessage(value === 'help' ? '당신은 문을 열기로 했다. 누군가 이 선택을 기억할 것이다.' : '당신은 발걸음을 돌렸다. 복도 끝에서 시계 소리가 멈췄다.');
   if (value === 'help') door.rotation.y = -.18;
   lamp.intensity = value === 'help' ? 9 : 4;
-  renderer.domElement.requestPointerLock();
+  beginStory();
 }
 function updateTarget() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
