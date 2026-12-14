@@ -95,6 +95,8 @@ const raycaster = new THREE.Raycaster();
 raycaster.near = 0.05;
 raycaster.far = 3.2;
 let currentTarget: typeof interactables[number] | null = null;
+let drawerOpen = false;
+let drawerAnimating = false;
 const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 3.55, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 
@@ -145,7 +147,26 @@ function toggleNotebook() {
   if (notebookOpen) { renderNotebook(); openPanel(ui.notebook); document.exitPointerLock(); }
   else { closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); }
 }
+function animateDrawer() {
+  const drawer = scene.getObjectByName('desk-drawer');
+  if (!drawer || drawerAnimating) return;
+  drawerAnimating = true;
+  drawerOpen = !drawerOpen;
+  const from = drawer.position.z;
+  const to = drawerOpen ? 0.66 : 0.35;
+  const started = performance.now();
+  const duration = 520;
+  const step = (now: number) => {
+    const t = Math.min(1, (now - started) / duration);
+    const eased = t * t * (3 - 2 * t);
+    drawer.position.z = THREE.MathUtils.lerp(from, to, eased);
+    if (t < 1) requestAnimationFrame(step);
+    else drawerAnimating = false;
+  };
+  requestAnimationFrame(step);
+}
 function inspect(target: typeof interactables[number]) {
+  if (target.id === 'desk-drawer') animateDrawer();
   if (target.action === 'choice') { openChoice(); return; }
   if (target.action === 'puzzle') { openPuzzle(); return; }
   if (target.action === 'sleep') { attemptSleep(); return; }

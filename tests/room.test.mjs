@@ -14,12 +14,14 @@ function makeRoom() {
 test('bedroom and hallway scene creates the expected clue interactions', () => {
   const { scene, interactables } = makeRoom();
   const ids = new Set(interactables.map(item => item.id));
-  for (const id of ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'bed', 'door']) {
+  for (const id of ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'bed', 'door', 'desk-drawer']) {
     assert.equal(ids.has(id), true, `missing interaction: ${id}`);
   }
   assert.ok(scene.getObjectByName('bed-frame'));
   assert.ok(scene.getObjectByName('desk'));
   assert.ok(scene.getObjectByName('mirror-frame'));
+  assert.ok(scene.getObjectByName('desk-drawer'));
+  assert.ok(scene.getObjectByName('desk-drawer-pull'));
 });
 
 test('hallway exit door and its collider share the same center', () => {
