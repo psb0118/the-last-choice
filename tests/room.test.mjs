@@ -35,3 +35,13 @@ test('removed protruding wall slabs are not recreated in the bedroom', () => {
   assert.equal(scene.getObjectByName('plaster-patch-left'), undefined);
   assert.equal(scene.getObjectByName('plaster-patch-right'), undefined);
 });
+
+test('bed uses one collision footprint instead of stacked mattress and pillow boxes', () => {
+  const { colliders } = makeRoom();
+  const bedArea = colliders.filter(box =>
+    box.min.x < -1 && box.max.x > -3.5 &&
+    box.min.z < .9 && box.max.z > -2.3 &&
+    box.max.y < 1.1
+  );
+  assert.equal(bedArea.length, 1);
+});

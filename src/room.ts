@@ -68,8 +68,10 @@ box('loose-floorboard-2', [1.1, .045, .13], [-.65, .025, -2.0], materials.wood, 
 
 // Bed, bedside table, lamp, framed photograph, clock, mirror and note.
 box('bed-frame', [2.5, .38, 3.1], [-2.25, .24, -.7], materials.wood);
-const mattress = box('mattress', [2.38, .32, 2.95], [-2.25, .58, -.7], materials.cloth);
-box('pillow', [.88, .16, .5], [-2.25, .79, -1.7], new THREE.MeshStandardMaterial({ color: 0x8b8175, roughness: 1 }));
+// The bed frame owns the bed's collision volume. The mattress and pillow are
+// visual/interactable surfaces only, avoiding stacked invisible collision boxes.
+const mattress = box('mattress', [2.38, .32, 2.95], [-2.25, .58, -.7], materials.cloth, false);
+box('pillow', [.88, .16, .5], [-2.25, .79, -1.7], new THREE.MeshStandardMaterial({ color: 0x8b8175, roughness: 1 }), false);
 box('nightstand', [.85, .9, .8], [-2.45, .45, -2.7], materials.wood);
 const photo = box('photo-frame', [.72, .9, .08], [-2.45, 1.35, -2.7], materials.metal, false);
 box('photo-image', [.57, .72, .025], [-2.45, 1.35, -2.64], materials.glass, false);
