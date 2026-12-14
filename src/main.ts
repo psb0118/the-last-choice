@@ -79,7 +79,11 @@ let hallwayBlackout = false;
 let choiceHesitationTimer = 0;
 let dialogueTimer = 0;
 let notebookOpen = false;
-let footstepAccumulator = 0;\nlet wasMoving = false;\nlet footstepEchoTimer = 0;\nlet audioMutedForPanel = false;\nlet lightStressUntil = 0;
+let footstepAccumulator = 0;
+let wasMoving = false;
+let footstepEchoTimer = 0;
+let audioMutedForPanel = false;
+let lightStressUntil = 0;
 const audio = createGameAudio();
 const initialClueCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
 let environmentStage = initialClueCount >= 4 ? 2 : initialClueCount >= 2 ? 1 : 0;
@@ -127,6 +131,7 @@ function openPanel(panel: HTMLElement) {
   notebookOpen = target === 'notebook';
   if (target === 'dialogue' || target === 'choice') choosing = true;
   if (target === 'story') choosing = false;
+  if (target === 'dialogue' || target === 'choice' || target === 'story') { audio.setEnabled(false); audioMutedForPanel = true; }
 }
 function closePanel(panel: HTMLElement) {
   const target = modalName(panel);
@@ -138,6 +143,7 @@ function closePanel(panel: HTMLElement) {
   if (target === 'pause') paused = false;
   if (target === 'notebook') notebookOpen = false;
   if (target === 'choice') choosing = false;
+  if (audioMutedForPanel && (target === 'dialogue' || target === 'choice' || target === 'story')) { audio.setEnabled(true); audioMutedForPanel = false; }
 }
 function renderNotebook() {
   const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문', 'drawer-paper': '서랍 속 메모', 'archive-recorder':'오래된 녹음기', 'archive-files':'분류되지 않은 기록철' };
@@ -202,7 +208,8 @@ function inspect(target: typeof interactables[number]) {
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
   save();
   updateCampaignHud();
-  if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;\n  if (target.id === 'mirror') { mirrorEventTriggered = true; mirrorRevealAt = performance.now() + 2600; }
+  if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;
+  if (target.id === 'mirror') { mirrorEventTriggered = true; mirrorRevealAt = performance.now() + 2600; }
   const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
   if (foundCount >= 2 && environmentStage < 1) { environmentStage = 1; showMessage('방 안의 공기가 조금 달라진 것 같다.'); }
   if (foundCount >= 4 && environmentStage < 2) { environmentStage = 2; showMessage('책상 쪽에서 작은 소리가 났다.'); }
