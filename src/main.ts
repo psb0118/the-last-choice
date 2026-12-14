@@ -376,9 +376,7 @@ function openChoice() {
   };
   requestAnimationFrame(animateCue);
 }
-type StoryChoice = StoryOption;
 let storyStep = state.storyStep;
-let storyFlags = { truth: state.truth, compassion: state.choice === 'help' };
 
 function renderStory() {
   const step=state.storyStep;
@@ -461,7 +459,6 @@ function choose(value: 'help' | 'leave') {
   state.ending = null;
   state.completedRunRecorded = false;
   storyStep = 0;
-  storyFlags = { truth: false, compassion: value === 'help' };
   save();
   choosing = false;
   closePanel(ui.choice);
