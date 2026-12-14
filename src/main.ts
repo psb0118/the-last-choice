@@ -105,7 +105,7 @@ function box(name: string, size: [number, number, number], pos: [number, number,
   if (solid) colliders.push(new THREE.Box3().setFromObject(mesh));
   return mesh;
 }
-function addInteractable(mesh: THREE.Object3D, id: string, title: string, copy: string, action?: 'choice') {
+function addInteractable(mesh: THREE.Object3D, id: string, title: string, copy: string, action?: 'choice' | 'puzzle') {
   interactables.push({ mesh, id, title, copy, action });
 }
 function pointLight(color: number, intensity: number, pos: [number, number, number], distance: number) {
@@ -366,7 +366,6 @@ function tick(time: number) {
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
   lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12;
   hallwayLight.intensity = hallwayBlackout ? 0 : time < omenLightUntil ? 1.0 : 3.0 + Math.sin(time * .0007) * .18;
-  const storyVisible = !ui.story.classList.contains('hidden');
   if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
     const omens = [
       '복도 쪽에서 바닥이 한 번 삐걱였다.',
