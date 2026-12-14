@@ -47,18 +47,18 @@ scene.background = new THREE.Color(0x090b10);
 scene.fog = new THREE.FogExp2(0x090b10, 0.045);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 80);
 camera.position.set(0, 1.65, 3.7);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+// Low-spec laptop profile: reduce GPU load and memory bandwidth.
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 $('#game').prepend(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0x7c879d, 0x17100d, 0.55));
 const moon = new THREE.DirectionalLight(0x8799bd, 1.1);
-moon.position.set(-4, 7, 3); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
+moon.position.set(-4, 7, 3); moon.castShadow = false;
 scene.add(moon);
 const lamp = new THREE.PointLight(0xffb56b, 15, 8, 2);
 lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
@@ -77,7 +77,7 @@ const interactables: { mesh: THREE.Object3D; id: string; title: string; copy: st
 
 function box(name: string, size: [number, number, number], pos: [number, number, number], mat: THREE.Material, solid = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
-  mesh.name = name; mesh.position.set(...pos); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+  mesh.name = name; mesh.position.set(...pos); mesh.castShadow = false; mesh.receiveShadow = false; scene.add(mesh);
   if (solid) colliders.push(new THREE.Box3().setFromObject(mesh));
   return mesh;
 }
@@ -134,7 +134,8 @@ void ceilingLamp; void hallwayLight; void knob;
 
 const keys = new Set<string>();
 let locked = false, paused = false, inspecting = false, choosing = false;
-let lastTime = 0, messageTimer = 0, cinematicUntil = 0;
+let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
+const TARGET_FRAME_MS = 1000 / 30;
 const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
@@ -236,7 +237,10 @@ function tick(time: number) {
   }
   // Gentle irregular lamp flicker keeps the room alive without flashing.
   lamp.intensity = 13.5 + Math.sin(time * .0021) * 1.1 + Math.sin(time * .013) * .35;
-  renderer.render(scene, camera);
+  if (time - lastRender >= TARGET_FRAME_MS) {
+    renderer.render(scene, camera);
+    lastRender = time;
+  }
 }
 requestAnimationFrame(tick);
 
@@ -262,6 +266,6 @@ renderer.domElement.addEventListener('click', () => {
 });
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1)); renderer.setSize(innerWidth, innerHeight);
 });
 if (state.choice) showMessage(state.choice === 'help' ? '기록된 선택: 문을 열었다.' : '기록된 선택: 돌아섰다.');
