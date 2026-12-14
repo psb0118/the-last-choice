@@ -103,7 +103,7 @@ box('door-header', [1.72, .08, .16], [0, 2.76, -3.78], materials.wood, false);
 const stainMat = new THREE.MeshStandardMaterial({ color: 0x39342f, roughness: 1 });
 const plasterMat = new THREE.MeshStandardMaterial({ color: 0x62594d, roughness: 1 });
 // Removed the incorrectly oriented left-wall plaster slab that protruded into the bedroom.
-box('plaster-wear-right', [.95, .72, .025], [3.82, 2.25, 1.7], stainMat, false);
+// Removed: the right-wall plaster slab was oriented perpendicular to the wall and protruded into the room.
 box('plaster-patch-back', [1.2, .42, .025], [-2.55, 2.35, -3.87], plasterMat, false);
 box('old-rug', [2.4, .035, 2.0], [.75, .015, -.25], new THREE.MeshStandardMaterial({ color: 0x40352d, roughness: 1 }), false);
 box('loose-floorboard', [1.7, .045, .16], [.65, .025, 1.45], materials.wood, false);
@@ -197,10 +197,10 @@ let environmentStage = 0;
 let dialogueLineIndex = 0;
 let dialogueTyping = false;
 const dialogueLines = [
-  '……드디어 알아차렸구나.',
-  '여기서 나가려고 하는 거지? 그런데 그 문을 연 건 정말 네 의지였을까?',
-  '방 안에 있던 것들을 다시 떠올려 봐. 네가 발견한 것들은 누군가 일부러 놓아둔 거야.',
-  '부탁이 있어. 지금 여기서, 네가 누구의 말을 믿는지 말해 줘.'
+  '……이제야 알아차렸구나.',
+  '여기서 나가려는 거지? 하지만 그 문을 연 게 정말 네 선택이었을까?',
+  '방 안에서 발견한 물건들을 떠올려 봐. 그것들은 우연히 그 자리에 놓인 게 아니야.',
+  '마지막으로 하나만 물을게. 지금 누구의 말을 믿기로 했어?'
 ];
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
