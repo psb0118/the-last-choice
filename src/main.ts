@@ -392,7 +392,7 @@ function renderStory() {
   let body='';
   let options:{label:string;kind:'trust'|'truth'|'doubt'|'truth-final'|'stay'}[]=[];
   if(step===0){
-    body='“열흘이나 걸렸네. 네가 매일 아침 내린 선택을 나는 전부 기억하고 있어.”\\n\\n“이제 묻고 싶겠지. 내가 누구냐고.”';
+    body='“열흘이나 걸렸네. 네가 매일 아침 내린 선택을 나는 전부 기억하고 있어.”\n\n“이제 묻고 싶겠지. 내가 누구냐고.”';
     options=[
       {label:'네가 누구인지, 왜 이곳에 있는지 말해.',kind:'truth'},
       {label:'내가 널 믿어도 될까?',kind:'trust'},
@@ -507,7 +507,7 @@ function tick(time: number) {
   // Narrow the field of view during inspection and decisions, then ease back to normal.
   const storyVisible = modal.getActive() === 'story';
   const pressureActive = inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible;
-  const targetFov = pressureActive ? 61 : 72;
+  const targetFov = pressureActive ? 58 : 72;
   const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
   if (Math.abs(nextFov - camera.fov) > 0.01) {
     camera.fov = nextFov;
@@ -534,7 +534,7 @@ function tick(time: number) {
     const facing = new THREE.Vector3(); camera.getWorldDirection(facing);
     mirrorSilhouette.visible = toMirror.length() < 4.5 && facing.dot(toMirror.normalize()) > .94;
   }
-  if (environmentStage >= 1) lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + Math.sin(time * .006) * .35;
+  const dayPressure = (state.day - 1) / 9;\n  scene.fog.density = 0.018 + dayPressure * 0.005;\n  playerLight.intensity = 24 - dayPressure * 4;\n  if (environmentStage >= 1) lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + Math.sin(time * .006) * .35;
   if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7;
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
   lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
@@ -548,9 +548,9 @@ function tick(time: number) {
     ];
     const omenIndex = Math.floor(Math.random() * omens.length);
     showMessage(omens[omenIndex]);
-    if (omenIndex === 3) audio.playTone(180, .42, Math.random() < .5 ? -.8 : .8, 'sine');
+    if (omenIndex === 3 || omenIndex >= 4) audio.playTone(omenIndex >= 4 ? 92 : 180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
     omenLightUntil = time + 1100;
-    nextOmenAt = time + 36000 + Math.random() * 18000;
+    nextOmenAt = time + Math.max(11000, 36000 - state.day * 2300) + Math.random() * 9000;
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
     renderer.render(scene, camera);
