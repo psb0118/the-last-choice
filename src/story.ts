@@ -204,3 +204,12 @@ export function shouldMaintainNpcGaze(isWatching: boolean, elapsedSinceLookAwayM
   if (isWatching) return true;
   return Number.isFinite(elapsedSinceLookAwayMs) && elapsedSinceLookAwayMs >= 0 && elapsedSinceLookAwayMs < holdDurationMs;
 }
+
+export type NpcProximityBehavior = { retreating: boolean; retreatDistance: number };
+
+/** Uses hysteresis so the visitor does not jitter at the approach boundary. */
+export function getNpcProximityBehavior(distance: number, wasRetreating: boolean): NpcProximityBehavior {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : Number.POSITIVE_INFINITY;
+  const retreating = safeDistance < (wasRetreating ? 4.1 : 3.2);
+  return { retreating, retreatDistance: retreating ? 0.78 : 0 };
+}
