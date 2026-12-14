@@ -248,7 +248,7 @@ function inspect(target: typeof interactables[number]) {
   if (target.action === 'sleep') { attemptSleep(); return; }
   inspecting = true; ui.inspectTitle.textContent = target.title;
   const dailyEvent = getDailyRoomEvent(state.day, target.id);
-  ui.inspectCopy.textContent = dailyEvent ? `${target.copy}\\n\\n${dailyEvent}` : target.copy;
+  ui.inspectCopy.textContent = dailyEvent ? `${target.copy}\n\n${dailyEvent}` : target.copy;
   openPanel(ui.inspect);
   state.inspected = [...new Set([...state.inspected, target.id])];
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
