@@ -325,7 +325,8 @@ test('NPC final conversation recalls the player\'s observed movement and inspect
   const {getNpcActionMemory}=await import('../src/story.ts');
   assert.match(getNpcActionMemory(3,0,0).actionLine,/서둘러 지나갈/);
   assert.match(getNpcActionMemory(0,3,0).actionLine,/갑자기 멈추곤/);
-  assert.match(getNpcActionMemory(0,0,8).actionLine,/여러 번 확인/);
+  assert.match(getNpcActionMemory(0,0,8).actionLine,/빠짐없이 살폈어/);
+  assert.match(getNpcActionMemory(0,0,3,3).actionLine,/몇 번이고 다시 확인/);
   assert.match(getNpcActionMemory(0,0,3).actionLine,/꼼꼼히 살폈어/);
   assert.match(getNpcActionMemory(0,0,0).actionLine,/천천히 주변/);
   const {readFile}=await import('node:fs/promises');

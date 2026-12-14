@@ -314,11 +314,13 @@ export function getNpcActionReaction(
 export type NpcActionMemory = { actionLine: string };
 
 /** Turns observed player habits into a short, contextual line in the final conversation. */
-export function getNpcActionMemory(sprintCount: number, stopCount: number, inspectionCount: number): NpcActionMemory {
+export function getNpcActionMemory(sprintCount: number, stopCount: number, inspectionCount: number, repeatedInspectionCount = 0): NpcActionMemory {
   const sprints = Number.isFinite(sprintCount) ? Math.max(0, Math.floor(sprintCount)) : 0;
   const stops = Number.isFinite(stopCount) ? Math.max(0, Math.floor(stopCount)) : 0;
   const inspections = Number.isFinite(inspectionCount) ? Math.max(0, Math.floor(inspectionCount)) : 0;
-  if (inspections >= 8) return { actionLine: '“같은 흔적을 여러 번 확인했지. 처음 본 것과 다시 봤을 때 달라진 점까지 놓치고 싶지 않았던 거야.”' };
+  const repeated = Number.isFinite(repeatedInspectionCount) ? Math.max(0, Math.floor(repeatedInspectionCount)) : 0;
+  if (repeated >= 3) return { actionLine: '“같은 물건을 몇 번이고 다시 확인했지. 처음 본 것과 달라진 점까지 놓치고 싶었던 거야.”' };
+  if (inspections >= 8) return { actionLine: '“방 안의 흔적을 빠짐없이 살폈어. 어느 하나도 그냥 지나치지 않았지.”' };
   if (sprints >= 3) return { actionLine: '“복도를 서둘러 지나갈 때가 많았어. 무언가에게 쫓긴다고 느꼈던 걸까, 아니면 나를 피하고 싶었던 걸까?”' };
   if (stops >= 3) return { actionLine: '“걷다가 갑자기 멈추곤 했지. 뒤에서 들리는 소리를 기다리는 것처럼.”' };
   if (inspections >= 3) return { actionLine: '“방 안의 물건을 하나씩 꼼꼼히 살폈어. 작은 차이도 그냥 넘기지 않았지.”' };

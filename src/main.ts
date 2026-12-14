@@ -109,6 +109,8 @@ let npcWasSprinting = false;
 let npcSprintCount = 0;
 let npcStopCount = 0;
 let npcInspectionCount = 0;
+let npcRepeatedInspectionCount = 0;
+const npcInspectionHistory = new Map<string, number>();
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -287,7 +289,12 @@ function animateDrawer() {
 }
 function inspect(target: typeof interactables[number]) {
   const inspectNow = performance.now();
-  if (target.action !== 'choice' && target.action !== 'puzzle' && target.action !== 'sleep') npcInspectionCount += 1;
+  if (target.action !== 'choice' && target.action !== 'puzzle' && target.action !== 'sleep') {
+    npcInspectionCount += 1;
+    const previousInspections = npcInspectionHistory.get(target.id) ?? 0;
+    if (previousInspections > 0) npcRepeatedInspectionCount += 1;
+    npcInspectionHistory.set(target.id, previousInspections + 1);
+  }
   npcRecentInspectCount = inspectNow - npcLastInspectAt < 12000 ? Math.min(5, npcRecentInspectCount + 1) : 1;
   npcLastInspectAt = inspectNow;
   npcInspectReactionUntil = inspectNow + 1800;
@@ -534,7 +541,7 @@ let storyStep = state.storyStep;
 function renderStory() {
   const step=state.storyStep;
   const memory=getNpcMemory(state);
-  const actionMemory=getNpcActionMemory(npcSprintCount,npcStopCount,npcInspectionCount);
+  const actionMemory=getNpcActionMemory(npcSprintCount,npcStopCount,npcInspectionCount,npcRepeatedInspectionCount);
   // The visitor's silhouette quietly reflects the accumulated relationship.
   // The visitor's distance and posture respond to the relationship, with a smooth in-scene transition.
   npcMoodActive = true;
