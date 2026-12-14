@@ -49,7 +49,7 @@ const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 80
 camera.position.set(0, 1.65, 3.7);
 // Low-spec laptop profile: reduce GPU load and memory bandwidth.
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -135,7 +135,7 @@ void ceilingLamp; void hallwayLight; void knob;
 const keys = new Set<string>();
 let locked = false, paused = false, inspecting = false, choosing = false;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
-const TARGET_FRAME_MS = 1000 / 30;
+const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
@@ -266,6 +266,6 @@ renderer.domElement.addEventListener('click', () => {
 });
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1)); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85)); renderer.setSize(innerWidth, innerHeight);
 });
 if (state.choice) showMessage(state.choice === 'help' ? '기록된 선택: 문을 열었다.' : '기록된 선택: 돌아섰다.');
