@@ -180,6 +180,7 @@ const keys = new Set<string>();
 let locked = false, gameActive = false, paused = false, inspecting = false, choosing = false;
 let mouseDebug = '마우스: 대기';
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
+let nextOmenAt = 28000, omenLightUntil = 0;
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
@@ -288,8 +289,21 @@ function tick(time: number) {
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
   }
-  // Gentle irregular lamp flicker keeps the room alive without flashing.
-  lamp.intensity = 24 + Math.sin(time * .0021) * .7 + Math.sin(time * .013) * .2;
+  // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
+  lamp.intensity = 22.5 + Math.sin(time * .0021) * .65 + Math.sin(time * .013) * .18;
+  hallwayLight.intensity = time < omenLightUntil ? 1.8 : 5.7 + Math.sin(time * .0007) * .25;
+  const storyVisible = !ui.story.classList.contains('hidden');
+  if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
+    const omens = [
+      '복도 쪽에서 바닥이 한 번 삐걱였다.',
+      '방금 누군가 시야 끝을 지나간 것 같았다.',
+      '복도 조명이 잠깐 약해졌다. 다시 보니 아무 일도 없다.',
+      '어딘가에서 짧은 노크 소리가 들린 듯하다.'
+    ];
+    showMessage(omens[Math.floor(Math.random() * omens.length)]);
+    omenLightUntil = time + 1100;
+    nextOmenAt = time + 36000 + Math.random() * 18000;
+  }
   if (time - lastRender >= TARGET_FRAME_MS) {
     renderer.render(scene, camera);
     lastRender = time;
