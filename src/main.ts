@@ -22,7 +22,7 @@ app.innerHTML = `
     </div>
     <div id="inspect" class="panel hidden"><p class="eyebrow">OBSERVATION</p><h2 id="inspect-title"></h2><p id="inspect-copy"></p><button id="close-inspect">닫기</button></div>
     <div id="puzzle" class="panel hidden"><p class="eyebrow">OBSERVATION / LOCK</p><h2>세 자리 숫자를 입력하라</h2><p>방에서 찾은 단서를 조합해 문을 열어야 한다.</p><input id="puzzle-code" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="___" /><p id="puzzle-feedback" aria-live="polite"></p><div class="choice-buttons"><button id="puzzle-submit">확인</button><button id="puzzle-close" class="secondary">돌아가기</button></div></div>
-    <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>문 너머에서 누군가 도움을 청한다.</h2><p>목소리는 희미하지만 분명히 당신을 부르고 있다.</p><div class="choice-buttons"><button id="choose-help">문을 열어 확인한다</button><button id="choose-leave" class="secondary">모른 척하고 돌아선다</button></div></div>
+    <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>문 너머에서 누군가 도움을 청한다.</h2><p>목소리는 희미하지만 분명히 당신을 부르고 있다.</p><p id="choice-hesitation" aria-live="polite"></p><div class="choice-buttons"><button id="choose-help">문을 열어 확인한다</button><button id="choose-leave" class="secondary">모른 척하고 돌아선다</button></div></div>
     <div id="pause" class="panel hidden"><p class="eyebrow">PAUSED</p><h2>잠시 멈춤</h2><button id="resume">계속하기</button></div>
     <div id="story" class="panel hidden"><p class="eyebrow" id="story-eyebrow">CHAPTER 02</p><h2 id="story-title"></h2><p id="story-copy"></p><div class="choice-buttons" id="story-options"></div><button id="story-next" class="hidden">계속</button></div>
     <div id="footer"><span>W A S D 이동</span><span>E 조사</span></div>
@@ -31,7 +31,7 @@ app.innerHTML = `
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const ui = {
-  intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), message: $('#message'),
+  intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), message: $('#message'), choiceHesitation: $('#choice-hesitation'),
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), pause: $('#pause'), resume: $('#resume'),
@@ -39,6 +39,14 @@ const ui = {
 };
 
 let state: StoryState = { choice: null, inspected: [] };
+const VISIT_KEY = 'the-last-choice-visits-v1';
+let visitCount = 0;
+try {
+  visitCount = Number(localStorage.getItem(VISIT_KEY) || '0') + 1;
+  localStorage.setItem(VISIT_KEY, String(visitCount));
+} catch { visitCount = 1; }
+const introCopy = $('#intro .intro-copy');
+if (visitCount >= 2) introCopy.textContent = '다시 돌아왔군요. 이번엔 다른 선택을 할 건가요?';
 try {
   const saved = localStorage.getItem(SAVE_KEY);
   if (saved) state = { ...state, ...JSON.parse(saved) as Partial<StoryState> };
@@ -183,6 +191,8 @@ let mouseDebug = '마우스: 대기';
 let ignoreNextMouseDelta = true;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
 let nextOmenAt = 28000, omenLightUntil = 0;
+let hallwayBlackout = false;
+let choiceHesitationTimer = 0;
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
@@ -224,6 +234,7 @@ function submitPuzzle() {
     closePanel(ui.puzzle);
     choosing = true;
     openPanel(ui.choice);
+    startChoiceHesitation();
     showMessage('잠금장치가 풀렸다. 문 너머에서 목소리가 들린다.');
   } else {
     ui.puzzleFeedback.textContent = '맞지 않는다. 단서들을 다시 살펴보자.';
@@ -231,8 +242,15 @@ function submitPuzzle() {
     ui.puzzleCode.focus();
   }
 }
+function startChoiceHesitation() {
+  window.clearTimeout(choiceHesitationTimer);
+  ui.choiceHesitation.textContent = '';
+  choiceHesitationTimer = window.setTimeout(() => {
+    if (choosing) ui.choiceHesitation.textContent = '왜 망설이고 있어?';
+  }, 10000);
+}
 function openChoice() {
-  choosing = true; openPanel(ui.choice); document.exitPointerLock();
+  choosing = true; openPanel(ui.choice); startChoiceHesitation(); document.exitPointerLock();
   // A restrained camera cue: ease the view toward the door, then restore player control.
   const start = camera.quaternion.clone();
   const target = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position, new THREE.Vector3(0, 1.4, -11.5), camera.up));
@@ -274,6 +292,8 @@ function renderStory() {
 }
 function beginStory(){storyStep=0;openPanel(ui.story);renderStory();document.exitPointerLock();}
 function choose(value: 'help' | 'leave') {
+  window.clearTimeout(choiceHesitationTimer);
+  ui.choiceHesitation.textContent = '';
   state.choice = value; save(); choosing = false; closePanel(ui.choice);
   showMessage(value === 'help' ? '당신은 문을 열기로 했다. 누군가 이 선택을 기억할 것이다.' : '당신은 발걸음을 돌렸다. 복도 끝에서 시계 소리가 멈췄다.');
   if (value === 'help') door.rotation.y = -.18;
@@ -316,9 +336,31 @@ function tick(time: number) {
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
   }
+  // Narrow the field of view during inspection and decisions, then ease back to normal.
+  const storyVisible = !ui.story.classList.contains('hidden');
+  const pressureActive = inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible;
+  const targetFov = pressureActive ? 61 : 72;
+  const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
+  if (Math.abs(nextFov - camera.fov) > 0.01) {
+    camera.fov = nextFov;
+    camera.updateProjectionMatrix();
+  }
+  $('#vignette').classList.toggle('pressure', pressureActive);
+
+  // When the player turns away from the end of the corridor, its light stays off.
+  if (!hallwayBlackout && camera.position.z < -5.2) {
+    const viewDirection = new THREE.Vector3();
+    camera.getWorldDirection(viewDirection);
+    const doorDirection = new THREE.Vector3().subVectors(door.position, camera.position).normalize();
+    if (viewDirection.dot(doorDirection) < -0.15) {
+      hallwayBlackout = true;
+      showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.');
+    }
+  }
+
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
   lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12;
-  hallwayLight.intensity = time < omenLightUntil ? 1.0 : 3.0 + Math.sin(time * .0007) * .18;
+  hallwayLight.intensity = hallwayBlackout ? 0 : time < omenLightUntil ? 1.0 : 3.0 + Math.sin(time * .0007) * .18;
   const storyVisible = !ui.story.classList.contains('hidden');
   if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
     const omens = [
@@ -353,6 +395,7 @@ document.addEventListener('pointerlockchange', () => {
   if (locked) { paused = false; closePanel(ui.pause); ignoreNextMouseDelta = true; lastTime = performance.now(); keys.clear(); }
 });
 window.addEventListener('keydown', (event) => {
+  if (choosing && !['Tab','ShiftLeft','ShiftRight'].includes(event.code)) startChoiceHesitation();
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft'].includes(event.code)) {
     event.preventDefault();
     keys.add(event.code);
