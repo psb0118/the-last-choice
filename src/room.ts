@@ -31,49 +31,34 @@ export function createRoom(
   colliders: THREE.Box3[],
   interactables: RoomInteractable[]
 ) {
-function makeSurfaceTexture(kind: 'plaster' | 'wood' | 'fabric'): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return new THREE.CanvasTexture(canvas);
-  ctx.fillStyle = kind === 'plaster' ? '#a09a90' : kind === 'wood' ? '#aaa29a' : '#aaa7a2';
-  ctx.fillRect(0, 0, 128, 128);
-  // Deterministic, low-contrast surface variation: no external image assets or runtime randomness.
-  for (let i = 0; i < 620; i++) {
-    const x = (i * 47 + (i % 7) * 13) % 128;
-    const y = (i * 71 + (i % 11) * 5) % 128;
-    const alpha = 0.025 + (i % 5) * 0.008;
-    ctx.fillStyle = i % 2 ? `rgba(20,18,16,${alpha})` : `rgba(245,238,226,${alpha})`;
-    if (kind === 'plaster') {
-      ctx.fillRect(x, y, 2 + (i % 4), 1 + (i % 3));
-    } else if (kind === 'wood') {
-      ctx.fillRect(x, y, 1 + (i % 3), 1);
-    } else {
-      ctx.fillRect(x, y, 1, 2 + (i % 3));
+function makeSurfaceTexture(kind: 'plaster' | 'wood' | 'fabric'): THREE.DataTexture {
+  const size = 64;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const index = (y * size + x) * 4;
+      const grain = ((x * 17 + y * 31 + (x * y) % 23) % 19) - 9;
+      const plasterVariation = kind === 'plaster' ? grain : 0;
+      const woodVariation = kind === 'wood'
+        ? Math.round(Math.sin(y * 0.72 + Math.sin(x * 0.16) * 2) * 5) + grain
+        : 0;
+      const fabricVariation = kind === 'fabric' ? ((x % 4 === 0 || y % 4 === 0) ? -5 : 2) + grain : 0;
+      const variation = plasterVariation + woodVariation + fabricVariation;
+      const value = Math.max(0, Math.min(255, 224 + variation));
+      pixels[index] = value;
+      pixels[index + 1] = value;
+      pixels[index + 2] = value;
+      pixels[index + 3] = 255;
     }
   }
-  if (kind === 'wood') {
-    for (let y = 8; y < 128; y += 17) {
-      ctx.strokeStyle = 'rgba(35,23,15,0.10)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(34, y - 3, 86, y + 3, 128, y - 1); ctx.stroke();
-    }
-  } else if (kind === 'fabric') {
-    for (let p = 0; p < 128; p += 6) {
-      ctx.strokeStyle = 'rgba(30,27,25,0.055)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 128); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(128, p); ctx.stroke();
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(kind === 'plaster' ? 2.5 : 2, kind === 'plaster' ? 1.8 : 2);
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
   return texture;
 }
 const materials = {

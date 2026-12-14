@@ -161,7 +161,7 @@ test('room surfaces use lightweight procedural plaster, wood, and fabric texture
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
  assert.match(source, /function makeSurfaceTexture\(kind: 'plaster' \| 'wood' \| 'fabric'\)/);
- assert.match(source, /new THREE\.CanvasTexture\(canvas\)/);
+ assert.match(source, /new THREE\.DataTexture\(canvas\)/);
  assert.match(source, /map: makeSurfaceTexture\('plaster'\)/);
  assert.match(source, /map: makeSurfaceTexture\('wood'\)/);
  assert.match(source, /map: makeSurfaceTexture\('fabric'\)/);
