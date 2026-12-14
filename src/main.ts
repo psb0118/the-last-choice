@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcTrackingPose, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -98,6 +98,8 @@ let npcLastSeenAt = Number.NEGATIVE_INFINITY;
 let npcAvoidGazeUntil = 0;
 let npcAvoidGazeOffset = 0.52;
 let npcProximityActive = false;
+let npcLastKnownWorldYaw = 0;
+let npcLastKnownAt = Number.NEGATIVE_INFINITY;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -784,18 +786,30 @@ function tick(time: number) {
     const proximityBlend = Math.min(1, dt * 1.35);
     outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, targetX, proximityBlend);
     outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, targetZ, proximityBlend);
-    // The visitor gradually turns their whole stance toward a nearby player.
-    // The turn fades out with distance so it never snaps when crossing a threshold.
-    const tracking = getNpcTrackingPose(
-      camera.position.x - outsideFigure.position.x,
-      camera.position.z - outsideFigure.position.z,
-      distance
+    // Remember the last bearing while the player is in front. If they circle behind,
+    // the visitor holds that direction briefly before gradually returning to neutral.
+    const trackingDx = camera.position.x - outsideFigure.position.x;
+    const trackingDz = camera.position.z - outsideFigure.position.z;
+    const playerBearing = Math.atan2(trackingDx, trackingDz);
+    const relativeBearing = Math.atan2(
+      Math.sin(playerBearing - outsideFigure.rotation.y),
+      Math.cos(playerBearing - outsideFigure.rotation.y)
     );
+    if (distance < 9 && Math.abs(relativeBearing) <= 1.15) npcLastKnownAt = time;
+    const tracking = getNpcRememberedTrackingPose(
+      trackingDx,
+      trackingDz,
+      distance,
+      outsideFigure.rotation.y,
+      npcLastKnownWorldYaw,
+      time - npcLastKnownAt
+    );
+    npcLastKnownWorldYaw = tracking.memoryYaw;
     const retreatYaw = proximity.retreating ? 0.24 : 0.08;
     outsideFigure.rotation.y = THREE.MathUtils.lerp(outsideFigure.rotation.y, tracking.bodyYaw, Math.min(1, dt * 1.15));
     figureBody.rotation.y = THREE.MathUtils.lerp(figureBody.rotation.y, tracking.torsoYaw, Math.min(1, dt * 1.4));
     figureArms.rotation.y = THREE.MathUtils.lerp(figureArms.rotation.y, tracking.torsoYaw * 0.55, Math.min(1, dt * 1.2));
-    const trackedHeadYaw = tracking.influence > 0 ? tracking.headYaw : retreatYaw;
+    const trackedHeadYaw = tracking.remembering || tracking.bodyYaw !== 0 ? tracking.headYaw : retreatYaw;
     figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, trackedHeadYaw, proximityBlend);
     figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, proximity.retreating ? 0.035 : 0, proximityBlend);
   }
