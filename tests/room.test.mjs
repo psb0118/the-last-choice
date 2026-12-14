@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createRoom } from '../src/room.ts';
+
+function makeRoom() {
+  const scene = new THREE.Scene();
+  const colliders = [];
+  const interactables = [];
+  const room = createRoom(scene, colliders, interactables);
+  return { scene, colliders, interactables, room };
+}
+
+test('bedroom and hallway scene creates the expected clue interactions', () => {
+  const { scene, interactables } = makeRoom();
+  const ids = new Set(interactables.map(item => item.id));
+  for (const id of ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'bed', 'door']) {
+    assert.equal(ids.has(id), true, `missing interaction: ${id}`);
+  }
+  assert.ok(scene.getObjectByName('bed-frame'));
+  assert.ok(scene.getObjectByName('desk'));
+  assert.ok(scene.getObjectByName('mirror-frame'));
+});
+
+test('hallway exit door and its collider share the same center', () => {
+  const { colliders, room } = makeRoom();
+  assert.equal(room.doorPivot.position.z, -15.82);
+  assert.equal(room.doorCollider.getCenter(new THREE.Vector3()).z, -15.82);
+  assert.ok(colliders.includes(room.doorCollider));
+  assert.equal(room.door.geometry.parameters.width, 2.16);
+});
+
+test('removed protruding wall slabs are not recreated in the bedroom', () => {
+  const { scene } = makeRoom();
+  assert.equal(scene.getObjectByName('plaster-patch-left'), undefined);
+  assert.equal(scene.getObjectByName('plaster-patch-right'), undefined);
+});
