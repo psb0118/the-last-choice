@@ -148,6 +148,8 @@ function syncPanelAudio() {
 }
 function openPanel(panel: HTMLElement) {
   const target = modalName(panel);
+  // Reading panels take priority over ambient horror effects.
+  lightStressUntil = 0;
   keys.clear();
   modal.setModal(target);
   inspecting = target === 'inspect';
@@ -641,7 +643,7 @@ function tick(time: number) {
     }
   }
 
-  if (state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
+  if (!panelOpen && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
     archiveEventDay = state.day;
     archivePresence.visible = true;
     archivePresenceUntil = time + 1450;
@@ -651,7 +653,7 @@ function tick(time: number) {
   if (archivePresence.visible && time >= archivePresenceUntil) archivePresence.visible = false;
 
   // The mirror's delayed visitor is visible only while directly facing the glass.
-  if (mirrorEventTriggered && time < mirrorRevealAt) {
+  if (!panelOpen && mirrorEventTriggered && time < mirrorRevealAt) {
     mirrorXHistory.push({ time, x: camera.position.x });
     while (mirrorXHistory.length > 0 && mirrorXHistory[0].time < time - 1100) mirrorXHistory.shift();
     const delayedTime = time - 350;
@@ -664,7 +666,7 @@ function tick(time: number) {
     const toMirror = new THREE.Vector3(2.55, 1.55, -3.75).sub(camera.position);
     const facing = new THREE.Vector3(); camera.getWorldDirection(facing);
     mirrorSilhouette.visible = toMirror.length() < 4.5 && facing.dot(toMirror.normalize()) > .94;
-  } else if (mirrorEventTriggered && time >= mirrorRevealAt) {
+  } else if (!panelOpen && mirrorEventTriggered && time >= mirrorRevealAt) {
     mirrorSilhouette.visible = false;
     mirrorEventTriggered = false;
     mirrorRevealAt = Number.POSITIVE_INFINITY;
@@ -715,7 +717,7 @@ function tick(time: number) {
     lamp.color.setHex(0xffc184);
     ceilingLamp.color.setHex(0xffc184);
   }
-  if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
+  if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && time >= nextOmenAt) {
     const omens = [
       '복도 쪽에서 바닥이 한 번 삐걱였다.',
       '방금 누군가 시야 끝을 지나간 것 같았다.',
