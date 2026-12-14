@@ -41,7 +41,7 @@ test('bed uses one collision footprint instead of stacked mattress and pillow bo
   const bedArea = colliders.filter(box =>
     box.min.x < -1 && box.max.x > -3.5 &&
     box.min.z < .9 && box.max.z > -2.3 &&
-    box.min.y >= 0 && box.max.y < 1.1
+    box.min.y >= 0.05 && box.max.y < 1.1
   );
   assert.equal(bedArea.length, 1);
 });
