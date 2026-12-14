@@ -253,14 +253,14 @@ ui.chooseLeave.addEventListener('click', () => choose('leave'));
 ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); renderer.domElement.requestPointerLock(); });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
-  if (!locked && !inspecting && !choosing && !ui.intro.classList.contains('hidden')) return;
-  if (!locked && !inspecting && !choosing && !paused) { paused = true; openPanel(ui.pause); }
+  // Losing pointer lock must not disable keyboard movement.
+  // Pause is controlled explicitly by the Escape key instead.
   if (locked) { paused = false; closePanel(ui.pause); }
 });
 document.addEventListener('keydown', (event) => {
   keys.add(event.code);
   if (event.code === 'KeyE' && gameActive && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
-  if (event.code === 'Escape') keys.clear();
+  if (event.code === 'Escape') { keys.clear(); if (gameActive && !inspecting && !choosing) { paused = true; openPanel(ui.pause); } }
 });
 document.addEventListener('keyup', event => keys.delete(event.code));
 renderer.domElement.addEventListener('click', () => {
