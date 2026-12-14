@@ -5,9 +5,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#08090b" />
     <title>THE LAST CHOICE</title>
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #08090b; color: #e8e3d9; }
+      #boot-status { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; padding: 24px; background: #08090b; color: #e8e3d9; font: 14px/1.6 system-ui, sans-serif; text-align: center; z-index: 99999; }
+      #boot-status small { color: #b9b0a2; }
+      #boot-status.error { color: #ffd2c9; }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="app">
+      <div id="boot-status">THE LAST CHOICE<br /><small>게임을 불러오는 중...</small></div>
+    </div>
+    <script>
+      (() => {
+        const showError = (message) => {
+          const panel = document.getElementById('boot-status') || (() => {
+            const node = document.createElement('div');
+            node.id = 'boot-status';
+            document.body.appendChild(node);
+            return node;
+          })();
+          panel.className = 'error';
+          panel.innerHTML = '게임을 시작하지 못했습니다.<small></small>';
+          panel.querySelector('small').textContent = String(message || '알 수 없는 오류');
+        };
+        window.addEventListener('error', (event) => {
+          showError(event.message || event.error || '스크립트 또는 리소스 로딩 오류');
+        });
+        window.addEventListener('unhandledrejection', (event) => {
+          showError(event.reason || '처리되지 않은 비동기 오류');
+        });
+      })();
+    </script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
