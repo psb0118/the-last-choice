@@ -34,3 +34,6 @@ button.secondary:hover { background: #28231e; }
 #story{max-height:88vh;overflow-y:auto}#story-copy{white-space:pre-line}#story-options{margin:22px 0 0}
 
 #debug{position:absolute;z-index:4;left:12px;top:48px;padding:6px 9px;background:rgba(0,0,0,.72);border:1px solid rgba(211,190,157,.2);color:#d8cbb7;font:10px 'DM Mono',monospace;pointer-events:none;max-width:calc(100vw - 24px)}
+
+#puzzle input { width: 150px; margin: 14px auto 4px; padding: 12px; display: block; text-align: center; letter-spacing: .45em; font: 22px 'DM Mono', monospace; color: #e8e3d9; background: #111317; border: 1px solid #76634d; outline: none; }
+#puzzle-feedback { min-height: 24px; }
