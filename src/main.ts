@@ -202,10 +202,14 @@ function attemptSleep() {
   document.exitPointerLock();
   openPanel(ui.sleep);
   if (missing.length) {
-    ui.sleepTitle.textContent = '아직 잠들면 안 됐다';
-    ui.sleepCopy.textContent = '확인하지 않은 흔적: ' + missing.map(id => labels[id]).join(', ') + '. 놓친 것이 남아 있던 밤은 조용히 지나가지 않았다. GAME OVER';
-    ui.sleepAction.textContent = '처음부터 다시';
-    ui.sleepAction.onclick = () => { state = createInitialState(); save(); location.reload(); };
+    ui.sleepTitle.textContent = '아직 잠들 때가 아니다';
+    ui.sleepCopy.textContent = '아직 확인하지 않은 흔적이 있다: ' + missing.map(id => labels[id]).join(', ') + '. 방을 더 조사한 뒤 다시 침대로 돌아오자.';
+    ui.sleepAction.textContent = '계속 조사하기';
+    ui.sleepAction.onclick = () => {
+      closePanel(ui.sleep);
+      showMessage('남은 단서를 모두 확인한 뒤 침대로 돌아오자.');
+      renderer.domElement.requestPointerLock();
+    };
   } else {
     ui.sleepTitle.textContent = '밤이 지나갔다';
     ui.sleepCopy.textContent = '방 안의 다섯 흔적을 모두 확인했다. 이번 밤은 무사히 지나갔다. 잠시 후 다시 눈을 뜬다.';
@@ -374,7 +378,12 @@ function updateTarget() {
   const hit = raycaster.intersectObjects(scene.children, true)[0];
   currentTarget = hit ? findInteractableAncestor(hit.object, interactables) : null;
   const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
-  ui.prompt.textContent = currentTarget ? `[ E ] ${currentTarget.title} 조사하기` : '';
+  if (currentTarget?.id === 'bed') {
+    const found = ['photo', 'clock', 'note', 'mirror', 'boarded-window'].filter(id => state.inspected.includes(id)).length;
+    ui.prompt.textContent = `[ E ] 침대 조사하기 · 단서 ${found}/5`;
+  } else {
+    ui.prompt.textContent = currentTarget ? `[ E ] ${currentTarget.title} 조사하기` : '';
+  }
   ui.prompt.classList.toggle('visible', canShowPrompt);
   ui.crosshair.classList.toggle('targeting', canShowPrompt);
 }
