@@ -1,38 +1,12 @@
 import * as THREE from 'three';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, type StoryState } from './state';
-import { createModalController, type ActiveModal } from './ui';
+import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createBox, createPointLight } from './world';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
-app.innerHTML = `
-  <div id="game">
-    <div id="vignette"></div>
-    <div id="topline"><span>THE LAST CHOICE</span><span>CHAPTER 01 — AWAKENING</span></div>
-    <div id="crosshair"></div>
-    <div id="prompt"></div>
-    <div id="message" aria-live="polite"></div>
-    ${debugMarkup}
-    <div id="intro" class="panel">
-      <p class="eyebrow">A PSYCHOLOGICAL HORROR EXPERIENCE</p>
-      <h1>THE LAST<br><em>CHOICE</em></h1>
-      <p class="intro-copy">모든 선택에는 흔적이 남는다.</p>
-      <button id="start">게임 시작</button>
-      <p class="controls">WASD 이동 <span>·</span> 마우스 시점 <span>·</span> E 조사 <span>·</span> ESC 메뉴</p>
-    </div>
-    <div id="inspect" class="panel hidden"><p class="eyebrow">OBSERVATION</p><h2 id="inspect-title"></h2><p id="inspect-copy"></p><button id="close-inspect">닫기</button></div>
-    <div id="puzzle" class="panel hidden"><p class="eyebrow">OBSERVATION / LOCK</p><h2>세 자리 숫자를 입력하라</h2><p>방에서 찾은 단서를 조합해 문을 열어야 한다.</p><input id="puzzle-code" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="___" /><p id="puzzle-feedback" aria-live="polite"></p><div class="choice-buttons"><button id="puzzle-submit">확인</button><button id="puzzle-close" class="secondary">돌아가기</button></div></div>
-    <div id="sleep" class="panel hidden"><p class="eyebrow">NIGHT CHECK</p><h2 id="sleep-title"></h2><p id="sleep-copy"></p><button id="sleep-action">잠들기</button></div>
-    <div id="dialogue" class="panel hidden"><p class="eyebrow">A VOICE OUTSIDE</p><h2 id="dialogue-speaker">문밖의 사람</h2><p id="dialogue-copy" aria-live="polite"></p><button id="dialogue-next">다음</button></div>
-    <div id="notebook" class="panel hidden"><p class="eyebrow">FIELD NOTES</p><h2>조사 수첩</h2><p id="notebook-progress">아직 기록된 단서가 없다.</p><ul id="notebook-list"></ul><button id="notebook-close">닫기</button></div>
-    <div id="notebook-toggle" class="notebook-toggle" aria-hidden="true">[N] 조사 수첩</div>
-    <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>그 사람이 당신을 바라본다.</h2><p>잠깐의 침묵 끝에, 대답을 기다리는 듯하다.</p><p id="choice-hesitation" aria-live="polite"></p><div class="choice-buttons"><button id="choose-help">무슨 일이 있었는지 묻는다</button><button id="choose-leave" class="secondary">문을 닫고 물러난다</button></div></div>
-    <div id="pause" class="panel hidden"><p class="eyebrow">PAUSED</p><h2>잠시 멈춤</h2><button id="resume">계속하기</button></div>
-    <div id="story" class="panel hidden"><p class="eyebrow" id="story-eyebrow">CHAPTER 02</p><h2 id="story-title"></h2><p id="story-copy"></p><div class="choice-buttons" id="story-options"></div><button id="story-next" class="hidden">계속</button></div>
-    <div id="footer"><span>W A S D 이동</span><span>E 조사</span><span>N 수첩</span></div>
-  </div>
-`;
+mountGameUI(app, debugMarkup);
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const ui = {
