@@ -34,7 +34,7 @@ if (getCompletedRuns() >= 1) introCopy.textContent = '다시 돌아왔군요. �
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
 scene.fog = new THREE.FogExp2(0x090b10, 0.018);
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 80);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 80);
 camera.position.set(0, 1.65, 3.35);
 camera.rotation.order = 'YXZ';
 // A soft, shadow-free inspection light follows the camera so nearby objects remain readable.
