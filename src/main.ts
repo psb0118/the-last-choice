@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
-import { createBox, createPointLight } from './world';
+import { createRoom, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
@@ -59,130 +59,12 @@ scene.add(moon);
 const lamp = new THREE.PointLight(0xffc184, 10, 9, 1.7);
 lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
 
-const materials = {
-  wall: new THREE.MeshStandardMaterial({ color: 0x4b4640, roughness: 0.96 }),
-  floor: new THREE.MeshStandardMaterial({ color: 0x292522, roughness: 0.93 }),
-  wood: new THREE.MeshStandardMaterial({ color: 0x39291f, roughness: 0.82 }),
-  dark: new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.75 }),
-  cloth: new THREE.MeshStandardMaterial({ color: 0x55504b, roughness: 1 }),
-  metal: new THREE.MeshStandardMaterial({ color: 0x77716a, metalness: 0.65, roughness: 0.38 }),
-  glass: new THREE.MeshStandardMaterial({ color: 0x171b22, metalness: 0.45, roughness: 0.16 }),
-};
 const colliders: THREE.Box3[] = [];
-const interactables: { mesh: THREE.Object3D; id: string; title: string; copy: string; action?: 'choice' | 'puzzle' | 'sleep' }[] = [];
-
-function box(name: string, size: [number, number, number], pos: [number, number, number], mat: THREE.Material, solid = true) {
-  return createBox(scene, colliders, name, size, pos, mat, solid);
-}
-function addInteractable(mesh: THREE.Object3D, id: string, title: string, copy: string, action?: 'choice' | 'puzzle' | 'sleep') {
-  interactables.push({ mesh, id, title, copy, action });
-}
-function pointLight(color: number, intensity: number, pos: [number, number, number], distance: number) {
-  return createPointLight(scene, color, intensity, pos, distance);
-}
-
-// Abandoned-house bedroom. The rear wall has a real doorway aligned with the hall.
-box('bedroom-floor', [8, .2, 8], [0, -.12, 0], materials.floor, false);
-// Rear wall: two side sections and a lintel leave a 1.8 m wide, 2.8 m high opening.
-box('back-wall-left', [3.1, 3.5, .2], [-2.45, 1.65, -4], materials.wall);
-box('back-wall-right', [3.1, 3.5, .2], [2.45, 1.65, -4], materials.wall);
-// The collision system is horizontal (X/Z only), so the overhead lintel must not be a collider.
-box('back-wall-lintel', [1.8, .6, .2], [0, 3.1, -4], materials.wall, false);
-box('left-wall', [.2, 3.5, 8], [-4, 1.65, 0], materials.wall);
-box('right-wall', [.2, 3.5, 8], [4, 1.65, 0], materials.wall);
-box('front-wall', [8, 3.5, .2], [0, 1.65, 4], materials.wall);
-box('ceiling', [8, .2, 8], [0, 3.4, 0], materials.dark, false);
-box('hall-floor', [3.2, .2, 12], [0, -.12, -10], materials.floor, false);
-box('hall-left', [.2, 3.5, 12], [-1.7, 1.65, -10], materials.wall);
-box('hall-right', [.2, 3.5, 12], [1.7, 1.65, -10], materials.wall);
-box('hall-end-left', [.5, 3.5, .2], [-1.35, 1.65, -16], materials.wall);
-box('hall-end-right', [.5, 3.5, .2], [1.35, 1.65, -16], materials.wall);
-box('hall-end-lintel', [2.2, .7, .2], [0, 3.05, -16], materials.wall, false);
-box('outside-floor', [3.2, .2, 5], [0, -.12, -18.5], materials.dark, false);
-// Worn timber door frame around the open passage.
-box('door-jamb-left', [.08, 2.72, .16], [-.86, 1.36, -3.78], materials.wood, false);
-box('door-jamb-right', [.08, 2.72, .16], [.86, 1.36, -3.78], materials.wood, false);
-box('door-header', [1.72, .08, .16], [0, 2.76, -3.78], materials.wood, false);
-// Cracked, stained plaster patches and old floorboards add age without blocking movement.
-const stainMat = new THREE.MeshStandardMaterial({ color: 0x39342f, roughness: 1 });
-const plasterMat = new THREE.MeshStandardMaterial({ color: 0x62594d, roughness: 1 });
-// Removed the incorrectly oriented left-wall plaster slab that protruded into the bedroom.
-// Removed: the right-wall plaster slab was oriented perpendicular to the wall and protruded into the room.
-box('plaster-patch-back', [1.2, .42, .025], [-2.55, 2.35, -3.87], plasterMat, false);
-box('old-rug', [2.4, .035, 2.0], [.75, .015, -.25], new THREE.MeshStandardMaterial({ color: 0x40352d, roughness: 1 }), false);
-box('loose-floorboard', [1.7, .045, .16], [.65, .025, 1.45], materials.wood, false);
-box('loose-floorboard-2', [1.1, .045, .13], [-.65, .025, -2.0], materials.wood, false);
-
-// Bed, bedside table, lamp, framed photograph, clock, mirror and note.
-box('bed-frame', [2.5, .38, 3.1], [-2.25, .24, -.7], materials.wood);
-const mattress = box('mattress', [2.38, .32, 2.95], [-2.25, .58, -.7], materials.cloth);
-box('pillow', [.88, .16, .5], [-2.25, .79, -1.7], new THREE.MeshStandardMaterial({ color: 0x8b8175, roughness: 1 }));
-box('nightstand', [.85, .9, .8], [-2.45, .45, -2.7], materials.wood);
-const photo = box('photo-frame', [.72, .9, .08], [-2.45, 1.35, -2.7], materials.metal, false);
-box('photo-image', [.57, .72, .025], [-2.45, 1.35, -2.64], materials.glass, false);
-addInteractable(photo, 'photo', '낡은 사진', '사진 뒷면에는 희미하게 숫자 세 개가 적혀 있다. 첫 번째 숫자는 3이다. 나머지는 다른 물건에 남아 있을지 모른다.');
-const clock = new THREE.Group(); clock.position.set(-1.35, 2.55, -3.82); scene.add(clock);
-const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .08, 32), materials.metal);
-clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
-const hand = new THREE.Mesh(new THREE.BoxGeometry(.025, .24, .025), new THREE.MeshStandardMaterial({ color: 0x171717 }));
-hand.position.z = .055; hand.position.y = .08; clock.add(hand);
-addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에 멈춰 있다. 사진의 숫자와 쪽지의 문장을 함께 생각해 보자.');
-// Move the mirror to the rear-right wall, fully visible from the room's central aisle.
-const mirrorFrame = box('mirror-frame', [1.12, 1.72, .10], [2.55, 1.62, -3.82], materials.wood, false);
-const mirror = box('mirror', [.94, 1.48, .035], [2.55, 1.62, -3.75], materials.glass, false);
-// A delayed silhouette appears on the mirror only while the player is looking at it.
-const mirrorSilhouette = new THREE.Group(); mirrorSilhouette.position.set(2.55, 1.55, -3.715); scene.add(mirrorSilhouette);
-const silhouetteMat = new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: .92, depthWrite: false });
-const silhouetteBody = new THREE.Mesh(new THREE.BoxGeometry(.28, .72, .025), silhouetteMat); silhouetteBody.position.y = -.12; mirrorSilhouette.add(silhouetteBody);
-const silhouetteHead = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), silhouetteMat); silhouetteHead.position.y = .38; mirrorSilhouette.add(silhouetteHead);
-mirrorSilhouette.visible = false;
+const interactables: RoomInteractable[] = [];
+const room = createRoom(scene, colliders, interactables);
+const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight } = room;
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let mirrorEventTriggered = false;
-addInteractable(mirror, 'mirror', '흐릿한 거울', '거울 표면은 먼지로 뒤덮여 있다. 당신의 모습이 어렴풋이 비치지만, 움직임이 아주 조금 늦는 것 같다.');
-addInteractable(mattress, 'bed', '낡은 침대', '침대에 누워 잠들 수 있을 것 같다. 하지만 방 안에 남은 흔적을 먼저 확인해야 하지 않을까?', 'sleep');
-// A boarded window remains on the right wall, away from the mirror and furniture.
-const windowFrame = box('window-frame', [.08, 1.55, 1.45], [3.82, 1.75, -1.8], materials.wood, false);
-box('window-dark-glass', [.035, 1.32, 1.22], [3.77, 1.75, -1.8], materials.glass, false);
-box('window-board-a', [.09, .13, 1.5], [3.72, 1.35, -1.8], materials.wood, false);
-box('window-board-b', [.09, .13, 1.5], [3.72, 2.0, -1.8], materials.wood, false);
-addInteractable(windowFrame, 'boarded-window', '못 박힌 창문', '창문은 오래된 판자로 막혀 있다. 판자 틈 사이로 바깥의 빛이 거의 들어오지 않는다.');
-// A complete writing desk placed along the right side, leaving the room's center aisle clear.
-const desk = box('desk', [1.5, .16, .8], [2.55, .85, .35], materials.wood);
-box('desk-leg-front-left', [.12, .85, .12], [1.95, .4, .02], materials.wood);
-box('desk-leg-front-right', [.12, .85, .12], [3.15, .4, .02], materials.wood);
-box('desk-leg-back-left', [.12, .85, .12], [1.95, .4, .68], materials.wood);
-box('desk-leg-back-right', [.12, .85, .12], [3.15, .4, .68], materials.wood);
-box('desk-drawer', [1.12, .22, .58], [2.55, .68, .35], materials.wood, false);
-box('desk-drawer-pull', [.18, .045, .035], [2.55, .68, .045], materials.metal, false);
-// A small chair is tucked under the front edge, not across the walking route.
-box('desk-chair-seat', [.72, .14, .62], [2.55, .48, 1.12], materials.wood);
-box('desk-chair-back', [.72, .85, .12], [2.55, .88, 1.42], materials.wood);
-box('desk-chair-leg-a', [.09, .48, .09], [2.27, .22, .9], materials.wood);
-box('desk-chair-leg-b', [.09, .48, .09], [2.83, .22, .9], materials.wood);
-const note = box('note', [.42, .03, .32], [2.55, .945, .35], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
-addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 “사진의 숫자를 앞에 쓰고, 시계에 적힌 분을 뒤에 붙여라”라고 적혀 있다. 세 단서를 연결하면 세 자리 숫자가 된다.');
-// Door at the end of the hall.
-const doorPivot = new THREE.Group();
-doorPivot.position.set(-1.08, 1.35, -15.82); scene.add(doorPivot);
-const door = new THREE.Mesh(new THREE.BoxGeometry(2.16, 2.7, .12), materials.wood);
-door.position.set(1.08, 0, 0); door.castShadow = false; doorPivot.add(door);
-const doorCollider = new THREE.Box3(new THREE.Vector3(-1.08, 0, -15.9), new THREE.Vector3(1.08, 2.7, -15.74));
-colliders.push(doorCollider);
-// The person stays mostly hidden behind the right side of the exit wall.
-const outsideFigure = new THREE.Group(); outsideFigure.position.set(1.42, 0, -16.72); scene.add(outsideFigure);
-const figureMat = new THREE.MeshBasicMaterial({ color: 0x030405 });
-const figureBody = new THREE.Mesh(new THREE.CapsuleGeometry(.23, .95, 4, 8), figureMat); figureBody.position.set(.12, .82, 0); outsideFigure.add(figureBody);
-const figureHead = new THREE.Group(); figureHead.position.set(.08, 1.92, 0); outsideFigure.add(figureHead);
-const figureHeadShape = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), figureMat); figureHead.add(figureHeadShape);
-const figureNeck = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, .22, 8), figureMat); figureNeck.position.y = -.2; figureHead.add(figureNeck);
-outsideFigure.visible = false;
-figureHead.position.x = .05;
-const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -15.5], 2);
-addInteractable(door, 'door', '복도 끝의 잠긴 문', '문에는 세 자리 숫자 잠금장치가 달려 있다. 방 안에서 찾은 단서를 조합해야 할 것 같다.', 'puzzle');
-
-const ceilingLamp = pointLight(0xffc184, 4.0, [-2.5, 2.8, -1.1], 9);
-const hallwayLight = pointLight(0x8999bd, 3.2, [0, 2.5, -8.8], 8);
-void ceilingLamp; void hallwayLight; void knob;
 
 const keys = new Set<string>();
 let locked = false, gameActive = false, paused = false, inspecting = false, choosing = false;
