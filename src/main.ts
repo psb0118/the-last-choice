@@ -707,7 +707,6 @@ document.addEventListener('pointerlockchange', () => {
   }
 });
 window.addEventListener('keydown', (event) => {
-  if (choosing && !['Tab','ShiftLeft','ShiftRight'].includes(event.code)) startChoiceHesitation();
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft'].includes(event.code)) {
     event.preventDefault();
     keys.add(event.code);
