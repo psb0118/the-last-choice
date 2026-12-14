@@ -479,7 +479,7 @@ function updateTarget() {
   // block an interactable instead of allowing the player to select through it.
   const hit = raycaster.intersectObjects(scene.children, true)[0];
   currentTarget = hit ? findInteractableAncestor(hit.object, interactables) : null;
-  updateCampaignHud();\n  updateCampaignHud();
+  updateCampaignHud();
   const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
   if (currentTarget?.id === 'bed') {
     const progress=getMissionProgress(state.day,state.dayInspected);
