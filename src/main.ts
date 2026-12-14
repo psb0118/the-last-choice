@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -94,6 +94,7 @@ let npcTargetArmTilt = 0;
 let npcTargetHeadYaw = 0.08;
 let npcTargetHeadTilt = 0;
 let npcSustainedGazeMs = 0;
+let npcLastSeenAt = Number.NEGATIVE_INFINITY;
 let npcAvoidGazeUntil = 0;
 let npcAvoidGazeOffset = 0.52;
 let choiceDarkness = false;
@@ -737,7 +738,11 @@ function tick(time: number) {
     cameraToNpc.subVectors(npcHeadWorld, camera.position).normalize();
     const gazeAlignment = npcGazeDirection.dot(cameraToNpc);
     const isWatchingNpc = gazeAlignment > 0.78;
-    if (isWatchingNpc) npcSustainedGazeMs += dt * 1000;
+    if (isWatchingNpc) {
+      npcSustainedGazeMs += dt * 1000;
+      npcLastSeenAt = time;
+    }
+    const maintainingGaze = shouldMaintainNpcGaze(isWatchingNpc, time - npcLastSeenAt);
     else npcSustainedGazeMs = Math.max(0, npcSustainedGazeMs - dt * 1800);
     const behavior = getNpcBehavior(npcSustainedGazeMs, state.inspected.includes('archive-recorder') || state.inspected.includes('archive-files'));
     if (behavior.avoidGaze && npcAvoidGazeUntil < time) {
@@ -747,12 +752,12 @@ function tick(time: number) {
     }
     const avoidingGaze = time < npcAvoidGazeUntil;
     const playerDirection = npcToPlayer.subVectors(camera.position, outsideFigure.position).normalize();
-    const naturalHeadYaw = isWatchingNpc && !avoidingGaze
+    const naturalHeadYaw = maintainingGaze && !avoidingGaze
       ? THREE.MathUtils.clamp(Math.atan2(playerDirection.x, playerDirection.z) * 0.55, -0.32, 0.32)
       : npcTargetHeadYaw;
     const gazeHeadYaw = avoidingGaze ? npcTargetHeadYaw + npcAvoidGazeOffset : naturalHeadYaw;
     const evidenceHeadTilt = behavior.evidenceCaution ? -0.055 : 0;
-    const gazeHeadTilt = npcTargetHeadTilt + evidenceHeadTilt + (isWatchingNpc && !avoidingGaze ? -0.025 : 0);
+    const gazeHeadTilt = npcTargetHeadTilt + evidenceHeadTilt + (maintainingGaze && !avoidingGaze ? -0.025 : 0);
     const evidenceDistance = behavior.distanceOffset;
     const evidenceTargetZ = npcTargetZ + (behavior.evidenceCaution ? evidenceDistance : 0);
     outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, evidenceTargetZ, moodBlend);
