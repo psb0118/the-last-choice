@@ -37,3 +37,11 @@ button.secondary:hover { background: #28231e; }
 
 #puzzle input { width: 150px; margin: 14px auto 4px; padding: 12px; display: block; text-align: center; letter-spacing: .45em; font: 22px 'DM Mono', monospace; color: #e8e3d9; background: #111317; border: 1px solid #76634d; outline: none; }
 #puzzle-feedback { min-height: 24px; }
+
+
+#choice-hesitation { min-height: 24px; margin: 14px 0 0; color: #a83f3f !important; font-size: 14px !important; letter-spacing: .08em; text-shadow: 0 0 12px rgba(160,35,35,.45); }
+#vignette.pressure { animation: pressure-breath 2.8s ease-in-out infinite; }
+@keyframes pressure-breath {
+  0%, 100% { background: radial-gradient(ellipse at center, transparent 28%, rgba(0,0,0,.34) 100%); }
+  50% { background: radial-gradient(ellipse at center, transparent 20%, rgba(0,0,0,.48) 100%); }
+}
