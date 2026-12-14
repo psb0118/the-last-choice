@@ -104,7 +104,7 @@ box('bedroom-floor', [8, .2, 8], [0, -.12, 0], materials.floor, false);
 // Rear wall: two side sections and a lintel leave a 1.8 m wide, 2.8 m high opening.
 box('back-wall-left', [3.1, 3.5, .2], [-2.45, 1.65, -4], materials.wall);
 box('back-wall-right', [3.1, 3.5, .2], [2.45, 1.65, -4], materials.wall);
-box('back-wall-lintel', [1.8, .7, .2], [0, 3.05, -4], materials.wall);
+box('back-wall-lintel', [1.8, .6, .2], [0, 3.1, -4], materials.wall);
 box('left-wall', [.2, 3.5, 8], [-4, 1.65, 0], materials.wall);
 box('right-wall', [.2, 3.5, 8], [4, 1.65, 0], materials.wall);
 box('front-wall', [8, 3.5, .2], [0, 1.65, 4], materials.wall);
@@ -114,9 +114,9 @@ box('hall-left', [.2, 3.5, 8], [-1.7, 1.65, -8], materials.wall);
 box('hall-right', [.2, 3.5, 8], [1.7, 1.65, -8], materials.wall);
 box('hall-end', [3.2, 3.5, .2], [0, 1.65, -12], materials.wall);
 // Worn timber door frame around the open passage.
-box('door-jamb-left', [.12, 2.85, .16], [-.96, 1.42, -3.88], materials.wood, false);
-box('door-jamb-right', [.12, 2.85, .16], [.96, 1.42, -3.88], materials.wood, false);
-box('door-header', [2.04, .14, .16], [0, 2.84, -3.88], materials.wood, false);
+box('door-jamb-left', [.08, 2.72, .16], [-.86, 1.36, -3.88], materials.wood, false);
+box('door-jamb-right', [.08, 2.72, .16], [.86, 1.36, -3.88], materials.wood, false);
+box('door-header', [1.72, .08, .16], [0, 2.76, -3.88], materials.wood, false);
 // Cracked, stained plaster patches and old floorboards add age without blocking movement.
 const stainMat = new THREE.MeshStandardMaterial({ color: 0x39342f, roughness: 1 });
 const plasterMat = new THREE.MeshStandardMaterial({ color: 0x62594d, roughness: 1 });
