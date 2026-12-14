@@ -2,7 +2,7 @@ export type DailyMission = { title: string; story: string; required: string[]; c
 export const DAILY_MISSIONS: DailyMission[] = [
  { title:'사진 속의 두 번째 사람', story:'사진 속 인물은 분명 한 명이 아니었다. 오늘은 사진과 시계를 다시 살펴봐야 한다.', required:['photo','clock'], clueGoal:2, choiceA:'사진을 믿는다', choiceB:'시계를 믿는다' },
  { title:'거울의 지연', story:'어젯밤 이후 거울 속 움직임이 더 늦어졌다. 쪽지와 거울을 확인하자.', required:['note','mirror'], clueGoal:2, choiceA:'거울에 말을 건다', choiceB:'거울을 덮어 둔다' },
- { title:'창문 밖의 소리', story:'창문 바깥에서 세 번 두드리는 소리가 났다. 창문과 서랍을 확인하자.', required:['boarded-window','archive-recorder'], clueGoal:2, choiceA:'창문을 살핀다', choiceB:'서랍부터 연다' },
+ { title:'창문 밖의 소리', story:'창문 바깥에서 세 번 두드리는 소리가 났다. 창문과 서랍을 확인하자.', required:['boarded-window','desk-drawer','archive-recorder'], clueGoal:3, choiceA:'창문을 살핀다', choiceB:'서랍부터 연다' },
  { title:'돌아온 메모', story:'서랍 속 메모가 어제와 다른 문장을 보여 준다. 메모와 사진을 다시 조사하자.', required:['drawer-paper','photo'], clueGoal:2, choiceA:'문장을 기록한다', choiceB:'종이를 숨긴다' },
  { title:'멈춘 시각', story:'시계 초침 소리가 방 안이 아닌 복도에서 들린다. 시계와 쪽지를 확인하자.', required:['clock','note'], clueGoal:2, choiceA:'시간을 적는다', choiceB:'시계를 멈춰 세운다' },
  { title:'누군가의 흔적', story:'거울에는 당신 뒤에 서 있는 형체가 비친다. 거울과 창문을 다시 살피자.', required:['mirror','archive-files'], clueGoal:2, choiceA:'형체를 바라본다', choiceB:'시선을 피한다' },

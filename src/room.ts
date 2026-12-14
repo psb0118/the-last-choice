@@ -175,7 +175,7 @@ const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -15.5], 2);
 addInteractable(door, 'door', '복도 끝의 잠긴 문', '문에는 세 자리 숫자 잠금장치가 달려 있다. 방 안에서 찾은 단서를 조합해야 할 것 같다.', 'puzzle');
 
 const ceilingLamp = pointLight(0xffc184, 4.0, [-2.5, 2.8, -1.1], 9);
-const hallwayLight = pointLight(0x8999bd, 3.2, [0, 2.5, -8.8], 8);
+const hallwayLight = pointLight(0x8999bd, 3.2, [0, 2.5, -8.8], 8);\npointLight(0x8791a8, 1.45, [4.9, 2.5, -10], 6.5);
 void knob;
 
 

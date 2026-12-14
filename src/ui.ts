@@ -16,7 +16,7 @@ export function mountGameUI(app: HTMLElement, debugMarkup: string): void {
   app.innerHTML = `
   <div id="game">
     <div id="vignette"></div>
-    <div id="topline"><span>THE LAST CHOICE</span><span>CHAPTER 01 — AWAKENING</span></div>
+    <div id="topline"><span>THE LAST CHOICE</span><span id="day-hud">DAY 01 / 10</span></div><div id="mission-hud">오늘의 임무를 확인하라</div>
     <div id="crosshair"></div>
     <div id="prompt"></div>
     <div id="message" aria-live="polite"></div>

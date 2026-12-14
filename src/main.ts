@@ -97,7 +97,7 @@ raycaster.far = 3.2;
 let currentTarget: typeof interactables[number] | null = null;
 let drawerOpen = false;
 let drawerAnimating = false;
-const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 3.55, minZ: -20.5, maxZ: 3.55 }, .28);
+const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 7.55, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 
 function save() { saveState(state); }
@@ -133,10 +133,10 @@ function closePanel(panel: HTMLElement) {
   if (target === 'choice') choosing = false;
 }
 function renderNotebook() {
-  const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문', 'drawer-paper': '서랍 속 메모' };
-  const details: Record<string, string> = { photo: '사진 뒷면의 첫 번째 숫자: 3', clock: '시계가 멈춘 시각: 3시 17분', note: '사진의 숫자를 앞에 쓰고 시계의 분을 뒤에 붙인다.', mirror: '거울 속 모습이 아주 조금 늦게 움직이는 것 같다.', 'boarded-window': '창문은 낡은 판자로 막혀 있다.', 'drawer-paper': '문이 열렸다고 해서, 밖이 출구라는 뜻은 아니다.' };
+  const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문', 'drawer-paper': '서랍 속 메모', 'archive-recorder':'오래된 녹음기', 'archive-files':'분류되지 않은 기록철' };
+  const details: Record<string, string> = { photo: '사진 뒷면의 첫 번째 숫자: 3', clock: '시계가 멈춘 시각: 3시 17분', note: '사진의 숫자를 앞에 쓰고 시계의 분을 뒤에 붙인다.', mirror: '거울 속 모습이 아주 조금 늦게 움직이는 것 같다.', 'boarded-window': '창문은 낡은 판자로 막혀 있다.', 'drawer-paper': '문이 열렸다고 해서, 밖이 출구라는 뜻은 아니다.', 'archive-recorder':'첫날부터 누군가 선택을 기록했다.', 'archive-files':'관찰자와 관찰 대상은 같은 사람.' };
   const found = state.inspected.filter(id => labels[id]);
-  ui.notebookProgress.textContent = `발견한 흔적: ${found.length}/6 · DAY ${state.day}/10`;
+  ui.notebookProgress.textContent = `발견한 흔적: ${found.length}/8 · DAY ${state.day}/10`;
   ui.notebookList.innerHTML = '';
   if (!found.length) { const li=document.createElement('li'); li.textContent='아직 기록된 단서가 없다.'; ui.notebookList.append(li); return; }
   for (const id of found) { const li=document.createElement('li'); const strong=document.createElement('strong'); strong.textContent=labels[id]; const p=document.createElement('p'); p.textContent=details[id]; li.append(strong,p); ui.notebookList.append(li); }
@@ -189,7 +189,7 @@ function inspect(target: typeof interactables[number]) {
 function openPuzzle() {
   if(!canOpenFinalDoor(state.day,state.dayInspected,state.inspected)){
     const progress=getMissionProgress(state.day,state.dayInspected);
-    showMessage(state.day<10 ? `아직 DAY 10이 아니다. 현재 DAY ${state.day}/10.` : `최종 조건 미완료: 오늘 임무 ${progress.complete}/${progress.required}, 핵심 흔적 ${['photo','clock','note','mirror','boarded-window','drawer-paper'].filter(id=>state.inspected.includes(id)).length}/6.`);
+    showMessage(state.day<10 ? `아직 DAY 10이 아니다. 현재 DAY ${state.day}/10.` : `최종 조건 미완료: 오늘 임무 ${progress.complete}/${progress.required}, 핵심 흔적 ${['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length}/8.`);
     return;
   }
   const found = ['photo','clock','note'].filter(id => state.inspected.includes(id)).length;
@@ -207,7 +207,7 @@ function showDayBriefing() {
   const mission = getDailyMission(state.day);
   const progress = getMissionProgress(state.day, state.dayInspected);
   ui.sleepTitle.textContent = `DAY ${String(state.day).padStart(2,'0')} — ${mission.title}`;
-  ui.sleepCopy.textContent = `${mission.story}\n\n오늘의 임무: ${mission.required.map(id => ({photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모'}[id] ?? id)).join(', ')} 조사하기.\n진행: ${progress.complete}/${progress.required}`;
+  ui.sleepCopy.textContent = `${mission.story}\n\n오늘의 임무: ${mission.required.map(id => ({photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모','archive-recorder':'오래된 녹음기','archive-files':'기록철'}[id] ?? id)).join(', ')} 조사하기.\n진행: ${progress.complete}/${progress.required}`;
   ui.dayChoices.innerHTML = '';
   const prior = state.dailyChoices.find(item => item.startsWith(`${state.day}:`));
   const addChoice = (label:string, value:'trust'|'doubt') => {
