@@ -122,8 +122,8 @@ export function evaluateEnding(
   if (finalChoice === 'stay') {
     return { ending: 'stay', clueCount, choiceCount, trustCount, doubtCount, reason: '마지막에 반복을 선택했다.' };
   }
-  const trust = Math.max(state.trust, trustCount);
-  const doubt = Math.max(state.doubt, doubtCount);
+  const trust = state.trust;
+  const doubt = state.doubt;
   const completeRecord = clueCount === clueIds.length && choiceCount >= 8;
   const compassionate = state.choice === 'help' && trust >= doubt;
   if (state.truth && completeRecord && compassionate) {
