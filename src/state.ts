@@ -11,7 +11,8 @@ export type StoryState = {
   truth: boolean;
   ending: StoryEnding;
 };
-export const SAVE_KEY = 'the-last-choice-save-v1';
+export const SAVE_KEY = 'the-last-choice-save-v3';
+const LEGACY_SAVE_KEY = 'the-last-choice-save-v1';
 export const COMPLETED_RUNS_KEY = 'the-last-choice-completed-runs-v1';
 export const createInitialState = (): StoryState => ({
   version: 3, choice: null, inspected: [], completedRunRecorded: false,
@@ -56,7 +57,7 @@ function migrateState(value: unknown): StoryState | null {
 
 export function loadState(): StoryState {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return createInitialState();
     const parsed: unknown = JSON.parse(raw);
     const migrated = migrateState(parsed);
