@@ -21,7 +21,10 @@ test('bedroom and hallway scene creates the expected clue interactions', () => {
   assert.ok(scene.getObjectByName('desk'));
   assert.ok(scene.getObjectByName('mirror-frame'));
   assert.ok(scene.getObjectByName('desk-drawer'));
-  assert.ok(scene.getObjectByName('desk-drawer-pull'));\n  assert.ok(scene.getObjectByName('archive-floor'));\n  assert.ok(scene.getObjectByName('archive-recorder'));\n  assert.ok(scene.getObjectByName('archive-files'));
+  assert.ok(scene.getObjectByName('desk-drawer-pull'));
+  assert.ok(scene.getObjectByName('archive-floor'));
+  assert.ok(scene.getObjectByName('archive-recorder'));
+  assert.ok(scene.getObjectByName('archive-files'));
   assert.ok(scene.getObjectByName('drawer-paper'));
   assert.equal(scene.getObjectByName('drawer-paper').visible, false);
   assert.equal(interactables.some(item => item.id === 'drawer-paper'), true);

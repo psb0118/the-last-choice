@@ -100,7 +100,12 @@ let drawerAnimating = false;
 const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 7.55, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 
-function save() { saveState(state); }\nfunction updateCampaignHud() {\n  const progress=getMissionProgress(state.day,state.dayInspected);\n  ui.dayHud.textContent=\`DAY \${String(state.day).padStart(2,'0')} / 10\`;\n  ui.missionHud.textContent=\`오늘의 임무 \${progress.complete}/\${progress.required} · 핵심 흔적 \${['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length}/8\`;\n}
+function save() { saveState(state); }
+function updateCampaignHud() {
+  const progress=getMissionProgress(state.day,state.dayInspected);
+  ui.dayHud.textContent='DAY '+String(state.day).padStart(2,'0')+' / 10';
+  ui.missionHud.textContent='오늘의 임무 '+progress.complete+'/'+progress.required+' · 핵심 흔적 '+['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length+'/8';
+}
 function showMessage(text: string) {
   ui.message.textContent = text; ui.message.classList.add('visible');
   window.clearTimeout(messageTimer);
@@ -180,6 +185,7 @@ function inspect(target: typeof interactables[number]) {
   state.inspected = [...new Set([...state.inspected, target.id])];
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
   save();
+  updateCampaignHud();
   if (target.id === 'mirror') { mirrorEventTriggered = true; mirrorRevealAt = performance.now() + 2600; }
   const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
   if (foundCount >= 2 && environmentStage < 1) { environmentStage = 1; showMessage('방 안의 공기가 조금 달라진 것 같다.'); }
@@ -222,7 +228,7 @@ function showDayBriefing() {
       save();
       for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) (item as HTMLButtonElement).disabled=true;
       ui.sleepAction.disabled=false;
-      ui.sleepCopy.textContent += '\\n\\n선택이 기록됐다. 이 선택은 마지막 대화에 영향을 준다.';
+      ui.sleepCopy.textContent += '\n\n선택이 기록됐다. 이 선택은 마지막 대화에 영향을 준다.';
     });
     ui.dayChoices.append(button);
   };
@@ -246,7 +252,7 @@ function attemptSleep() {
   ui.dayChoices.innerHTML='';
   if(state.day===10){
     ui.sleepTitle.textContent='마지막 날은 잠들 수 없다';
-    ui.sleepCopy.textContent='열 번째 아침은 반복되지 않는다. 오늘의 임무와 여섯 가지 핵심 흔적을 모두 확인한 뒤 복도 끝의 문으로 가야 한다.';
+    ui.sleepCopy.textContent='열 번째 아침은 반복되지 않는다. 오늘의 임무와 여덟 가지 핵심 흔적을 모두 확인한 뒤 복도 끝의 문으로 가야 한다.';
     ui.sleepAction.textContent='문으로 향한다';
     ui.sleepAction.disabled=false;
     ui.sleepAction.onclick=()=>{closePanel(ui.sleep);showMessage('마지막 기록을 완성하고 복도 끝의 문으로 가자.');renderer.domElement.requestPointerLock();};
@@ -255,7 +261,7 @@ function attemptSleep() {
   const mission=getDailyMission(state.day);
   const progress=getMissionProgress(state.day,state.dayInspected);
   if(!progress.done){
-    const labels:Record<string,string>={photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모'};
+    const labels:Record<string,string>={photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모','archive-recorder':'오래된 녹음기','archive-files':'기록철'};
     ui.sleepTitle.textContent='오늘의 임무가 끝나지 않았다';
     ui.sleepCopy.textContent=`아직 확인하지 않은 흔적: ${progress.missing.map(id=>labels[id]??id).join(', ')}.\n진행도 ${progress.complete}/${progress.required}. 임무를 마치기 전에는 다음 날로 넘어갈 수 없다.`;
     ui.sleepAction.textContent='계속 조사하기';
@@ -473,7 +479,8 @@ function updateTarget() {
   // block an interactable instead of allowing the player to select through it.
   const hit = raycaster.intersectObjects(scene.children, true)[0];
   currentTarget = hit ? findInteractableAncestor(hit.object, interactables) : null;
-  updateCampaignHud();\n  const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
+  updateCampaignHud();\n  updateCampaignHud();
+  const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
   if (currentTarget?.id === 'bed') {
     const progress=getMissionProgress(state.day,state.dayInspected);
     ui.prompt.textContent = state.day===10 ? `[ E ] 마지막 날 · 임무 ${progress.complete}/${progress.required}` : `[ E ] 침대 · DAY ${state.day} 임무 ${progress.complete}/${progress.required}`;
