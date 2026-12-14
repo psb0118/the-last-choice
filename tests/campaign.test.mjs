@@ -141,3 +141,17 @@ test('corridor blackout has a readable slow flicker before the permanent light-o
  assert.match(source, /0\.22 \+ 0\.78 \* Math\.abs\(Math\.sin\(blackoutElapsed \* 0\.0085\)\)/);
  assert.match(source, /showMessage\('뒤돌아본 순간, 복도 조명이 꺼졌다\.'/);
 });
+
+
+test('room props include restrained frame, clock, desk, and chair detailing',async()=>{
+ const { readFile } = await import('node:fs/promises');
+ const source = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+ assert.match(source, /photo-inner-mat/);
+ assert.match(source, /photo-frame/);
+ assert.match(source, /clock-ticks/);
+ assert.match(source, /desk-front-edge/);
+ assert.match(source, /desk-stretcher-front/);
+ assert.match(source, /desk-chair-rear-leg-a/);
+ assert.match(source, /desk-chair-back-rail/);
+ assert.match(source, /mirror-inner-lip/);
+});
