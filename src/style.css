@@ -32,3 +32,5 @@ button.secondary:hover { background: #28231e; }
 @media (max-width: 560px) { #topline, #footer { left: 14px; right: 14px; font-size: 8px; } .panel { padding: 32px 22px; } .controls { line-height: 2; } }
 
 #story{max-height:88vh;overflow-y:auto}#story-copy{white-space:pre-line}#story-options{margin:22px 0 0}
+
+#debug{position:absolute;z-index:4;left:12px;top:48px;padding:6px 9px;background:rgba(0,0,0,.72);border:1px solid rgba(211,190,157,.2);color:#d8cbb7;font:10px 'DM Mono',monospace;pointer-events:none;max-width:calc(100vw - 24px)}
