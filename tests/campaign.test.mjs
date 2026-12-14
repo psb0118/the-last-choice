@@ -236,4 +236,9 @@ test('NPC behavior changes after sustained gaze and recorded archive discoveries
  const discovered=getNpcBehavior(900,true);
  assert.equal(discovered.evidenceCaution,true);
  assert.equal(discovered.distanceOffset,0.16);
+ const {shouldMaintainNpcGaze}=await import('../src/story.ts');
+ assert.equal(shouldMaintainNpcGaze(true,5000),true);
+ assert.equal(shouldMaintainNpcGaze(false,700),true);
+ assert.equal(shouldMaintainNpcGaze(false,1050),false);
+ assert.equal(shouldMaintainNpcGaze(false,-1),false);
 });
