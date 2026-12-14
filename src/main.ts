@@ -3,6 +3,7 @@ import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createBox, createPointLight } from './world';
+import { createGameAudio } from './audio';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -191,8 +192,7 @@ let choiceHesitationTimer = 0;
 let dialogueTimer = 0;
 let notebookOpen = false;
 let footstepAccumulator = 0;
-let audioContext: AudioContext | null = null;
-let soundEnabled = true;
+const audio = createGameAudio();
 const initialClueCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
 let environmentStage = initialClueCount >= 4 ? 2 : initialClueCount >= 2 ? 1 : 0;
 let dialogueLineIndex = 0;
@@ -415,6 +415,8 @@ function renderStory() {
  const add=(label:string, value:StoryChoice, secondary=false)=>{const b=document.createElement('button');b.textContent=label;if(secondary)b.classList.add('secondary');b.addEventListener('click',()=>{
   if(value==='truth')storyFlags.truth=true;
   if(value==='hide')storyFlags.truth=false;
+  state.storyChoices.push(value);
+  storyFlags.truth = state.storyChoices.filter(item => item === 'truth').length >= 2;
   state.truth = storyFlags.truth;
   save();
   if(value==='escape'||value==='stay'){
@@ -443,6 +445,7 @@ function choose(value: 'help' | 'leave') {
   state.choice = value;
   state.storyStep = 0;
   state.truth = false;
+  state.storyChoices = [];
   state.ending = null;
   state.completedRunRecorded = false;
   storyStep = 0;
@@ -454,13 +457,6 @@ function choose(value: 'help' | 'leave') {
   lamp.intensity = value === 'help' ? 10 : 7;
   // The decision begins a multi-scene story; it is not an immediate ending.
   beginStory();
-}
-function playTone(frequency: number, duration: number, pan = 0, type: OscillatorType = 'sine') {
-  if (!soundEnabled || !audioContext) return;
-  const now = audioContext.currentTime; const osc=audioContext.createOscillator(); const gain=audioContext.createGain();
-  const panner=audioContext.createStereoPanner(); osc.type=type; osc.frequency.setValueAtTime(frequency,now);
-  gain.gain.setValueAtTime(.0001,now); gain.gain.exponentialRampToValueAtTime(.045,now+.012); gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  panner.pan.value=THREE.MathUtils.clamp(pan,-1,1); osc.connect(gain); gain.connect(panner); panner.connect(audioContext.destination); osc.start(now); osc.stop(now+duration+.02);
 }
 function updateTarget() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
@@ -489,7 +485,7 @@ function tick(time: number) {
     if (canMoveTo(nx, camera.position.z)) camera.position.x = nx;
     if (canMoveTo(camera.position.x, nz)) camera.position.z = nz;
     const actuallyMoved = Math.abs(camera.position.x - oldX) + Math.abs(camera.position.z - oldZ) > 0.0001;
-    if (actuallyMoved) { footstepAccumulator += dt; if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; playTone(72 + Math.random()*18, .11, Math.sin(camera.rotation.y), 'triangle'); } } else footstepAccumulator = 0;
+    if (actuallyMoved) { footstepAccumulator += dt; if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; audio.playTone(72 + Math.random()*18, .11, Math.sin(camera.rotation.y), 'triangle'); } } else footstepAccumulator = 0;
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     if (import.meta.env.DEV) { ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`; ui.debug.textContent += ` | ${mouseDebug}`; }
     camera.position.y = 1.65 + Math.sin(time * .008) * (actuallyMoved ? .018 : .004);
@@ -557,8 +553,7 @@ ui.start.addEventListener('click', () => {
   gameActive = true;
   paused = false;
   closePanel(ui.intro);
-  audioContext = audioContext ?? new AudioContext();
-  if (audioContext.state === 'suspended') void audioContext.resume();
+  audio.resumeFromGesture();
   if (state.ending !== null) {
     state = createInitialState();
     save();
