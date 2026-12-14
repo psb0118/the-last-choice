@@ -9,7 +9,8 @@ export function findInteractableAncestor<T extends Targetable>(
 ): T | null {
   let current: THREE.Object3D | null = object;
   while (current) {
-    const match = interactables.find(item => item.mesh === current || item.hitObjects?.includes(current));
+    const candidate = current;
+    const match = interactables.find(item => item.mesh === candidate || item.hitObjects?.includes(candidate));
     if (match) return match;
     current = current.parent;
   }
