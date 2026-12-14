@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createBox, createPointLight } from './world';
+import { createBox, createPointLight } from './world.ts';
 
 export type RoomInteractable = {
   mesh: THREE.Object3D;
