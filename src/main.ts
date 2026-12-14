@@ -248,7 +248,6 @@ function tick(time: number) {
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
   }
-  }
   // Gentle irregular lamp flicker keeps the room alive without flashing.
   lamp.intensity = 13.5 + Math.sin(time * .0021) * 1.1 + Math.sin(time * .013) * .35;
   if (time - lastRender >= TARGET_FRAME_MS) {
