@@ -451,11 +451,30 @@ ui.puzzleSubmit.addEventListener('click', submitPuzzle);
 ui.puzzleCode.addEventListener('keydown', event => { if (event.key === 'Enter') submitPuzzle(); });
 ui.puzzleClose.addEventListener('click', () => { closePanel(ui.puzzle); renderer.domElement.requestPointerLock(); });
 ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); renderer.domElement.requestPointerLock(); });
+function hasBlockingPanelOpen() {
+  return [ui.intro, ui.inspect, ui.puzzle, ui.sleep, ui.choice, ui.story]
+    .some(panel => !panel.classList.contains('hidden'));
+}
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
-  // Losing pointer lock must not disable keyboard movement.
-  // Pause is controlled explicitly by the Escape key instead.
-  if (locked) { paused = false; closePanel(ui.pause); ignoreNextMouseDelta = true; lastTime = performance.now(); keys.clear(); }
+  if (locked) {
+    paused = false;
+    closePanel(ui.pause);
+    ignoreNextMouseDelta = true;
+    lastTime = performance.now();
+    keys.clear();
+    return;
+  }
+
+  // Ctrl+Tab, browser focus changes, and manual pointer-lock release all stop
+  // gameplay until the player explicitly chooses Continue.
+  keys.clear();
+  lastTime = performance.now();
+  ignoreNextMouseDelta = true;
+  if (gameActive && !paused && !hasBlockingPanelOpen()) {
+    paused = true;
+    openPanel(ui.pause);
+  }
 });
 window.addEventListener('keydown', (event) => {
   if (choosing && !['Tab','ShiftLeft','ShiftRight'].includes(event.code)) startChoiceHesitation();
@@ -486,9 +505,7 @@ function resetInputAfterFocusChange() {
 }
 function handleFocusLoss() {
   resetInputAfterFocusChange();
-  const anotherPanelIsOpen = [ui.intro, ui.inspect, ui.puzzle, ui.sleep, ui.choice, ui.story]
-    .some(panel => !panel.classList.contains('hidden'));
-  if (gameActive && !anotherPanelIsOpen) {
+  if (gameActive && !hasBlockingPanelOpen()) {
     paused = true;
     openPanel(ui.pause);
   }
