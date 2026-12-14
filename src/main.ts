@@ -188,17 +188,17 @@ const note = box('note', [.42, .03, .32], [2.55, .945, .35], new THREE.MeshStand
 addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 “사진의 숫자를 앞에 쓰고, 시계에 적힌 분을 뒤에 붙여라”라고 적혀 있다. 세 단서를 연결하면 세 자리 숫자가 된다.');
 // Door at the end of the hall.
 const doorPivot = new THREE.Group();
-doorPivot.position.set(-1.08, 1.35, -11.82); scene.add(doorPivot);
+doorPivot.position.set(-1.08, 1.35, -15.82); scene.add(doorPivot);
 const door = new THREE.Mesh(new THREE.BoxGeometry(2.16, 2.7, .12), materials.wood);
 door.position.set(1.08, 0, 0); door.castShadow = false; doorPivot.add(door);
-const doorCollider = new THREE.Box3(new THREE.Vector3(-1.08, 0, -11.9), new THREE.Vector3(1.08, 2.7, -11.74));
+const doorCollider = new THREE.Box3(new THREE.Vector3(-1.08, 0, -15.9), new THREE.Vector3(1.08, 2.7, -15.74));
 colliders.push(doorCollider);
-const outsideFigure = new THREE.Group(); outsideFigure.position.set(-.05, 0, -14.25); scene.add(outsideFigure);
+const outsideFigure = new THREE.Group(); outsideFigure.position.set(-.05, 0, -18.25); scene.add(outsideFigure);
 const figureMat = new THREE.MeshBasicMaterial({ color: 0x030405 });
 const figureBody = new THREE.Mesh(new THREE.CapsuleGeometry(.23, .95, 4, 8), figureMat); figureBody.position.y = 1.15; outsideFigure.add(figureBody);
 const figureHead = new THREE.Mesh(new THREE.SphereGeometry(.19, 10, 8), figureMat); figureHead.position.y = 1.9; outsideFigure.add(figureHead);
 outsideFigure.visible = false;
-const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -11.5], 2);
+const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -15.5], 2);
 addInteractable(door, 'door', '복도 끝의 잠긴 문', '문에는 세 자리 숫자 잠금장치가 달려 있다. 방 안에서 찾은 단서를 조합해야 할 것 같다.', 'puzzle');
 
 const ceilingLamp = pointLight(0xffc184, 4.0, [-2.5, 2.8, -1.1], 9);
