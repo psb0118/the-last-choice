@@ -254,3 +254,28 @@ test('NPC proximity reaction uses hysteresis and eases back after the player lea
  assert.equal(getNpcProximityBehavior(4.2,true).retreating,false);
  assert.equal(getNpcProximityBehavior(Number.NaN,false).retreating,false);
 });
+
+
+test('NPC tracking turns body, torso, and head toward a nearby player with distance falloff', async () => {
+ const {getNpcTrackingPose}=await import('../src/story.ts');
+ const centered=getNpcTrackingPose(0,4,4);
+ assert.ok(Math.abs(centered.bodyYaw) < 0.001);
+ assert.ok(centered.influence > 0);
+ const left=getNpcTrackingPose(-3,3,4.24);
+ const right=getNpcTrackingPose(3,3,4.24);
+ assert.ok(left.bodyYaw < 0);
+ assert.ok(right.bodyYaw > 0);
+ assert.ok(Math.abs(left.bodyYaw) <= 0.82);
+ assert.ok(Math.abs(left.torsoYaw) < Math.abs(left.bodyYaw));
+ assert.ok(Math.abs(left.headYaw) < 0.32);
+ const far=getNpcTrackingPose(3,10,10.44);
+ assert.equal(far.influence,0);
+ assert.equal(far.bodyYaw,0);
+ const invalid=getNpcTrackingPose(Number.NaN,0,2);
+ assert.equal(invalid.influence,0);
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(source,/outsideFigure\.rotation\.y = THREE\.MathUtils\.lerp/);
+ assert.match(source,/figureBody\.rotation\.y = THREE\.MathUtils\.lerp/);
+ assert.match(source,/figureArms\.rotation\.y = THREE\.MathUtils\.lerp/);
+});
