@@ -95,6 +95,7 @@ let npcTargetHeadYaw = 0.08;
 let npcTargetHeadTilt = 0;
 let npcSustainedGazeMs = 0;
 let npcAvoidGazeUntil = 0;
+let npcAvoidGazeOffset = 0.52;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -741,6 +742,7 @@ function tick(time: number) {
     const behavior = getNpcBehavior(npcSustainedGazeMs, state.inspected.includes('archive-recorder') || state.inspected.includes('archive-files'));
     if (behavior.avoidGaze && npcAvoidGazeUntil < time) {
       npcAvoidGazeUntil = time + 1350;
+      npcAvoidGazeOffset = behavior.gazeYawOffset;
       npcSustainedGazeMs = 0;
     }
     const avoidingGaze = time < npcAvoidGazeUntil;
@@ -748,7 +750,7 @@ function tick(time: number) {
     const naturalHeadYaw = isWatchingNpc && !avoidingGaze
       ? THREE.MathUtils.clamp(Math.atan2(playerDirection.x, playerDirection.z) * 0.55, -0.32, 0.32)
       : npcTargetHeadYaw;
-    const gazeHeadYaw = avoidingGaze ? npcTargetHeadYaw + behavior.gazeYawOffset : naturalHeadYaw;
+    const gazeHeadYaw = avoidingGaze ? npcTargetHeadYaw + npcAvoidGazeOffset : naturalHeadYaw;
     const evidenceHeadTilt = behavior.evidenceCaution ? -0.055 : 0;
     const gazeHeadTilt = npcTargetHeadTilt + evidenceHeadTilt + (isWatchingNpc && !avoidingGaze ? -0.025 : 0);
     const evidenceDistance = behavior.distanceOffset;
