@@ -40,11 +40,16 @@ const ui = {
 
 let state: StoryState = { choice: null, inspected: [] };
 const VISIT_KEY = 'the-last-choice-visits-v1';
+const VISIT_SESSION_KEY = 'the-last-choice-visit-counted-v1';
 let visitCount = 0;
 try {
-  visitCount = Number(localStorage.getItem(VISIT_KEY) || '0') + 1;
-  localStorage.setItem(VISIT_KEY, String(visitCount));
-} catch { visitCount = 1; }
+  visitCount = Number(localStorage.getItem(VISIT_KEY) || '0');
+  if (!sessionStorage.getItem(VISIT_SESSION_KEY)) {
+    visitCount += 1;
+    localStorage.setItem(VISIT_KEY, String(visitCount));
+    sessionStorage.setItem(VISIT_SESSION_KEY, 'yes');
+  }
+} catch { visitCount = Math.max(1, visitCount); }
 const introCopy = $('#intro .intro-copy');
 if (visitCount >= 2) introCopy.textContent = '다시 돌아왔군요. 이번엔 다른 선택을 할 건가요?';
 try {
