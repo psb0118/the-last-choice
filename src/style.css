@@ -41,6 +41,7 @@ button.secondary:hover { background: #28231e; }
 
 #choice-hesitation { min-height: 24px; margin: 14px 0 0; color: #a83f3f !important; font-size: 14px !important; letter-spacing: .08em; text-shadow: 0 0 12px rgba(160,35,35,.45); }
 #vignette.pressure { animation: pressure-breath 2.8s ease-in-out infinite; }
+#game:has(.panel:not(.hidden)) #vignette.pressure { animation: none; }
 @keyframes pressure-breath {
   0%, 100% { background: radial-gradient(ellipse at center, transparent 28%, rgba(0,0,0,.34) 100%); }
   50% { background: radial-gradient(ellipse at center, transparent 20%, rgba(0,0,0,.48) 100%); }

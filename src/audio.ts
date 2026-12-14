@@ -129,5 +129,10 @@ export function createGameAudio() {
       // Audio failures are non-fatal and must never stop gameplay.
     }
   }
-  return { resumeFromGesture, startAmbient, setAmbientEnabled, playFootstepEcho, playWhisperCue, playTick, playTone, setEnabled: (value: boolean) => { enabled = value; } };
+  return {
+    resumeFromGesture, startAmbient, setAmbientEnabled, playFootstepEcho, playWhisperCue, playTick, playTone,
+    setEnabled: (value: boolean) => { enabled = value; },
+    getEnabled: () => enabled,
+    getAmbientEnabled: () => ambientEnabled
+  };
 }

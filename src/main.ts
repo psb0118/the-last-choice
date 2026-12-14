@@ -88,8 +88,7 @@ let notebookOpen = false;
 let footstepAccumulator = 0;
 let wasMoving = false;
 let footstepEchoTimer = 0;
-let audioMutedForPanel = false;
-let ambientMutedForMirror = false;
+let panelAudioSnapshot: { enabled: boolean; ambientEnabled: boolean } | null = null;
 let nextClockTickAt = 0;
 let clockBeat = 0;
 let lightStressUntil = 0;
@@ -131,6 +130,22 @@ function modalName(panel: HTMLElement): Exclude<ActiveModal, 'none'> {
   if (!entry) throw new Error('Unknown modal panel');
   return entry[0] as Exclude<ActiveModal, 'none'>;
 }
+function syncPanelAudio() {
+  const active = modal.getActive();
+  const muteAll = active === 'dialogue' || active === 'choice' || active === 'story';
+  const muteAmbient = muteAll || (active === 'inspect' && currentTarget?.id === 'mirror');
+  if (muteAll || muteAmbient) {
+    if (!panelAudioSnapshot) panelAudioSnapshot = { enabled: audio.getEnabled(), ambientEnabled: audio.getAmbientEnabled() };
+    if (muteAll) audio.setEnabled(false);
+    audio.setAmbientEnabled(false);
+    return;
+  }
+  if (panelAudioSnapshot) {
+    audio.setEnabled(panelAudioSnapshot.enabled);
+    audio.setAmbientEnabled(panelAudioSnapshot.ambientEnabled);
+    panelAudioSnapshot = null;
+  }
+}
 function openPanel(panel: HTMLElement) {
   const target = modalName(panel);
   keys.clear();
@@ -140,20 +155,19 @@ function openPanel(panel: HTMLElement) {
   notebookOpen = target === 'notebook';
   if (target === 'dialogue' || target === 'choice') choosing = true;
   if (target === 'story') choosing = false;
-  if (target === 'dialogue' || target === 'choice' || target === 'story') { audio.setEnabled(false); audio.setAmbientEnabled(false); audioMutedForPanel = true; }
-  if (target === 'inspect' && currentTarget?.id === 'mirror') { audio.setAmbientEnabled(false); ambientMutedForMirror = true; }
+  syncPanelAudio();
 }
 function closePanel(panel: HTMLElement) {
   const target = modalName(panel);
   const wasActive = modal.getActive() === target;
   modal.close(target);
   if (!wasActive) return;
+  syncPanelAudio();
   keys.clear();
   if (target === 'inspect') inspecting = false;
   if (target === 'pause') paused = false;
   if (target === 'notebook') notebookOpen = false;
   if (target === 'choice') choosing = false;
-  if (target === 'inspect' && ambientMutedForMirror) { audio.setAmbientEnabled(true); ambientMutedForMirror = false; }
   if (target === 'inspect' && mirrorRevealPending) {
     mirrorRevealPending = false;
     mirrorEventTriggered = true;
@@ -162,7 +176,6 @@ function closePanel(panel: HTMLElement) {
     mirrorRevealAt = performance.now() + 2500;
     mirrorSilhouette.visible = true;
   }
-  if (audioMutedForPanel && (target === 'dialogue' || target === 'choice' || target === 'story')) { audio.setEnabled(true); audio.setAmbientEnabled(true); audioMutedForPanel = false; }
 }
 function renderNotebook() {
   const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문', 'drawer-paper': '서랍 속 메모', 'archive-recorder':'오래된 녹음기', 'archive-files':'분류되지 않은 기록철' };
@@ -177,7 +190,7 @@ function renderNotebook() {
   if (state.day >= 2 && found.length >= 1) {
     const intrusion=document.createElement('li'); intrusion.className='notebook-intrusion';
     const mark=document.createElement('span'); mark.textContent='손글씨 · 기록되지 않은 문장';
-    const note=document.createElement('p'); note.textContent='뒤돌아보지 마.';
+    const note=document.createElement('p'); note.textContent=state.day >= 7 ? '오늘은 네가 잠들기 전에 내가 먼저 눈을 감았어.' : '뒤돌아보지 마.';
     intrusion.append(mark,note); ui.notebookList.append(intrusion);
   }
   if (state.day >= 5 || state.inspected.includes('archive-recorder')) {
@@ -605,7 +618,8 @@ function tick(time: number) {
   }
   // Narrow the field of view during inspection and decisions, then ease back to normal.
   const storyVisible = modal.getActive() === 'story';
-  const pressureActive = inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible;
+  const panelOpen = gameActive && modal.getActive() !== 'none';
+  const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
   const targetFov = pressureActive ? 58 : environmentStage >= 2 ? 64 : 72;
   const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
   if (Math.abs(nextFov - camera.fov) > 0.01) {
@@ -627,7 +641,7 @@ function tick(time: number) {
     }
   }
 
-  if (state.day >= 5 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
+  if (state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
     archiveEventDay = state.day;
     archivePresence.visible = true;
     archivePresenceUntil = time + 1450;
@@ -654,6 +668,7 @@ function tick(time: number) {
     mirrorSilhouette.visible = false;
     mirrorEventTriggered = false;
     mirrorRevealAt = Number.POSITIVE_INFINITY;
+    mirrorXHistory.length = 0;
     if (!mirrorEndTonePlayed) { audio.playTone(46, .32, 0, 'sawtooth'); mirrorEndTonePlayed = true; }
   }
   if (gameActive && !paused && modal.getActive() === 'none') {
@@ -672,20 +687,34 @@ function tick(time: number) {
   }
   const dayPressure = (state.day - 1) / 9;
   if (scene.fog instanceof THREE.FogExp2) {
-    const targetFog = environmentStage >= 1 ? 0.032 : 0.018;
+    const dayFog = state.day <= 3 ? 0.018 : state.day <= 6 ? 0.024 : state.day <= 9 ? 0.029 : 0.033;
+    const clueFog = environmentStage >= 1 ? 0.003 : 0;
+    const targetFog = Math.min(0.036, dayFog + clueFog);
     scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, Math.min(1, dt * .65));
   }
-  const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
-  const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
+  const stressFlash = !panelOpen && time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
+  const slowPulse = !panelOpen && state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
   const stageLightAngle = environmentStage >= 2 ? 0.48 : 0.68;
-  playerLight.angle = THREE.MathUtils.lerp(playerLight.angle, Math.max(0.42, stageLightAngle - dayPressure * 0.08), Math.min(1, dt * 2));
-  playerLight.intensity = (24 - dayPressure * 4) * stressFlash * slowPulse;
-  lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  if (environmentStage === 1) ceilingLamp.intensity = 4 + Math.sin(time * .013) * .18 + Math.sin(time * .037) * .08 + Math.sin(time * .0047) * .1;
+  const targetLightAngle = panelOpen ? 0.68 : Math.max(0.42, stageLightAngle - dayPressure * 0.08);
+  playerLight.angle = THREE.MathUtils.lerp(playerLight.angle, targetLightAngle, Math.min(1, dt * 2));
+  playerLight.intensity = panelOpen ? 24 - dayPressure * 4 : (24 - dayPressure * 4) * stressFlash * slowPulse;
+  const baseLampIntensity = 10 - dayPressure * 2.8;
+  lamp.intensity = panelOpen ? baseLampIntensity : baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
+  if (panelOpen) ceilingLamp.intensity = 4;
+  else if (environmentStage === 1) ceilingLamp.intensity = 4 + Math.sin(time * .013) * .18 + Math.sin(time * .037) * .08 + Math.sin(time * .0047) * .1;
   else if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7 + Math.sin(time * .031) * .16;
-  // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
-  lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  hallwayLight.intensity = choiceDarkness || hallwayBlackout ? 0 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
+  hallwayLight.intensity = choiceDarkness || hallwayBlackout ? 0 : panelOpen ? 3.0 - dayPressure * 1.2 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
+
+  // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.
+  if (state.day === 10) {
+    playerLight.color.setHex(0xd9dce4);
+    lamp.color.setHex(0xb9a6a4);
+    ceilingLamp.color.setHex(0xb9a6a4);
+  } else {
+    playerLight.color.setHex(0xffdfb5);
+    lamp.color.setHex(0xffc184);
+    ceilingLamp.color.setHex(0xffc184);
+  }
   if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
     const omens = [
       '복도 쪽에서 바닥이 한 번 삐걱였다.',
