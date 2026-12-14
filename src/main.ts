@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -97,6 +97,7 @@ let npcSustainedGazeMs = 0;
 let npcLastSeenAt = Number.NEGATIVE_INFINITY;
 let npcAvoidGazeUntil = 0;
 let npcAvoidGazeOffset = 0.52;
+let npcProximityActive = false;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -139,6 +140,7 @@ const npcHeadWorld = new THREE.Vector3();
 const npcToPlayer = new THREE.Vector3();
 const cameraToNpc = new THREE.Vector3();
 const npcGazeDirection = new THREE.Vector3();
+const npcAwayDirection = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
 raycaster.near = 0.05;
 raycaster.far = 3.2;
@@ -741,9 +743,10 @@ function tick(time: number) {
     if (isWatchingNpc) {
       npcSustainedGazeMs += dt * 1000;
       npcLastSeenAt = time;
+    } else {
+      npcSustainedGazeMs = Math.max(0, npcSustainedGazeMs - dt * 1800);
     }
     const maintainingGaze = shouldMaintainNpcGaze(isWatchingNpc, time - npcLastSeenAt);
-    else npcSustainedGazeMs = Math.max(0, npcSustainedGazeMs - dt * 1800);
     const behavior = getNpcBehavior(npcSustainedGazeMs, state.inspected.includes('archive-recorder') || state.inspected.includes('archive-files'));
     if (behavior.avoidGaze && npcAvoidGazeUntil < time) {
       npcAvoidGazeUntil = time + 1350;
@@ -763,6 +766,27 @@ function tick(time: number) {
     outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, evidenceTargetZ, moodBlend);
     figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend);
     figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, gazeHeadTilt, moodBlend);
+  }
+  // The visitor yields space when the player approaches, then slowly returns.
+  if (gameActive && modal.getActive() === 'none') {
+    const dx = outsideFigure.position.x - camera.position.x;
+    const dz = outsideFigure.position.z - camera.position.z;
+    const distance = Math.hypot(dx, dz);
+    const proximity = getNpcProximityBehavior(distance, npcProximityActive);
+    npcProximityActive = proximity.retreating;
+    let targetX = outsideFigureStartX;
+    let targetZ = outsideFigureStartZ;
+    if (proximity.retreating && distance > 0.001) {
+      npcAwayDirection.set(dx / distance, 0, dz / distance);
+      targetX += npcAwayDirection.x * proximity.retreatDistance;
+      targetZ += npcAwayDirection.z * proximity.retreatDistance;
+    }
+    const proximityBlend = Math.min(1, dt * 1.35);
+    outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, targetX, proximityBlend);
+    outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, targetZ, proximityBlend);
+    const retreatYaw = proximity.retreating ? 0.24 : 0.08;
+    figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, retreatYaw, proximityBlend);
+    figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, proximity.retreating ? 0.035 : 0, proximityBlend);
   }
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
