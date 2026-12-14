@@ -552,10 +552,19 @@ function choose(value: 'help' | 'leave') {
 }
 function updateTarget() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-  // Cast against the whole visible scene: a wall or piece of furniture must
-  // block an interactable instead of allowing the player to select through it.
-  const hit = raycaster.intersectObjects(scene.children, true)[0];
-  currentTarget = hit ? findInteractableAncestor(hit.object, interactables) : null;
+  // Raycast every registered part of each interactable, then use the full scene
+  // only for occlusion so walls and unrelated furniture still block selection.
+  const targetObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
+  const targetHit = raycaster.intersectObjects(targetObjects, true)[0];
+  if (!targetHit) {
+    currentTarget = null;
+  } else {
+    const candidate = findInteractableAncestor(targetHit.object, interactables);
+    const sceneHit = raycaster.intersectObjects(scene.children, true)[0];
+    const sceneOwner = sceneHit ? findInteractableAncestor(sceneHit.object, interactables) : null;
+    const blocked = !!sceneHit && sceneOwner !== candidate && sceneHit.distance < targetHit.distance - 0.025;
+    currentTarget = candidate && !blocked ? candidate : null;
+  }
   updateCampaignHud();
   const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
   if (currentTarget?.id === 'bed') {

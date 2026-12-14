@@ -20,3 +20,13 @@ test('target resolution ignores scene objects that do not belong to an interacta
 
   assert.equal(findInteractableAncestor(wall, [target]), null);
 });
+
+
+test('target resolution recognizes separately registered pieces of one object', () => {
+  const root = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  const surface = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  const target = { mesh: root, hitObjects: [frame, surface], id: 'mirror' };
+  assert.equal(findInteractableAncestor(frame, [target]), target);
+  assert.equal(findInteractableAncestor(surface, [target]), target);
+});
