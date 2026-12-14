@@ -24,6 +24,8 @@ app.innerHTML = `
     <div id="puzzle" class="panel hidden"><p class="eyebrow">OBSERVATION / LOCK</p><h2>세 자리 숫자를 입력하라</h2><p>방에서 찾은 단서를 조합해 문을 열어야 한다.</p><input id="puzzle-code" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="___" /><p id="puzzle-feedback" aria-live="polite"></p><div class="choice-buttons"><button id="puzzle-submit">확인</button><button id="puzzle-close" class="secondary">돌아가기</button></div></div>
     <div id="sleep" class="panel hidden"><p class="eyebrow">NIGHT CHECK</p><h2 id="sleep-title"></h2><p id="sleep-copy"></p><button id="sleep-action">잠들기</button></div>
     <div id="dialogue" class="panel hidden"><p class="eyebrow">A VOICE OUTSIDE</p><h2 id="dialogue-speaker">문밖의 사람</h2><p id="dialogue-copy" aria-live="polite"></p><button id="dialogue-next">다음</button></div>
+    <div id="notebook" class="panel hidden"><p class="eyebrow">FIELD NOTES</p><h2>조사 수첩</h2><p id="notebook-progress">아직 기록된 단서가 없다.</p><ul id="notebook-list"></ul><button id="notebook-close">닫기</button></div>
+    <button id="notebook-toggle" class="notebook-toggle">수첩 N</button>
     <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>그 사람이 당신을 바라본다.</h2><p>잠깐의 침묵 끝에, 대답을 기다리는 듯하다.</p><p id="choice-hesitation" aria-live="polite"></p><div class="choice-buttons"><button id="choose-help">무슨 일이 있었는지 묻는다</button><button id="choose-leave" class="secondary">문을 닫고 물러난다</button></div></div>
     <div id="pause" class="panel hidden"><p class="eyebrow">PAUSED</p><h2>잠시 멈춤</h2><button id="resume">계속하기</button></div>
     <div id="story" class="panel hidden"><p class="eyebrow" id="story-eyebrow">CHAPTER 02</p><h2 id="story-title"></h2><p id="story-copy"></p><div class="choice-buttons" id="story-options"></div><button id="story-next" class="hidden">계속</button></div>
@@ -35,6 +37,7 @@ const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>
 const ui = {
   intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), message: $('#message'), choiceHesitation: $('#choice-hesitation'),
   dialogue: $('#dialogue'), dialogueSpeaker: $('#dialogue-speaker'), dialogueCopy: $('#dialogue-copy'), dialogueNext: $('#dialogue-next'),
+  notebook: $('#notebook'), notebookProgress: $('#notebook-progress'), notebookList: $('#notebook-list'), notebookToggle: $('#notebook-toggle'), notebookClose: $('#notebook-close'),
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action'), pause: $('#pause'), resume: $('#resume'),
@@ -165,6 +168,14 @@ addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에
 // Move the mirror to the rear-right wall, fully visible from the room's central aisle.
 const mirrorFrame = box('mirror-frame', [1.12, 1.72, .10], [2.55, 1.62, -3.82], materials.wood, false);
 const mirror = box('mirror', [.94, 1.48, .035], [2.55, 1.62, -3.75], materials.glass, false);
+// A delayed silhouette appears on the mirror only while the player is looking at it.
+const mirrorSilhouette = new THREE.Group(); mirrorSilhouette.position.set(2.55, 1.55, -3.715); scene.add(mirrorSilhouette);
+const silhouetteMat = new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: .92, depthWrite: false });
+const silhouetteBody = new THREE.Mesh(new THREE.BoxGeometry(.28, .72, .025), silhouetteMat); silhouetteBody.position.y = -.12; mirrorSilhouette.add(silhouetteBody);
+const silhouetteHead = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), silhouetteMat); silhouetteHead.position.y = .38; mirrorSilhouette.add(silhouetteHead);
+mirrorSilhouette.visible = false;
+let mirrorRevealAt = Number.POSITIVE_INFINITY;
+let mirrorEventTriggered = false;
 addInteractable(mirror, 'mirror', '흐릿한 거울', '거울 표면은 먼지로 뒤덮여 있다. 당신의 모습이 어렴풋이 비치지만, 움직임이 아주 조금 늦는 것 같다.');
 addInteractable(mattress, 'bed', '낡은 침대', '침대에 누워 잠들 수 있을 것 같다. 하지만 방 안에 남은 흔적을 먼저 확인해야 하지 않을까?', 'sleep');
 // A boarded window remains on the right wall, away from the mirror and furniture.
@@ -220,6 +231,11 @@ let nextOmenAt = 28000, omenLightUntil = 0;
 let hallwayBlackout = false;
 let choiceHesitationTimer = 0;
 let dialogueTimer = 0;
+let notebookOpen = false;
+let footstepAccumulator = 0;
+let audioContext: AudioContext | null = null;
+let soundEnabled = true;
+let environmentStage = 0;
 let dialogueLineIndex = 0;
 let dialogueTyping = false;
 const dialogueLines = [
@@ -245,12 +261,31 @@ function showMessage(text: string) {
 }
 function openPanel(panel: HTMLElement) { panel.classList.remove('hidden'); }
 function closePanel(panel: HTMLElement) { panel.classList.add('hidden'); }
+function renderNotebook() {
+  const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문' };
+  const details: Record<string, string> = { photo: '사진 뒷면의 첫 번째 숫자: 3', clock: '시계가 멈춘 시각: 3시 17분', note: '사진의 숫자를 앞에 쓰고 시계의 분을 뒤에 붙인다.', mirror: '거울 속 모습이 아주 조금 늦게 움직이는 것 같다.', 'boarded-window': '창문은 낡은 판자로 막혀 있다.' };
+  const found = state.inspected.filter(id => labels[id]);
+  ui.notebookProgress.textContent = `발견한 흔적: ${found.length}/5`;
+  ui.notebookList.innerHTML = '';
+  if (!found.length) { const li=document.createElement('li'); li.textContent='아직 기록된 단서가 없다.'; ui.notebookList.append(li); return; }
+  for (const id of found) { const li=document.createElement('li'); const strong=document.createElement('strong'); strong.textContent=labels[id]; const p=document.createElement('p'); p.textContent=details[id]; li.append(strong,p); ui.notebookList.append(li); }
+}
+function toggleNotebook() {
+  if (!gameActive || paused || inspecting || choosing || !ui.dialogue.classList.contains('hidden') || !ui.choice.classList.contains('hidden') || !ui.story.classList.contains('hidden')) return;
+  notebookOpen = !notebookOpen;
+  if (notebookOpen) { renderNotebook(); openPanel(ui.notebook); document.exitPointerLock(); }
+  else { closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); }
+}
 function inspect(target: typeof interactables[number]) {
   if (target.action === 'choice') { openChoice(); return; }
   if (target.action === 'puzzle') { openPuzzle(); return; }
   if (target.action === 'sleep') { attemptSleep(); return; }
   inspecting = true; ui.inspectTitle.textContent = target.title; ui.inspectCopy.textContent = target.copy;
   openPanel(ui.inspect); state.inspected = [...new Set([...state.inspected, target.id])]; save();
+  if (target.id === 'mirror') { mirrorEventTriggered = true; mirrorRevealAt = performance.now() + 2600; }
+  const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
+  if (foundCount >= 2 && environmentStage < 1) { environmentStage = 1; showMessage('방 안의 공기가 조금 달라진 것 같다.'); }
+  if (foundCount >= 4 && environmentStage < 2) { environmentStage = 2; showMessage('책상 쪽에서 작은 소리가 났다.'); }
   document.exitPointerLock();
 }
 function openPuzzle() {
@@ -421,6 +456,13 @@ function choose(value: 'help' | 'leave') {
   // The decision begins a multi-scene story; it is not an immediate ending.
   beginStory();
 }
+function playTone(frequency: number, duration: number, pan = 0, type: OscillatorType = 'sine') {
+  if (!soundEnabled || !audioContext) return;
+  const now = audioContext.currentTime; const osc=audioContext.createOscillator(); const gain=audioContext.createGain();
+  const panner=audioContext.createStereoPanner(); osc.type=type; osc.frequency.setValueAtTime(frequency,now);
+  gain.gain.setValueAtTime(.0001,now); gain.gain.exponentialRampToValueAtTime(.045,now+.012); gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  panner.pan.value=THREE.MathUtils.clamp(pan,-1,1); osc.connect(gain); gain.connect(panner); panner.connect(audioContext.destination); osc.start(now); osc.stop(now+duration+.02);
+}
 function updateTarget() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hits = raycaster.intersectObjects(interactables.map(x => x.mesh), true);
@@ -448,6 +490,7 @@ function tick(time: number) {
     if (canMoveTo(nx, camera.position.z)) camera.position.x = nx;
     if (canMoveTo(camera.position.x, nz)) camera.position.z = nz;
     const actuallyMoved = Math.abs(camera.position.x - oldX) + Math.abs(camera.position.z - oldZ) > 0.0001;
+    if (actuallyMoved) { footstepAccumulator += dt; if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; playTone(72 + Math.random()*18, .11, Math.sin(camera.rotation.y), 'triangle'); } } else footstepAccumulator = 0;
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`;
     ui.debug.textContent += ` | ${mouseDebug}`;
@@ -481,6 +524,14 @@ function tick(time: number) {
     }
   }
 
+  // The mirror's delayed visitor is visible only while directly facing the glass.
+  if (mirrorEventTriggered && time >= mirrorRevealAt) {
+    const toMirror = new THREE.Vector3(2.55, 1.55, -3.75).sub(camera.position);
+    const facing = new THREE.Vector3(); camera.getWorldDirection(facing);
+    mirrorSilhouette.visible = toMirror.length() < 4.5 && facing.dot(toMirror.normalize()) > .94;
+  }
+  if (environmentStage >= 1) lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + Math.sin(time * .006) * .35;
+  if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7;
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
   lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12;
   hallwayLight.intensity = hallwayBlackout ? 0 : time < omenLightUntil ? 1.0 : 3.0 + Math.sin(time * .0007) * .18;
@@ -491,7 +542,9 @@ function tick(time: number) {
       '복도 조명이 잠깐 약해졌다. 다시 보니 아무 일도 없다.',
       '어딘가에서 짧은 노크 소리가 들린 듯하다.'
     ];
-    showMessage(omens[Math.floor(Math.random() * omens.length)]);
+    const omenIndex = Math.floor(Math.random() * omens.length);
+    showMessage(omens[omenIndex]);
+    if (omenIndex === 3) playTone(180, .42, Math.random() < .5 ? -.8 : .8, 'sine');
     omenLightUntil = time + 1100;
     nextOmenAt = time + 36000 + Math.random() * 18000;
   }
@@ -502,7 +555,9 @@ function tick(time: number) {
 }
 requestAnimationFrame(tick);
 
-ui.start.addEventListener('click', () => { gameActive = true; paused = false; closePanel(ui.intro); renderer.domElement.requestPointerLock(); });
+ui.start.addEventListener('click', () => { gameActive = true; paused = false; closePanel(ui.intro); audioContext = audioContext ?? new AudioContext(); if (audioContext.state === 'suspended') void audioContext.resume(); renderer.domElement.requestPointerLock(); });
+ui.notebookToggle.addEventListener('click', toggleNotebook);
+ui.notebookClose.addEventListener('click', toggleNotebook);
 ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); renderer.domElement.requestPointerLock(); });
 ui.chooseHelp.addEventListener('click', () => choose('help'));
 ui.chooseLeave.addEventListener('click', () => choose('leave'));
@@ -513,7 +568,7 @@ ui.puzzleCode.addEventListener('keydown', event => { if (event.key === 'Enter') 
 ui.puzzleClose.addEventListener('click', () => { closePanel(ui.puzzle); renderer.domElement.requestPointerLock(); });
 ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); renderer.domElement.requestPointerLock(); });
 function hasBlockingPanelOpen() {
-  return [ui.intro, ui.inspect, ui.puzzle, ui.sleep, ui.dialogue, ui.choice, ui.story]
+  return [ui.intro, ui.inspect, ui.puzzle, ui.sleep, ui.dialogue, ui.notebook, ui.choice, ui.story]
     .some(panel => !panel.classList.contains('hidden'));
 }
 document.addEventListener('pointerlockchange', () => {
@@ -544,6 +599,7 @@ window.addEventListener('keydown', (event) => {
     keys.add(event.code);
   }
   if (event.code === 'KeyE' && gameActive && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
+  if (event.code === 'KeyN' && !event.repeat) { event.preventDefault(); toggleNotebook(); }
   if (event.code === 'Escape') { keys.clear(); if (gameActive && !inspecting && !choosing) { paused = true; openPanel(ui.pause); } }
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
