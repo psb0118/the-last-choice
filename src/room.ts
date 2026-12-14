@@ -31,12 +31,57 @@ export function createRoom(
   colliders: THREE.Box3[],
   interactables: RoomInteractable[]
 ) {
+function makeSurfaceTexture(kind: 'plaster' | 'wood' | 'fabric'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new THREE.CanvasTexture(canvas);
+  ctx.fillStyle = kind === 'plaster' ? '#a09a90' : kind === 'wood' ? '#aaa29a' : '#aaa7a2';
+  ctx.fillRect(0, 0, 128, 128);
+  // Deterministic, low-contrast surface variation: no external image assets or runtime randomness.
+  for (let i = 0; i < 620; i++) {
+    const x = (i * 47 + (i % 7) * 13) % 128;
+    const y = (i * 71 + (i % 11) * 5) % 128;
+    const alpha = 0.025 + (i % 5) * 0.008;
+    ctx.fillStyle = i % 2 ? `rgba(20,18,16,${alpha})` : `rgba(245,238,226,${alpha})`;
+    if (kind === 'plaster') {
+      ctx.fillRect(x, y, 2 + (i % 4), 1 + (i % 3));
+    } else if (kind === 'wood') {
+      ctx.fillRect(x, y, 1 + (i % 3), 1);
+    } else {
+      ctx.fillRect(x, y, 1, 2 + (i % 3));
+    }
+  }
+  if (kind === 'wood') {
+    for (let y = 8; y < 128; y += 17) {
+      ctx.strokeStyle = 'rgba(35,23,15,0.10)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(34, y - 3, 86, y + 3, 128, y - 1); ctx.stroke();
+    }
+  } else if (kind === 'fabric') {
+    for (let p = 0; p < 128; p += 6) {
+      ctx.strokeStyle = 'rgba(30,27,25,0.055)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 128); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(128, p); ctx.stroke();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(kind === 'plaster' ? 2.5 : 2, kind === 'plaster' ? 1.8 : 2);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
 const materials = {
-  wall: new THREE.MeshStandardMaterial({ color: 0x4b4640, roughness: 0.96 }),
-  floor: new THREE.MeshStandardMaterial({ color: 0x292522, roughness: 0.93 }),
-  wood: new THREE.MeshStandardMaterial({ color: 0x39291f, roughness: 0.82 }),
+  wall: new THREE.MeshStandardMaterial({ color: 0x4b4640, roughness: 0.96, map: makeSurfaceTexture('plaster') }),
+  floor: new THREE.MeshStandardMaterial({ color: 0x292522, roughness: 0.93, map: makeSurfaceTexture('wood') }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x39291f, roughness: 0.88, map: makeSurfaceTexture('wood') }),
   dark: new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.75 }),
-  cloth: new THREE.MeshStandardMaterial({ color: 0x55504b, roughness: 1 }),
+  cloth: new THREE.MeshStandardMaterial({ color: 0x55504b, roughness: 1, map: makeSurfaceTexture('fabric') }),
   metal: new THREE.MeshStandardMaterial({ color: 0x77716a, metalness: 0.65, roughness: 0.38 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x171b22, metalness: 0.45, roughness: 0.16 }),
   woodEdge: new THREE.MeshStandardMaterial({ color: 0x59402e, roughness: 0.76 }),
