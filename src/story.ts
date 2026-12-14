@@ -213,3 +213,22 @@ export function getNpcProximityBehavior(distance: number, wasRetreating: boolean
   const retreating = safeDistance < (wasRetreating ? 4.1 : 3.2);
   return { retreating, retreatDistance: retreating ? 0.78 : 0 };
 }
+
+
+export type NpcTrackingPose = { bodyYaw: number; torsoYaw: number; headYaw: number; influence: number };
+
+/** Turns the visitor toward a nearby player, with a restrained range and smooth falloff. */
+export function getNpcTrackingPose(dx: number, dz: number, distance: number): NpcTrackingPose {
+  if (![dx, dz, distance].every(Number.isFinite) || distance >= 9 || distance < 0.001) {
+    return { bodyYaw: 0, torsoYaw: 0, headYaw: 0.08, influence: 0 };
+  }
+  const influence = Math.max(0, Math.min(1, (9 - distance) / 5.5));
+  const angle = Math.max(-0.82, Math.min(0.82, Math.atan2(dx, dz)));
+  const bodyYaw = angle * influence;
+  return {
+    bodyYaw,
+    torsoYaw: angle * 0.09 * influence,
+    headYaw: 0.08 + (angle - bodyYaw) * 0.35 * influence,
+    influence
+  };
+}
