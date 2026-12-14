@@ -45,10 +45,16 @@ try {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
-scene.fog = new THREE.FogExp2(0x090b10, 0.045);
+scene.fog = new THREE.FogExp2(0x090b10, 0.028);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 80);
 camera.position.set(0, 1.65, 3.35);
 camera.rotation.order = 'YXZ';
+// A soft, shadow-free inspection light follows the camera so nearby objects remain readable.
+const playerLight = new THREE.SpotLight(0xffdfb5, 18, 14, 0.58, 0.65, 1.5);
+playerLight.position.set(0, 0, 0);
+playerLight.target.position.set(0, 0, -1);
+camera.add(playerLight, playerLight.target);
+scene.add(camera);
 const MOUSE_SENSITIVITY = 0.0022;
 const PITCH_LIMIT = Math.PI / 2 - 0.08;
 // Low-spec laptop profile: reduce GPU load and memory bandwidth.
@@ -57,14 +63,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.25;
 $('#game').prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0x7c879d, 0x17100d, 0.55));
-const moon = new THREE.DirectionalLight(0x8799bd, 1.1);
+scene.add(new THREE.HemisphereLight(0x9aa8c2, 0x30251c, 1.0));
+const moon = new THREE.DirectionalLight(0x9aadd4, 1.5);
 moon.position.set(-4, 7, 3); moon.castShadow = false;
 scene.add(moon);
-const lamp = new THREE.PointLight(0xffb56b, 15, 8, 2);
+const lamp = new THREE.PointLight(0xffc184, 22, 11, 1.7);
 lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
 
 const materials = {
@@ -132,8 +138,8 @@ const door = box('hall-door', [2.2, 2.8, .16], [0, 1.35, -11.82], materials.wood
 const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -11.5], 2);
 addInteractable(door, 'door', '복도 끝의 문', '문 너머에서 누군가 당신을 부르는 듯한 소리가 들린다. 문고리가 천천히 흔들린다.', 'choice');
 
-const ceilingLamp = pointLight(0xffb36b, 2.3, [-2.5, 2.8, -1.1], 7);
-const hallwayLight = pointLight(0x8797ba, 1.3, [0, 2.5, -8.8], 5);
+const ceilingLamp = pointLight(0xffc184, 4.0, [-2.5, 2.8, -1.1], 9);
+const hallwayLight = pointLight(0xa9b9df, 3.0, [0, 2.5, -8.8], 7);
 void ceilingLamp; void hallwayLight; void knob;
 
 const keys = new Set<string>();
@@ -249,7 +255,7 @@ function tick(time: number) {
     ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
   }
   // Gentle irregular lamp flicker keeps the room alive without flashing.
-  lamp.intensity = 13.5 + Math.sin(time * .0021) * 1.1 + Math.sin(time * .013) * .35;
+  lamp.intensity = 20 + Math.sin(time * .0021) * .7 + Math.sin(time * .013) * .2;
   if (time - lastRender >= TARGET_FRAME_MS) {
     renderer.render(scene, camera);
     lastRender = time;
