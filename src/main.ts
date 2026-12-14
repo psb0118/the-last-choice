@@ -7,7 +7,7 @@ import { createGameAudio } from './audio';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
-import { getStoryChapter, getStoryEnding, type StoryOption } from './story';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection } from './campaign';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -21,7 +21,7 @@ const ui = {
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action'), pause: $('#pause'), resume: $('#resume'),
-  story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
+  dayChoices: $('#day-choice-options'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story });
 modal.setModal('intro');
@@ -136,7 +136,7 @@ function renderNotebook() {
   const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문', 'drawer-paper': '서랍 속 메모' };
   const details: Record<string, string> = { photo: '사진 뒷면의 첫 번째 숫자: 3', clock: '시계가 멈춘 시각: 3시 17분', note: '사진의 숫자를 앞에 쓰고 시계의 분을 뒤에 붙인다.', mirror: '거울 속 모습이 아주 조금 늦게 움직이는 것 같다.', 'boarded-window': '창문은 낡은 판자로 막혀 있다.', 'drawer-paper': '문이 열렸다고 해서, 밖이 출구라는 뜻은 아니다.' };
   const found = state.inspected.filter(id => labels[id]);
-  ui.notebookProgress.textContent = `발견한 흔적: ${found.length}/6`;
+  ui.notebookProgress.textContent = `발견한 흔적: ${found.length}/6 · DAY ${state.day}/10`;
   ui.notebookList.innerHTML = '';
   if (!found.length) { const li=document.createElement('li'); li.textContent='아직 기록된 단서가 없다.'; ui.notebookList.append(li); return; }
   for (const id of found) { const li=document.createElement('li'); const strong=document.createElement('strong'); strong.textContent=labels[id]; const p=document.createElement('p'); p.textContent=details[id]; li.append(strong,p); ui.notebookList.append(li); }
@@ -176,7 +176,10 @@ function inspect(target: typeof interactables[number]) {
   if (target.action === 'puzzle') { openPuzzle(); return; }
   if (target.action === 'sleep') { attemptSleep(); return; }
   inspecting = true; ui.inspectTitle.textContent = target.title; ui.inspectCopy.textContent = target.copy;
-  openPanel(ui.inspect); state.inspected = [...new Set([...state.inspected, target.id])]; save();
+  openPanel(ui.inspect);
+  state.inspected = [...new Set([...state.inspected, target.id])];
+  state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
+  save();
   if (target.id === 'mirror') { mirrorEventTriggered = true; mirrorRevealAt = performance.now() + 2600; }
   const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
   if (foundCount >= 2 && environmentStage < 1) { environmentStage = 1; showMessage('방 안의 공기가 조금 달라진 것 같다.'); }
@@ -184,6 +187,11 @@ function inspect(target: typeof interactables[number]) {
   document.exitPointerLock();
 }
 function openPuzzle() {
+  if(!canOpenFinalDoor(state.day,state.dayInspected,state.inspected)){
+    const progress=getMissionProgress(state.day,state.dayInspected);
+    showMessage(state.day<10 ? `아직 DAY 10이 아니다. 현재 DAY ${state.day}/10.` : `최종 조건 미완료: 오늘 임무 ${progress.complete}/${progress.required}, 핵심 흔적 ${['photo','clock','note','mirror','boarded-window','drawer-paper'].filter(id=>state.inspected.includes(id)).length}/6.`);
+    return;
+  }
   const found = ['photo','clock','note'].filter(id => state.inspected.includes(id)).length;
   if (found < 3) {
     showMessage(`잠금장치에는 아직 단서가 부족하다. 방 안에서 더 조사해야 한다. (${found}/3)`);
@@ -195,27 +203,77 @@ function openPuzzle() {
   document.exitPointerLock();
   setTimeout(() => ui.puzzleCode.focus(), 0);
 }
+function showDayBriefing() {
+  const mission = getDailyMission(state.day);
+  const progress = getMissionProgress(state.day, state.dayInspected);
+  ui.sleepTitle.textContent = `DAY ${String(state.day).padStart(2,'0')} — ${mission.title}`;
+  ui.sleepCopy.textContent = `${mission.story}\n\n오늘의 임무: ${mission.required.map(id => ({photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모'}[id] ?? id)).join(', ')} 조사하기.\n진행: ${progress.complete}/${progress.required}`;
+  ui.dayChoices.innerHTML = '';
+  const prior = state.dailyChoices.find(item => item.startsWith(`${state.day}:`));
+  const addChoice = (label:string, value:'trust'|'doubt') => {
+    const button=document.createElement('button');
+    button.textContent=label;
+    button.classList.toggle('secondary', value==='doubt');
+    button.disabled=!!prior;
+    button.addEventListener('click',()=>{
+      if(state.dailyChoices.some(item=>item.startsWith(`${state.day}:`))) return;
+      state.dailyChoices.push(`${state.day}:${value}`);
+      if(value==='trust') state.trust += 1; else state.doubt += 1;
+      save();
+      for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) (item as HTMLButtonElement).disabled=true;
+      ui.sleepAction.disabled=false;
+      ui.sleepCopy.textContent += '\\n\\n선택이 기록됐다. 이 선택은 마지막 대화에 영향을 준다.';
+    });
+    ui.dayChoices.append(button);
+  };
+  addChoice(mission.choiceA,'trust');
+  addChoice(mission.choiceB,'doubt');
+  ui.sleepAction.textContent='오늘을 시작한다';
+  ui.sleepAction.disabled=!prior;
+  ui.sleepAction.onclick=()=>{
+    if(!state.dailyChoices.some(item=>item.startsWith(`${state.day}:`))) return;
+    state.morningBriefed=true; save();
+    closePanel(ui.sleep);
+    renderer.domElement.requestPointerLock();
+    showMessage(`DAY ${state.day}. 오늘의 흔적을 확인하자.`);
+  };
+  openPanel(ui.sleep);
+  document.exitPointerLock();
+}
 function attemptSleep() {
-  const required = ['photo', 'clock', 'note', 'mirror', 'boarded-window'];
-  const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춘 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문' };
-  const missing = required.filter(id => !state.inspected.includes(id));
   document.exitPointerLock();
   openPanel(ui.sleep);
-  if (missing.length) {
-    ui.sleepTitle.textContent = '아직 잠들 때가 아니다';
-    ui.sleepCopy.textContent = '아직 확인하지 않은 흔적이 있다: ' + missing.map(id => labels[id]).join(', ') + '. 방을 더 조사한 뒤 다시 침대로 돌아오자.';
-    ui.sleepAction.textContent = '계속 조사하기';
-    ui.sleepAction.onclick = () => {
-      closePanel(ui.sleep);
-      showMessage('남은 단서를 모두 확인한 뒤 침대로 돌아오자.');
-      renderer.domElement.requestPointerLock();
-    };
-  } else {
-    ui.sleepTitle.textContent = '밤이 지나갔다';
-    ui.sleepCopy.textContent = '방 안의 다섯 흔적을 모두 확인했다. 이번 밤은 무사히 지나갔다. 잠시 후 다시 눈을 뜬다.';
-    ui.sleepAction.textContent = '아침을 맞이한다';
-    ui.sleepAction.onclick = () => { closePanel(ui.sleep); showMessage('아침이 왔다. 하지만 복도 끝의 문은 여전히 열려 있다.'); renderer.domElement.requestPointerLock(); };
+  ui.dayChoices.innerHTML='';
+  if(state.day===10){
+    ui.sleepTitle.textContent='마지막 날은 잠들 수 없다';
+    ui.sleepCopy.textContent='열 번째 아침은 반복되지 않는다. 오늘의 임무와 여섯 가지 핵심 흔적을 모두 확인한 뒤 복도 끝의 문으로 가야 한다.';
+    ui.sleepAction.textContent='문으로 향한다';
+    ui.sleepAction.disabled=false;
+    ui.sleepAction.onclick=()=>{closePanel(ui.sleep);showMessage('마지막 기록을 완성하고 복도 끝의 문으로 가자.');renderer.domElement.requestPointerLock();};
+    return;
   }
+  const mission=getDailyMission(state.day);
+  const progress=getMissionProgress(state.day,state.dayInspected);
+  if(!progress.done){
+    const labels:Record<string,string>={photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모'};
+    ui.sleepTitle.textContent='오늘의 임무가 끝나지 않았다';
+    ui.sleepCopy.textContent=`아직 확인하지 않은 흔적: ${progress.missing.map(id=>labels[id]??id).join(', ')}.\n진행도 ${progress.complete}/${progress.required}. 임무를 마치기 전에는 다음 날로 넘어갈 수 없다.`;
+    ui.sleepAction.textContent='계속 조사하기';
+    ui.sleepAction.disabled=false;
+    ui.sleepAction.onclick=()=>{closePanel(ui.sleep);renderer.domElement.requestPointerLock();};
+    return;
+  }
+  ui.sleepTitle.textContent=`DAY ${state.day} 완료`;
+  ui.sleepCopy.textContent='오늘의 임무를 완료했다. 침대에서 잠들면 다음 날 아침이 시작된다. 하루의 선택은 사라지지 않는다.';
+  ui.sleepAction.textContent='잠들기';
+  ui.sleepAction.disabled=false;
+  ui.sleepAction.onclick=()=>{
+    state.day=Math.min(10,state.day+1);
+    state.dayInspected=[];
+    state.morningBriefed=false;
+    save();
+    showDayBriefing();
+  };
 }
 function beginDialogue() {
   dialogueLineIndex = 0;
@@ -282,7 +340,7 @@ function revealDoor() {
     else {
       const index = colliders.indexOf(doorCollider);
       if (index >= 0) colliders.splice(index, 1);
-      window.setTimeout(() => beginDialogue(), 650);
+      window.setTimeout(() => beginStory(), 650);
     }
   };
   requestAnimationFrame(animateDoor);
@@ -323,35 +381,76 @@ let storyStep = state.storyStep;
 let storyFlags = { truth: state.truth, compassion: state.choice === 'help' };
 
 function renderStory() {
- const chapter=getStoryChapter(state, storyStep);
- ui.storyEyebrow.textContent=chapter.chapter; ui.storyTitle.textContent=chapter.title; ui.storyCopy.textContent=chapter.body; ui.storyOptions.innerHTML='';
- const add=(label:string, value:StoryChoice, secondary=false)=>{const b=document.createElement('button');b.textContent=label;if(secondary)b.classList.add('secondary');b.addEventListener('click',()=>{
-  if (value === 'truth' || value === 'hide') {
-   state.storyChoices.push(value);
-   storyFlags.truth = state.storyChoices.filter(item => item === 'truth').length >= 2;
-   state.truth = storyFlags.truth;
-   save();
+  const step=state.storyStep;
+  ui.storyEyebrow.textContent=`FINAL CONVERSATION · DAY 10 · ${step+1}/3`;
+  ui.storyOptions.innerHTML='';
+  let speaker='문밖의 사람';
+  let body='';
+  let options:{label:string;kind:'trust'|'truth'|'doubt'|'truth-final'|'stay'}[]=[];
+  if(step===0){
+    body='“열흘이나 걸렸네. 네가 매일 아침 내린 선택을 나는 전부 기억하고 있어.”\\n\\n“이제 묻고 싶겠지. 내가 누구냐고.”';
+    options=[
+      {label:'네가 누구인지, 왜 이곳에 있는지 말해.',kind:'truth'},
+      {label:'내가 널 믿어도 될까?',kind:'trust'},
+      {label:'너는 거울 속의 나야?',kind:'doubt'}
+    ];
+  } else if(step===1){
+    body=state.trust>=2
+      ? '“적어도 너는 내 말을 들으려 했어. 하지만 내가 말하지 않은 것도 있지.”'
+      : state.doubt>=2
+        ? '“끝까지 의심하는구나. 그 태도도 네가 여기까지 온 이유 중 하나야.”'
+        : '“네 대답은 매번 달랐어. 그래도 네가 무엇을 찾았는지는 알고 있어.”';
+    options=[
+      {label:'사진과 기록을 보여 줘. 직접 확인하겠어.',kind:'truth'},
+      {label:'여기서 있었던 일을 잊고 싶어.',kind:'doubt'},
+      {label:'너도 이 반복에서 나가고 싶은 거야?',kind:'trust'}
+    ];
+  } else {
+    body=state.truth
+      ? '“이제 기록의 빈칸이 무엇인지 알겠지. 마지막으로 문을 열지, 이곳에 남을지 네가 정해.”'
+      : '“진실을 전부 알지 못해도 선택은 해야 해. 문은 한 번만 열릴 거야.”';
+    options=[
+      {label:'기록을 완성하고 문을 통과한다.',kind:'truth-final'},
+      {label:'그 사람의 손을 잡고 함께 나간다.',kind:'trust'},
+      {label:'문을 닫고 이곳에 남는다.',kind:'stay'}
+    ];
   }
-  if(value==='escape'||value==='stay'){
-   const ending = getStoryEnding(value, storyFlags.truth, storyFlags.compassion);
-   state.ending = ending;
-   recordCompletedRun(state);
-   save();
-   ui.storyTitle.textContent=ending==='stay'?'반복 엔딩':ending==='truth'?'진실 엔딩':'탈출 엔딩';
-   ui.storyCopy.textContent=ending==='stay'?'당신은 기록실에 남는다. 모니터 하나가 켜지고 새로운 관찰 대상의 파일이 생성된다.':ending==='truth'?'당신은 기록을 공개하고 반복을 끝냈다. 문밖에는 처음으로 아침이 찾아온다.':'당신은 집을 빠져나왔지만, 마지막 기록 한 줄은 여전히 비어 있다.';
-   ui.storyOptions.innerHTML='';const again=document.createElement('button');again.textContent='처음부터 다시';again.addEventListener('click',()=>{state=createInitialState();save();location.reload();});ui.storyOptions.append(again);return;
+  ui.storyTitle.textContent=speaker;
+  ui.storyCopy.textContent=body;
+  const finish=(ending:'truth'|'escape'|'stay')=>{
+    state.ending=ending;
+    recordCompletedRun(state);
+    save();
+    ui.storyEyebrow.textContent='ENDING';
+    ui.storyTitle.textContent=ending==='truth'?'진실 엔딩':ending==='stay'?'반복 엔딩':'탈출 엔딩';
+    ui.storyCopy.textContent=ending==='truth'
+      ? '열흘 동안 모은 기록이 하나로 이어졌다. 문밖의 사람은 당신의 또 다른 선택이었고, 반복은 끝났다. 처음으로 복도에 아침빛이 들어온다.'
+      : ending==='stay'
+        ? '당신은 문을 닫았다. 복도 끝의 시계가 다시 움직이고, 침대 위에는 새로운 날짜가 적힌 종이가 놓였다. 반복은 계속된다.'
+        : '당신은 문을 통과했다. 뒤에서 누군가 당신의 이름을 부르는 듯했지만, 이번에는 돌아보지 않았다.';
+    ui.storyOptions.innerHTML='';
+    const again=document.createElement('button');again.textContent='처음부터 다시';again.addEventListener('click',()=>{state=createInitialState();save();location.reload();});
+    ui.storyOptions.append(again);
+  };
+  for(const option of options){
+    const button=document.createElement('button');
+    button.textContent=option.label;
+    if(option.kind==='doubt'||option.kind==='stay') button.classList.add('secondary');
+    button.addEventListener('click',()=>{
+      if(option.kind==='trust'){state.trust+=2;}
+      if(option.kind==='doubt'){state.doubt+=2;}
+      if(option.kind==='truth'||option.kind==='truth-final'){state.truth=true;state.storyChoices.push('truth');}
+      if(step<2){
+        state.storyStep=step+1;save();renderStory();return;
+      }
+      if(option.kind==='stay'){finish('stay');return;}
+      if(option.kind==='trust'&&state.trust>=4&&state.truth){finish('truth');return;}
+      finish(state.truth&&state.trust>=2?'truth':'escape');
+    });
+    ui.storyOptions.append(button);
   }
-  storyStep++;
-  state.storyStep = storyStep;
-  save();
-  renderStory();
- });ui.storyOptions.append(b);};
- if(storyStep===0){add('쪽지의 뒷면을 확인한다','truth');add('아무것도 보지 않은 척한다','hide',true);}
- else if(storyStep===1){add('녹음 파일을 듣는다','truth');add('기록을 끄고 나간다','hide',true);}
- else if(storyStep===2){add('빈 마지막 줄에 진실을 적는다','truth');add('종이를 접어 숨긴다','hide',true);}
- else {add('기록을 끝내고 밖으로 나간다','escape');add('기록실에 남는다','stay',true);}
 }
-function beginStory(){storyStep=state.storyStep;openPanel(ui.story);renderStory();document.exitPointerLock();}
+function beginStory(){state.storyStep=0;save();openPanel(ui.story);renderStory();document.exitPointerLock();}
 function choose(value: 'help' | 'leave') {
   window.clearTimeout(choiceHesitationTimer);
   ui.choiceHesitation.textContent = '';
@@ -379,8 +478,8 @@ function updateTarget() {
   currentTarget = hit ? findInteractableAncestor(hit.object, interactables) : null;
   const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
   if (currentTarget?.id === 'bed') {
-    const found = ['photo', 'clock', 'note', 'mirror', 'boarded-window'].filter(id => state.inspected.includes(id)).length;
-    ui.prompt.textContent = `[ E ] 침대 조사하기 · 단서 ${found}/5`;
+    const progress=getMissionProgress(state.day,state.dayInspected);
+    ui.prompt.textContent = state.day===10 ? `[ E ] 마지막 날 · 임무 ${progress.complete}/${progress.required}` : `[ E ] 침대 · DAY ${state.day} 임무 ${progress.complete}/${progress.required}`;
   } else {
     ui.prompt.textContent = currentTarget ? `[ E ] ${currentTarget.title} 조사하기` : '';
   }
@@ -465,9 +564,8 @@ ui.start.addEventListener('click', () => {
     state = createInitialState();
     save();
     storyStep = 0;
-    storyFlags = { truth: false, compassion: false };
   }
-  if (state.choice && state.ending === null) beginStory();
+  if (!state.morningBriefed) showDayBriefing();
   else renderer.domElement.requestPointerLock();
 });
 ui.notebookClose.addEventListener('click', toggleNotebook);
