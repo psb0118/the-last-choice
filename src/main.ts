@@ -4,6 +4,9 @@ import { loadState, saveState, getCompletedRuns, recordCompletedRun, createIniti
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createBox, createPointLight } from './world';
 import { createGameAudio } from './audio';
+import { createCollisionSystem } from './collision';
+import { createPlayerMotor } from './player';
+import { getStoryChapter, getStoryEnding, type StoryOption } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -205,10 +208,10 @@ const dialogueLines = [
 ];
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
-const direction = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
 let currentTarget: typeof interactables[number] | null = null;
-const bounds = { minX: -3.55, maxX: 3.55, minZ: -20.5, maxZ: 3.55 };
+const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 3.55, minZ: -20.5, maxZ: 3.55 }, .28);
+const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 
 function save() { saveState(state); }
 function showMessage(text: string) {
@@ -400,17 +403,12 @@ function openChoice() {
   };
   requestAnimationFrame(animateCue);
 }
-type StoryChoice = 'truth' | 'hide' | 'escape' | 'stay';
+type StoryChoice = StoryOption;
 let storyStep = state.storyStep;
 let storyFlags = { truth: state.truth, compassion: state.choice === 'help' };
-const storyChapters = [
- { chapter:'CHAPTER 02 — THE CHOICE', title:'문 너머의 목소리', body:()=>state.choice==='help'?'문을 열자 복도에는 아무도 없다. 바닥에는 젖은 발자국만 남아 있다. 발자국은 당신의 방 안쪽에서 시작해 문 앞에서 끝난다.':'돌아서려는 순간 복도 끝의 시계가 멈춘다. 쪽지 뒷면에 없던 문장이 떠오른다. “외면한 것도 선택이다.”' },
- { chapter:'CHAPTER 03 — THE RECORD', title:'기록실', body:()=>'벽 뒤에서 작은 문이 열린다. 안에는 오래된 모니터와 수많은 녹음 파일이 있다. 가장 최근 파일에는 오늘 날짜가 적혀 있다. 파일의 이름은 당신이 방금 내린 선택이다.' },
- { chapter:'CHAPTER 04 — THE FUTURE', title:'아직 오지 않은 방', body:()=>'방으로 돌아오자 가구의 위치가 달라져 있다. 거울에는 지금의 당신이 아니라 낯선 방에 서 있는 모습이 비친다. 책상 위 종이에는 다음에 일어날 일이 적혀 있고, 마지막 줄만 비어 있다.' },
- { chapter:'CHAPTER 05 — THE LAST CHOICE', title:'마지막 선택', body:()=>'이 집은 미래를 예언한 것이 아니다. 당신의 선택을 기록하고 다음 선택의 조건으로 사용해 왔다. 마지막 파일에는 아직 저장되지 않은 한 줄이 남아 있다. “이 기록을 끝낼 것인가, 반복할 것인가?”' }
-];
+
 function renderStory() {
- const chapter=storyChapters[storyStep];
+ const chapter=getStoryChapter(state, storyStep);
  ui.storyEyebrow.textContent=chapter.chapter; ui.storyTitle.textContent=chapter.title; ui.storyCopy.textContent=chapter.body; ui.storyOptions.innerHTML='';
  const add=(label:string, value:StoryChoice, secondary=false)=>{const b=document.createElement('button');b.textContent=label;if(secondary)b.classList.add('secondary');b.addEventListener('click',()=>{
   if (value === 'truth' || value === 'hide') {
@@ -420,7 +418,7 @@ function renderStory() {
    save();
   }
   if(value==='escape'||value==='stay'){
-   const ending = value==='stay' ? 'stay' : storyFlags.truth&&storyFlags.compassion ? 'truth' : 'escape';
+   const ending = getStoryEnding(value, storyFlags.truth, storyFlags.compassion);
    state.ending = ending;
    recordCompletedRun(state);
    save();
@@ -466,25 +464,11 @@ function updateTarget() {
   ui.prompt.textContent = currentTarget ? `[ E ] ${currentTarget.title} 조사하기` : '';
   ui.prompt.classList.toggle('visible', !!currentTarget && gameActive && !paused && !inspecting && !choosing);
 }
-function canMoveTo(x: number, z: number) {
-  if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false;
-  const p = new THREE.Vector3(x, 1.65, z);
-  return !colliders.some(b => p.x > b.min.x - .28 && p.x < b.max.x + .28 && p.z > b.min.z - .28 && p.z < b.max.z + .28);
-}
 function tick(time: number) {
   requestAnimationFrame(tick);
   const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
   if (gameActive && locked && modal.getActive() === 'none' && !paused && !inspecting && !choosing && time > cinematicUntil) {
-    direction.set(Number(keys.has('KeyD')) - Number(keys.has('KeyA')), 0, Number(keys.has('KeyS')) - Number(keys.has('KeyW'))).normalize();
-    const speed = keys.has('ShiftLeft') ? 4.3 : 2.6;
-    const forward = new THREE.Vector3(); camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
-    const right = new THREE.Vector3().crossVectors(forward, camera.up);
-    const move = forward.multiplyScalar(-direction.z).add(right.multiplyScalar(direction.x)).multiplyScalar(speed * dt);
-    const nx = camera.position.x + move.x, nz = camera.position.z + move.z;
-    const oldX = camera.position.x, oldZ = camera.position.z;
-    if (canMoveTo(nx, camera.position.z)) camera.position.x = nx;
-    if (canMoveTo(camera.position.x, nz)) camera.position.z = nz;
-    const actuallyMoved = Math.abs(camera.position.x - oldX) + Math.abs(camera.position.z - oldZ) > 0.0001;
+    const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
     if (actuallyMoved) { footstepAccumulator += dt; if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; audio.playTone(72 + Math.random()*18, .11, Math.sin(camera.rotation.y), 'triangle'); } } else footstepAccumulator = 0;
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     if (import.meta.env.DEV) { ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`; ui.debug.textContent += ` | ${mouseDebug}`; }
