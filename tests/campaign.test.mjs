@@ -241,4 +241,16 @@ test('NPC behavior changes after sustained gaze and recorded archive discoveries
  assert.equal(shouldMaintainNpcGaze(false,700),true);
  assert.equal(shouldMaintainNpcGaze(false,1050),false);
  assert.equal(shouldMaintainNpcGaze(false,-1),false);
+ const {getNpcProximityBehavior}=await import('../src/story.ts');
+ assert.deepEqual(getNpcProximityBehavior(2.8,false),{retreating:true,retreatDistance:0.78});
+ assert.deepEqual(getNpcProximityBehavior(3.7,true),{retreating:true,retreatDistance:0.78});
+ assert.deepEqual(getNpcProximityBehavior(4.2,true),{retreating:false,retreatDistance:0});
+});
+
+test('NPC proximity reaction uses hysteresis and eases back after the player leaves', async () => {
+ const {getNpcProximityBehavior}=await import('../src/story.ts');
+ assert.equal(getNpcProximityBehavior(3.1,false).retreating,true);
+ assert.equal(getNpcProximityBehavior(3.7,true).retreating,true);
+ assert.equal(getNpcProximityBehavior(4.2,true).retreating,false);
+ assert.equal(getNpcProximityBehavior(Number.NaN,false).retreating,false);
 });
