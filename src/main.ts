@@ -89,6 +89,9 @@ let footstepAccumulator = 0;
 let wasMoving = false;
 let footstepEchoTimer = 0;
 let audioMutedForPanel = false;
+let ambientMutedForMirror = false;
+let nextClockTickAt = 0;
+let clockBeat = 0;
 let lightStressUntil = 0;
 const audio = createGameAudio();
 const initialClueCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
@@ -137,7 +140,8 @@ function openPanel(panel: HTMLElement) {
   notebookOpen = target === 'notebook';
   if (target === 'dialogue' || target === 'choice') choosing = true;
   if (target === 'story') choosing = false;
-  if (target === 'dialogue' || target === 'choice' || target === 'story') { audio.setEnabled(false); audioMutedForPanel = true; }
+  if (target === 'dialogue' || target === 'choice' || target === 'story') { audio.setEnabled(false); audio.setAmbientEnabled(false); audioMutedForPanel = true; }
+  if (target === 'inspect' && currentTarget?.id === 'mirror') { audio.setAmbientEnabled(false); ambientMutedForMirror = true; }
 }
 function closePanel(panel: HTMLElement) {
   const target = modalName(panel);
@@ -149,6 +153,7 @@ function closePanel(panel: HTMLElement) {
   if (target === 'pause') paused = false;
   if (target === 'notebook') notebookOpen = false;
   if (target === 'choice') choosing = false;
+  if (target === 'inspect' && ambientMutedForMirror) { audio.setAmbientEnabled(true); ambientMutedForMirror = false; }
   if (target === 'inspect' && mirrorRevealPending) {
     mirrorRevealPending = false;
     mirrorEventTriggered = true;
@@ -157,7 +162,7 @@ function closePanel(panel: HTMLElement) {
     mirrorRevealAt = performance.now() + 2500;
     mirrorSilhouette.visible = true;
   }
-  if (audioMutedForPanel && (target === 'dialogue' || target === 'choice' || target === 'story')) { audio.setEnabled(true); audioMutedForPanel = false; }
+  if (audioMutedForPanel && (target === 'dialogue' || target === 'choice' || target === 'story')) { audio.setEnabled(true); audio.setAmbientEnabled(true); audioMutedForPanel = false; }
 }
 function renderNotebook() {
   const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문', 'drawer-paper': '서랍 속 메모', 'archive-recorder':'오래된 녹음기', 'archive-files':'분류되지 않은 기록철' };
@@ -192,7 +197,7 @@ function renderNotebook() {
 function toggleNotebook() {
   if (!gameActive || paused || inspecting || choosing || !['none', 'notebook'].includes(modal.getActive())) return;
   notebookOpen = modal.getActive() !== 'notebook';
-  if (notebookOpen) { renderNotebook(); openPanel(ui.notebook); document.exitPointerLock(); }
+  if (notebookOpen) { renderNotebook(); openPanel(ui.notebook); audio.playWhisperCue(Math.random() < .5 ? -0.88 : 0.88); document.exitPointerLock(); }
   else { closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); }
 }
 function animateDrawer() {
@@ -250,6 +255,7 @@ function openPuzzle() {
   ui.puzzleCode.value = '';
   ui.puzzleFeedback.textContent = '사진, 시계, 쪽지의 단서를 조합해 보자.';
   openPanel(ui.puzzle);
+  audio.playWhisperCue(Math.random() < .5 ? -0.88 : 0.88);
   document.exitPointerLock();
   setTimeout(() => ui.puzzleCode.focus(), 0);
 }
@@ -558,8 +564,8 @@ function tick(time: number) {
       if (wasMoving && !footstepEchoTimer) {
         footstepEchoTimer = window.setTimeout(() => {
           footstepEchoTimer = 0;
-          if (gameActive && !paused && !inspecting && !choosing && modal.getActive() === 'none') audio.playTone(54, .16, Math.sin(camera.rotation.y) * -.7, 'triangle');
-        }, 500);
+          if (gameActive && !paused && !inspecting && !choosing && modal.getActive() === 'none') audio.playFootstepEcho();
+        }, 420);
       }
     }
     wasMoving = actuallyMoved;
@@ -624,6 +630,20 @@ function tick(time: number) {
     mirrorRevealAt = Number.POSITIVE_INFINITY;
     if (!mirrorEndTonePlayed) { audio.playTone(46, .32, 0, 'sawtooth'); mirrorEndTonePlayed = true; }
   }
+  if (gameActive && !paused && modal.getActive() === 'none') {
+    if (time >= nextClockTickAt) {
+      if (environmentStage >= 2 && Math.random() < 0.45) {
+        audio.playTick();
+        nextClockTickAt = time + (clockBeat++ % 2 === 0 ? 260 : 1120);
+      } else if (environmentStage >= 1 && Math.random() < 0.3) {
+        audio.playTick();
+        nextClockTickAt = time + (clockBeat++ % 2 === 0 ? 620 : 1280);
+      } else {
+        audio.playTick();
+        nextClockTickAt = time + 1000;
+      }
+    }
+  }
   const dayPressure = (state.day - 1) / 9;
   if (scene.fog instanceof THREE.FogExp2) {
     const targetFog = environmentStage >= 1 ? 0.032 : 0.018;
@@ -666,6 +686,8 @@ ui.start.addEventListener('click', () => {
   paused = false;
   closePanel(ui.intro);
   audio.resumeFromGesture();
+  audio.startAmbient();
+  nextClockTickAt = performance.now() + 1100;
   if (state.ending !== null) {
     state = createInitialState();
     save();
