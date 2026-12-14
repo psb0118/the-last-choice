@@ -48,6 +48,9 @@ scene.background = new THREE.Color(0x090b10);
 scene.fog = new THREE.FogExp2(0x090b10, 0.045);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 80);
 camera.position.set(0, 1.65, 3.35);
+camera.rotation.order = 'YXZ';
+const MOUSE_SENSITIVITY = 0.0022;
+const PITCH_LIMIT = Math.PI / 2 - 0.08;
 // Low-spec laptop profile: reduce GPU load and memory bandwidth.
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
@@ -273,6 +276,13 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'Escape') { keys.clear(); if (gameActive && !inspecting && !choosing) { paused = true; openPanel(ui.pause); } }
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
+// Rotate the first-person camera while the browser pointer is locked.
+document.addEventListener('mousemove', (event) => {
+  if (!locked || !gameActive || paused || inspecting || choosing) return;
+  camera.rotation.y -= event.movementX * MOUSE_SENSITIVITY;
+  camera.rotation.x -= event.movementY * MOUSE_SENSITIVITY;
+  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -PITCH_LIMIT, PITCH_LIMIT);
+});
 window.addEventListener('blur', () => keys.clear());
 renderer.domElement.addEventListener('click', () => {
   if (gameActive && !locked && !paused && !inspecting && !choosing) renderer.domElement.requestPointerLock();
