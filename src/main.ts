@@ -20,7 +20,7 @@ const ui = {
   notebook: $('#notebook'), notebookProgress: $('#notebook-progress'), notebookList: $('#notebook-list'), notebookToggle: $('#notebook-toggle'), notebookClose: $('#notebook-close'),
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
-  chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action'), pause: $('#pause'), resume: $('#resume'),
+  chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action') as HTMLButtonElement, pause: $('#pause'), resume: $('#resume'),
   dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story });
@@ -535,7 +535,7 @@ function tick(time: number) {
     mirrorSilhouette.visible = toMirror.length() < 4.5 && facing.dot(toMirror.normalize()) > .94;
   }
   const dayPressure = (state.day - 1) / 9;
-  scene.fog.density = 0.018 + dayPressure * 0.005;
+  if (scene.fog instanceof THREE.FogExp2) scene.fog.density = 0.018 + dayPressure * 0.005;
   playerLight.intensity = 24 - dayPressure * 4;
   lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
   if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7;
