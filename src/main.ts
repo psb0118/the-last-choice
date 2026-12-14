@@ -68,6 +68,12 @@ let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let archiveEventDay = 0;
 let archivePresenceUntil = 0;
 let mirrorEventTriggered = false;
+let mirrorRevealPending = false;
+let mirrorEndTonePlayed = false;
+const mirrorXHistory: { time: number; x: number }[] = [];
+const outsideFigureStartZ = outsideFigure.position.z;
+let choiceDarkness = false;
+let choiceDarknessTimer = 0;
 
 const keys = new Set<string>();
 let locked = false, gameActive = false, paused = false, inspecting = false, choosing = false;
@@ -143,6 +149,14 @@ function closePanel(panel: HTMLElement) {
   if (target === 'pause') paused = false;
   if (target === 'notebook') notebookOpen = false;
   if (target === 'choice') choosing = false;
+  if (target === 'inspect' && mirrorRevealPending) {
+    mirrorRevealPending = false;
+    mirrorEventTriggered = true;
+    mirrorEndTonePlayed = false;
+    mirrorXHistory.length = 0;
+    mirrorRevealAt = performance.now() + 2500;
+    mirrorSilhouette.visible = true;
+  }
   if (audioMutedForPanel && (target === 'dialogue' || target === 'choice' || target === 'story')) { audio.setEnabled(true); audioMutedForPanel = false; }
 }
 function renderNotebook() {
@@ -166,6 +180,13 @@ function renderNotebook() {
     const mark=document.createElement('span'); mark.textContent='다른 필체';
     const note=document.createElement('p'); note.textContent='저 사람은 거짓말을 하고 있어.';
     intrusion.append(mark,note); ui.notebookList.append(intrusion);
+  }
+  if (environmentStage === 2 || getCompletedRuns() >= 1) {
+    const intrusion=document.createElement('li'); intrusion.className='notebook-intrusion';
+    const mark=document.createElement('span'); mark.textContent='기록되지 않은 항목';
+    const title=document.createElement('strong'); title.textContent='방 안의 시선';
+    const note=document.createElement('p'); note.textContent='네가 수첩을 펼칠 때마다 문밖의 사람이 안쪽을 들여다보고 있다.';
+    intrusion.append(mark,title,note); ui.notebookList.append(intrusion);
   }
 }
 function toggleNotebook() {
@@ -209,7 +230,7 @@ function inspect(target: typeof interactables[number]) {
   save();
   updateCampaignHud();
   if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;
-  if (target.id === 'mirror') { mirrorEventTriggered = true; mirrorRevealAt = performance.now() + 2600; }
+  if (target.id === 'mirror') { mirrorRevealPending = true; mirrorSilhouette.visible = false; }
   const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
   if (foundCount >= 2 && environmentStage < 1) { environmentStage = 1; showMessage('방 안의 공기가 조금 달라진 것 같다.'); }
   if (foundCount >= 4 && environmentStage < 2) { environmentStage = 2; showMessage('책상 쪽에서 작은 소리가 났다.'); }
@@ -386,10 +407,18 @@ function submitPuzzle() {
 }
 function startChoiceHesitation() {
   window.clearTimeout(choiceHesitationTimer);
+  window.clearTimeout(choiceDarknessTimer);
   ui.choiceHesitation.textContent = '';
+  choiceDarkness = false;
   choiceHesitationTimer = window.setTimeout(() => {
-    if (choosing) ui.choiceHesitation.textContent = '왜 망설이고 있어?';
-  }, 10000);
+    if (choosing) ui.choiceHesitation.textContent = '……대답하지 않아도, 문은 이미 열려 있어.';
+  }, 8000);
+  choiceDarknessTimer = window.setTimeout(() => {
+    if (!choosing) return;
+    choiceDarkness = true;
+    hallwayLight.intensity = 0;
+    outsideFigure.position.z = outsideFigureStartZ + 1;
+  }, 15000);
 }
 function openChoice() {
   choosing = true; openPanel(ui.choice); startChoiceHesitation(); document.exitPointerLock();
@@ -480,6 +509,8 @@ function renderStory() {
 function beginStory(){state.storyStep=0;save();openPanel(ui.story);renderStory();document.exitPointerLock();}
 function choose(value: 'help' | 'leave') {
   window.clearTimeout(choiceHesitationTimer);
+  window.clearTimeout(choiceDarknessTimer);
+  choiceDarkness = false;
   ui.choiceHesitation.textContent = '';
   state.choice = value;
   state.storyStep = 0;
@@ -543,7 +574,7 @@ function tick(time: number) {
   // Narrow the field of view during inspection and decisions, then ease back to normal.
   const storyVisible = modal.getActive() === 'story';
   const pressureActive = inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible;
-  const targetFov = pressureActive ? 58 : 72;
+  const targetFov = pressureActive ? 58 : environmentStage >= 2 ? 64 : 72;
   const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
   if (Math.abs(nextFov - camera.fov) > 0.01) {
     camera.fov = nextFov;
@@ -574,22 +605,41 @@ function tick(time: number) {
   if (archivePresence.visible && time >= archivePresenceUntil) archivePresence.visible = false;
 
   // The mirror's delayed visitor is visible only while directly facing the glass.
-  if (mirrorEventTriggered && time >= mirrorRevealAt) {
+  if (mirrorEventTriggered && time < mirrorRevealAt) {
+    mirrorXHistory.push({ time, x: camera.position.x });
+    while (mirrorXHistory.length > 0 && mirrorXHistory[0].time < time - 1100) mirrorXHistory.shift();
+    const delayedTime = time - 350;
+    let delayedX = camera.position.x;
+    for (let i = mirrorXHistory.length - 1; i >= 0; i--) {
+      if (mirrorXHistory[i].time <= delayedTime) { delayedX = mirrorXHistory[i].x; break; }
+    }
+    const mirrorTargetX = THREE.MathUtils.clamp(2.55 + (delayedX - camera.position.x) * .5, 2.18, 2.92);
+    mirrorSilhouette.position.x = THREE.MathUtils.lerp(mirrorSilhouette.position.x, mirrorTargetX, Math.min(1, dt * 7));
     const toMirror = new THREE.Vector3(2.55, 1.55, -3.75).sub(camera.position);
     const facing = new THREE.Vector3(); camera.getWorldDirection(facing);
     mirrorSilhouette.visible = toMirror.length() < 4.5 && facing.dot(toMirror.normalize()) > .94;
+  } else if (mirrorEventTriggered && time >= mirrorRevealAt) {
+    mirrorSilhouette.visible = false;
+    mirrorEventTriggered = false;
+    mirrorRevealAt = Number.POSITIVE_INFINITY;
+    if (!mirrorEndTonePlayed) { audio.playTone(46, .32, 0, 'sawtooth'); mirrorEndTonePlayed = true; }
   }
   const dayPressure = (state.day - 1) / 9;
-  if (scene.fog instanceof THREE.FogExp2) scene.fog.density = 0.018 + dayPressure * 0.005;
+  if (scene.fog instanceof THREE.FogExp2) {
+    const targetFog = environmentStage >= 1 ? 0.032 : 0.018;
+    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, Math.min(1, dt * .65));
+  }
   const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
   const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
-  playerLight.angle = THREE.MathUtils.lerp(playerLight.angle, 0.68 - dayPressure * 0.16, Math.min(1, dt * 2));
+  const stageLightAngle = environmentStage >= 2 ? 0.48 : 0.68;
+  playerLight.angle = THREE.MathUtils.lerp(playerLight.angle, Math.max(0.42, stageLightAngle - dayPressure * 0.08), Math.min(1, dt * 2));
   playerLight.intensity = (24 - dayPressure * 4) * stressFlash * slowPulse;
   lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7;
+  if (environmentStage === 1) ceilingLamp.intensity = 4 + Math.sin(time * .013) * .18 + Math.sin(time * .037) * .08 + Math.sin(time * .0047) * .1;
+  else if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7 + Math.sin(time * .031) * .16;
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
   lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  hallwayLight.intensity = hallwayBlackout ? 0 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
+  hallwayLight.intensity = choiceDarkness || hallwayBlackout ? 0 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
   if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
     const omens = [
       '복도 쪽에서 바닥이 한 번 삐걱였다.',
