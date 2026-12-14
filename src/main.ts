@@ -63,8 +63,8 @@ lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
 const colliders: THREE.Box3[] = [];
 const interactables: RoomInteractable[] = [];
 const room = createRoom(scene, colliders, interactables);
-const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight } = room;
-let mirrorRevealAt = Number.POSITIVE_INFINITY;
+const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence } = room;
+let mirrorRevealAt = Number.POSITIVE_INFINITY;\nlet archiveEventDay = 0;\nlet archivePresenceUntil = 0;
 let mirrorEventTriggered = false;
 
 const keys = new Set<string>();
@@ -527,6 +527,15 @@ function tick(time: number) {
       showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.');
     }
   }
+
+  if (state.day >= 5 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
+    archiveEventDay = state.day;
+    archivePresence.visible = true;
+    archivePresenceUntil = time + 1450;
+    showMessage('기록철 뒤에서 누군가 숨을 멈췄다.');
+    audio.playTone(68, .7, .25, 'sine');
+  }
+  if (archivePresence.visible && time >= archivePresenceUntil) archivePresence.visible = false;
 
   // The mirror's delayed visitor is visible only while directly facing the glass.
   if (mirrorEventTriggered && time >= mirrorRevealAt) {

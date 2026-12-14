@@ -61,6 +61,17 @@ const recorder = box('archive-recorder', [.42, .18, .3], [4.45, 1.03, -11.55], m
 addInteractable(recorder, 'archive-recorder', '오래된 녹음기', '녹음기에는 짧은 음성이 남아 있다. “첫 번째 날부터 누군가 당신의 선택을 기록했다.” 음성 끝에는 당신과 똑같은 숨소리가 들린다.');
 const archiveFile = box('archive-files', [.72, .08, .48], [6.95, 1.15, -8.65], new THREE.MeshStandardMaterial({ color: 0x9b8060, roughness: 1 }), false);
 addInteractable(archiveFile, 'archive-files', '분류되지 않은 기록철', '기록철에는 아홉 개의 날짜와 열 개의 아침이 적혀 있다. 마지막 페이지에는 “관찰자와 관찰 대상은 같은 사람”이라는 문장이 있다.');
+const archivePresence = new THREE.Group();
+archivePresence.position.set(6.25, 0, -11.7);
+const archiveShade = new THREE.MeshBasicMaterial({ color: 0x010203 });
+const archiveBody = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .92, 4, 8), archiveShade);
+archiveBody.position.y = .82;
+archivePresence.add(archiveBody);
+const archiveHead = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 10), archiveShade);
+archiveHead.position.set(0, 1.85, 0);
+archivePresence.add(archiveHead);
+archivePresence.visible = false;
+scene.add(archivePresence);
 box('hall-end-left', [.5, 3.5, .2], [-1.35, 1.65, -16], materials.wall);
 box('hall-end-right', [.5, 3.5, .2], [1.35, 1.65, -16], materials.wall);
 box('hall-end-lintel', [2.2, .7, .2], [0, 3.05, -16], materials.wall, false);
