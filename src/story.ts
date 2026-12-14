@@ -232,3 +232,46 @@ export function getNpcTrackingPose(dx: number, dz: number, distance: number): Np
     influence
   };
 }
+
+
+export type NpcRememberedTrackingPose = {
+  bodyYaw: number;
+  torsoYaw: number;
+  headYaw: number;
+  memoryYaw: number;
+  remembering: boolean;
+};
+
+/** Holds the last visible bearing briefly when the player moves behind the visitor. */
+export function getNpcRememberedTrackingPose(
+  dx: number,
+  dz: number,
+  distance: number,
+  currentBodyYaw: number,
+  lastKnownWorldYaw: number,
+  elapsedSinceSeenMs: number,
+  holdDurationMs = 1450
+): NpcRememberedTrackingPose {
+  const values = [dx, dz, distance, currentBodyYaw, lastKnownWorldYaw, elapsedSinceSeenMs];
+  if (!values.every(Number.isFinite) || distance < 0.001) {
+    return { bodyYaw: 0, torsoYaw: 0, headYaw: 0.08, memoryYaw: lastKnownWorldYaw, remembering: false };
+  }
+
+  const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+  const playerYaw = Math.atan2(dx, dz);
+  const relativeYaw = wrap(playerYaw - currentBodyYaw);
+  const inFront = distance < 9 && Math.abs(relativeYaw) <= 1.15;
+  const remembering = !inFront && distance < 9 && elapsedSinceSeenMs >= 0 && elapsedSinceSeenMs < holdDurationMs;
+  const targetYaw = inFront ? playerYaw : remembering ? lastKnownWorldYaw : 0;
+  const memoryYaw = inFront ? playerYaw : lastKnownWorldYaw;
+  const influence = inFront || remembering
+    ? Math.max(0, Math.min(1, (9 - distance) / 5.5))
+    : 1;
+  const delta = wrap(targetYaw - currentBodyYaw);
+  const limitedDelta = Math.max(-0.82, Math.min(0.82, delta));
+  const bodyYaw = currentBodyYaw + limitedDelta * influence;
+  const torsoYaw = limitedDelta * 0.09 * influence;
+  const headYaw = 0.08 + (delta - limitedDelta) * 0.35 * influence;
+
+  return { bodyYaw, torsoYaw, headYaw, memoryYaw, remembering };
+}
