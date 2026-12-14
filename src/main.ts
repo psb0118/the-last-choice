@@ -130,6 +130,11 @@ const dialogueLines = [
 ];
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
+// Reused vectors keep the visitor's gaze check allocation-free in the render loop.
+const npcHeadWorld = new THREE.Vector3();
+const npcToPlayer = new THREE.Vector3();
+const cameraToNpc = new THREE.Vector3();
+const npcGazeDirection = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
 raycaster.near = 0.05;
 raycaster.far = 3.2;
@@ -721,8 +726,20 @@ function tick(time: number) {
     outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, npcTargetZ, moodBlend);
     figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, npcTargetBodyTilt, moodBlend);
     figureArms.rotation.z = THREE.MathUtils.lerp(figureArms.rotation.z, npcTargetArmTilt, moodBlend);
-    figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, npcTargetHeadYaw, moodBlend);
-    figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, npcTargetHeadTilt, moodBlend);
+
+    // If the camera is aimed at the visitor, let the head quietly meet the player's gaze.
+    // Looking elsewhere smoothly returns it to its story pose.
+    figureHead.getWorldPosition(npcHeadWorld);
+    npcGazeDirection.copy(camera.getWorldDirection(npcGazeDirection)).normalize();
+    cameraToNpc.subVectors(npcHeadWorld, camera.position).normalize();
+    const gazeAlignment = npcGazeDirection.dot(cameraToNpc);
+    const playerDirection = npcToPlayer.subVectors(camera.position, outsideFigure.position).normalize();
+    const gazeHeadYaw = gazeAlignment > 0.78
+      ? THREE.MathUtils.clamp(Math.atan2(playerDirection.x, playerDirection.z) * 0.55, -0.32, 0.32)
+      : npcTargetHeadYaw;
+    const gazeHeadTilt = gazeAlignment > 0.78 ? npcTargetHeadTilt - 0.025 : npcTargetHeadTilt;
+    figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend);
+    figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, gazeHeadTilt, moodBlend);
   }
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);

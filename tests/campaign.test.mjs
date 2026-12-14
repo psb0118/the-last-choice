@@ -209,3 +209,15 @@ test('choice-driven room details are deterministic and based on accumulated dail
  assert.match(source, /bedside-cable-loop/);
  assert.match(mainSource, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
 });
+
+
+test('NPC gaze response is camera-aligned, smooth, and allocation-free in the render loop',async()=>{
+ const { readFile } = await import('node:fs/promises');
+ const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ assert.match(source,/const npcHeadWorld = new THREE\\.Vector3\\(\\)/);
+ assert.match(source,/const gazeAlignment = npcGazeDirection\\.dot\\(cameraToNpc\\)/);
+ assert.match(source,/gazeAlignment > 0\\.78/);
+ assert.match(source,/Math\\.atan2\\(playerDirection\\.x, playerDirection\\.z\\)/);
+ assert.match(source,/figureHead\\.rotation\\.y = THREE\\.MathUtils\\.lerp\\(figureHead\\.rotation\\.y, gazeHeadYaw, moodBlend\\)/);
+ assert.match(source,/const gazeHeadTilt = gazeAlignment > 0\\.78/);
+});
