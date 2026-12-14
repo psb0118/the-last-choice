@@ -107,7 +107,7 @@ export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected
     ? '“여덟 가지 흔적을 전부 모았어. 이제 모른 척할 수는 없겠지.”'
     : clueCount >= 4
       ? `“네가 찾은 흔적은 ${clueCount}개야. 아직 설명되지 않은 부분이 남아 있어.”`
-      : '“아직 기록을 충분히 살펴보지 않았어. 네가 지나친 곳에도 답이 있을지 몰라.”';
+      : `“네가 찾은 흔적은 ${clueCount}개야. 아직 기록을 충분히 살펴보지 않았어.”`;
   const finalLine = trust > doubt
     ? '“네가 내 쪽으로 한 걸음 다가온 건 알아. 하지만 마지막 한 걸음은 내가 대신 걸을 수 없어.”'
     : doubt > trust
