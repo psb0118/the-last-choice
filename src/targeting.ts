@@ -1,0 +1,17 @@
+import type * as THREE from 'three';
+
+export type Targetable = { mesh: THREE.Object3D };
+
+/** Finds the registered interactable that owns a raycast hit, including nested meshes. */
+export function findInteractableAncestor<T extends Targetable>(
+  object: THREE.Object3D,
+  interactables: readonly T[]
+): T | null {
+  let current: THREE.Object3D | null = object;
+  while (current) {
+    const match = interactables.find(item => item.mesh === current);
+    if (match) return match;
+    current = current.parent;
+  }
+  return null;
+}

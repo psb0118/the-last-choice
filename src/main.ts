@@ -6,6 +6,7 @@ import { createRoom, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
+import { findInteractableAncestor } from './targeting';
 import { getStoryChapter, getStoryEnding, type StoryOption } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -14,7 +15,7 @@ mountGameUI(app, debugMarkup);
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const ui = {
-  intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), message: $('#message'), choiceHesitation: $('#choice-hesitation'),
+  intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), crosshair: $('#crosshair'), message: $('#message'), choiceHesitation: $('#choice-hesitation'),
   dialogue: $('#dialogue'), dialogueSpeaker: $('#dialogue-speaker'), dialogueCopy: $('#dialogue-copy'), dialogueNext: $('#dialogue-next'),
   notebook: $('#notebook'), notebookProgress: $('#notebook-progress'), notebookList: $('#notebook-list'), notebookToggle: $('#notebook-toggle'), notebookClose: $('#notebook-close'),
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
@@ -91,6 +92,8 @@ const dialogueLines = [
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
+raycaster.near = 0.05;
+raycaster.far = 3.2;
 let currentTarget: typeof interactables[number] | null = null;
 const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 3.55, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
@@ -340,11 +343,14 @@ function choose(value: 'help' | 'leave') {
 }
 function updateTarget() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const hits = raycaster.intersectObjects(interactables.map(x => x.mesh), true);
-  const hit = hits.find(x => x.distance < 3.2);
-  currentTarget = hit ? interactables.find(x => x.mesh === hit.object || x.mesh === hit.object.parent) ?? null : null;
+  // Cast against the whole visible scene: a wall or piece of furniture must
+  // block an interactable instead of allowing the player to select through it.
+  const hit = raycaster.intersectObjects(scene.children, true)[0];
+  currentTarget = hit ? findInteractableAncestor(hit.object, interactables) : null;
+  const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
   ui.prompt.textContent = currentTarget ? `[ E ] ${currentTarget.title} 조사하기` : '';
-  ui.prompt.classList.toggle('visible', !!currentTarget && gameActive && !paused && !inspecting && !choosing);
+  ui.prompt.classList.toggle('visible', canShowPrompt);
+  ui.crosshair.classList.toggle('targeting', canShowPrompt);
 }
 function tick(time: number) {
   requestAnimationFrame(tick);
