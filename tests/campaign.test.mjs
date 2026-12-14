@@ -167,3 +167,11 @@ test('room surfaces use lightweight procedural plaster, wood, and fabric texture
  assert.match(source, /map: makeSurfaceTexture\('fabric'\)/);
  assert.match(source, /texture\.generateMipmaps = true/);
 });
+
+
+test('camera composition uses a slightly narrower default view while preserving close inspection focus',async()=>{
+ const { readFile } = await import('node:fs/promises');
+ const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ assert.match(source, /new THREE\.PerspectiveCamera\(68, innerWidth \/ innerHeight, 0\.1, 80\)/);
+ assert.match(source, /const targetFov = pressureActive \? 58 : environmentStage >= 2 \? 62 : 68/);
+});

@@ -701,7 +701,7 @@ function tick(time: number) {
   const storyVisible = modal.getActive() === 'story';
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
-  const targetFov = pressureActive ? 58 : environmentStage >= 2 ? 64 : 72;
+  const targetFov = pressureActive ? 58 : environmentStage >= 2 ? 62 : 68;
   const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
   if (Math.abs(nextFov - camera.fov) > 0.01) {
     camera.fov = nextFov;
