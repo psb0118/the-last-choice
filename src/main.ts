@@ -167,7 +167,7 @@ box('desk-chair-back', [.72, .85, .12], [2.55, .88, 1.42], materials.wood);
 box('desk-chair-leg-a', [.09, .48, .09], [2.27, .22, .9], materials.wood);
 box('desk-chair-leg-b', [.09, .48, .09], [2.83, .22, .9], materials.wood);
 const note = box('note', [.42, .03, .32], [2.55, .96, .35], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
-addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 “시계가 가리키는 시간에서 분의 십의 자리를 찾아라”라고 적혀 있다. 숫자를 그대로 읽는 게 아니라 단서끼리 연결해야 한다.');
+addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 “사진의 숫자를 앞에 쓰고, 시계에 적힌 분을 뒤에 붙여라”라고 적혀 있다. 세 단서를 연결하면 세 자리 숫자가 된다.');
 // Door at the end of the hall.
 const door = box('hall-door', [2.2, 2.8, .16], [0, 1.35, -11.82], materials.wood, false);
 const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -11.5], 2);
