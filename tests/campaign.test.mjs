@@ -76,14 +76,19 @@ test('NPC memory reflects morning choices, first evidence, and optional attentio
  const {getNpcMemory}=await import('../src/story.ts');
  const trusting=getNpcMemory({dailyChoices:['1:trust','2:trust','3:doubt'],inspected:['photo','clock'],trust:4,doubt:1,choice:'help'});
  assert.match(trusting.choiceLine,/믿어/);
+ assert.match(trusting.openingLine,/말을 걸었지/);
+ assert.match(trusting.lastChoiceLine,/마지막 아침에는/);
+ assert.match(trusting.recordLine,/흔적은 2개/);
  assert.match(trusting.evidenceLine,/사진/);
  assert.match(trusting.attentionLine,/열지 않았지/);
  const doubtful=getNpcMemory({dailyChoices:['1:doubt','2:doubt'],inspected:['mirror','desk-drawer'],trust:0,doubt:4,choice:'leave'});
  assert.match(doubtful.choiceLine,/의심/);
+ assert.match(doubtful.openingLine,/두고 떠나려/);
  assert.match(doubtful.evidenceLine,/거울/);
  assert.match(doubtful.attentionLine,/서랍 안쪽까지/);
  const rushed=getNpcMemory({dailyChoices:[],inspected:[],trust:0,doubt:0,choice:null});
  assert.match(rushed.evidenceLine,/아무것도 살피지 않고/);
+ assert.match(rushed.lastChoiceLine,/기록에 남아 있지 않아/);
  assert.equal(trusting.pose,'open');
  assert.equal(doubtful.pose,'guarded');
  assert.equal(rushed.pose,'neutral');
@@ -91,6 +96,7 @@ test('NPC memory reflects morning choices, first evidence, and optional attentio
  assert.match(doubtful.finalLine,/의심/);
  const complete=getNpcMemory({dailyChoices:[],inspected:['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'],trust:0,doubt:0,choice:'help'});
  assert.match(complete.finalLine,/모든 기록/);
+ assert.match(complete.recordLine,/여덟 가지 흔적/);
 });
 
 
