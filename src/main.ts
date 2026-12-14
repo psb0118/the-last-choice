@@ -12,6 +12,7 @@ app.innerHTML = `
     <div id="crosshair"></div>
     <div id="prompt"></div>
     <div id="message" aria-live="polite"></div>
+    <div id="debug" aria-live="off">입력 확인 대기 중</div>
     <div id="intro" class="panel">
       <p class="eyebrow">A PSYCHOLOGICAL HORROR EXPERIENCE</p>
       <h1>THE LAST<br><em>CHOICE</em></h1>
@@ -30,7 +31,7 @@ app.innerHTML = `
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const ui = {
   intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), message: $('#message'),
-  inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
+  debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), pause: $('#pause'), resume: $('#resume'),
   story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
@@ -234,8 +235,14 @@ function tick(time: number) {
     if (canMoveTo(nx, camera.position.z)) camera.position.x = nx;
     if (canMoveTo(camera.position.x, nz)) camera.position.z = nz;
     const actuallyMoved = Math.abs(camera.position.x - oldX) + Math.abs(camera.position.z - oldZ) > 0.0001;
+    const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
+    ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`;
     camera.position.y = 1.65 + Math.sin(time * .008) * (actuallyMoved ? .018 : .004);
     updateTarget();
+  } else {
+    const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
+    ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
+  }
   }
   // Gentle irregular lamp flicker keeps the room alive without flashing.
   lamp.intensity = 13.5 + Math.sin(time * .0021) * 1.1 + Math.sin(time * .013) * .35;
@@ -257,12 +264,16 @@ document.addEventListener('pointerlockchange', () => {
   // Pause is controlled explicitly by the Escape key instead.
   if (locked) { paused = false; closePanel(ui.pause); }
 });
-document.addEventListener('keydown', (event) => {
-  keys.add(event.code);
+window.addEventListener('keydown', (event) => {
+  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft'].includes(event.code)) {
+    event.preventDefault();
+    keys.add(event.code);
+  }
   if (event.code === 'KeyE' && gameActive && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
   if (event.code === 'Escape') { keys.clear(); if (gameActive && !inspecting && !choosing) { paused = true; openPanel(ui.pause); } }
 });
-document.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('blur', () => keys.clear());
 renderer.domElement.addEventListener('click', () => {
   if (gameActive && !locked && !paused && !inspecting && !choosing) renderer.domElement.requestPointerLock();
 });
