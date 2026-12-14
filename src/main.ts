@@ -138,6 +138,7 @@ void ceilingLamp; void hallwayLight; void knob;
 
 const keys = new Set<string>();
 let locked = false, gameActive = false, paused = false, inspecting = false, choosing = false;
+let mouseDebug = '마우스: 대기';
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
@@ -240,6 +241,7 @@ function tick(time: number) {
     const actuallyMoved = Math.abs(camera.position.x - oldX) + Math.abs(camera.position.z - oldZ) > 0.0001;
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`;
+    ui.debug.textContent += ` | ${mouseDebug}`;
     camera.position.y = 1.65 + Math.sin(time * .008) * (actuallyMoved ? .018 : .004);
     updateTarget();
   } else {
@@ -276,15 +278,17 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'Escape') { keys.clear(); if (gameActive && !inspecting && !choosing) { paused = true; openPanel(ui.pause); } }
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
-// Pointer-lock mouse events are delivered to the locked canvas in some browsers.
-renderer.domElement.addEventListener('mousemove', (event) => {
-  if (document.pointerLockElement !== renderer.domElement || !gameActive || paused || inspecting || choosing) return;
-  const dx = event.movementX || 0;
-  const dy = event.movementY || 0;
+// Capture mouse movement at document level while the renderer canvas owns pointer lock.
+document.addEventListener('mousemove', (event) => {
+  const hasLock = document.pointerLockElement === renderer.domElement;
+  const dx = event.movementX ?? 0;
+  const dy = event.movementY ?? 0;
+  mouseDebug = `마우스: 잠금=${hasLock ? '예' : '아니오'} dx=${dx} dy=${dy}`;
+  if (!hasLock || !gameActive || paused || inspecting || choosing) return;
   camera.rotation.y -= dx * MOUSE_SENSITIVITY;
   camera.rotation.x -= dy * MOUSE_SENSITIVITY;
   camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -PITCH_LIMIT, PITCH_LIMIT);
-});
+}, true);
 window.addEventListener('blur', () => keys.clear());
 renderer.domElement.addEventListener('click', () => {
   if (gameActive && !locked && !paused && !inspecting && !choosing) renderer.domElement.requestPointerLock();
