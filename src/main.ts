@@ -534,19 +534,23 @@ function tick(time: number) {
     const facing = new THREE.Vector3(); camera.getWorldDirection(facing);
     mirrorSilhouette.visible = toMirror.length() < 4.5 && facing.dot(toMirror.normalize()) > .94;
   }
-  const dayPressure = (state.day - 1) / 9;\n  scene.fog.density = 0.018 + dayPressure * 0.005;\n  playerLight.intensity = 24 - dayPressure * 4;\n  if (environmentStage >= 1) lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + Math.sin(time * .006) * .35;
+  const dayPressure = (state.day - 1) / 9;
+  scene.fog.density = 0.018 + dayPressure * 0.005;
+  playerLight.intensity = 24 - dayPressure * 4;
+  lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
   if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7;
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
-  lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  hallwayLight.intensity = hallwayBlackout ? 0 : time < omenLightUntil ? 1.0 : 3.0 + Math.sin(time * .0007) * .18;
+  lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
+  hallwayLight.intensity = hallwayBlackout ? 0 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
   if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
     const omens = [
       '복도 쪽에서 바닥이 한 번 삐걱였다.',
       '방금 누군가 시야 끝을 지나간 것 같았다.',
       '복도 조명이 잠깐 약해졌다. 다시 보니 아무 일도 없다.',
-      '어딘가에서 짧은 노크 소리가 들린 듯하다.'
-    ];
-    const omenIndex = Math.floor(Math.random() * omens.length);
+      '어딘가에서 짧은 노크 소리가 들린 듯하다.',
+      '당신이 서 있는 곳 바로 뒤에서 발걸음이 멈췄다.',
+      '녹음기에서 방금 당신이 했던 말이 아주 작게 재생됐다.'
+    ];    const omenIndex = Math.floor(Math.random() * omens.length);
     showMessage(omens[omenIndex]);
     if (omenIndex === 3 || omenIndex >= 4) audio.playTone(omenIndex >= 4 ? 92 : 180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
     omenLightUntil = time + 1100;
