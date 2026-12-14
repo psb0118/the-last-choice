@@ -160,6 +160,24 @@ box('old-rug', [2.4, .035, 2.0], [.75, .015, -.25], new THREE.MeshStandardMateri
 box('loose-floorboard', [1.7, .045, .16], [.65, .025, 1.45], materials.wood, false);
 box('loose-floorboard-2', [1.1, .045, .13], [-.65, .025, -2.0], materials.wood, false);
 
+// Quiet signs of long-term use: low skirting, scattered paper, and a neglected power lead.
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x302820, roughness: 0.92 });
+box('bedroom-baseboard-left', [.055, .16, 7.72], [-3.87, .015, 0], trimMat, false);
+box('bedroom-baseboard-right', [.055, .16, 7.72], [3.87, .015, 0], trimMat, false);
+box('bedroom-baseboard-front', [7.72, .16, .055], [0, .015, 3.87], trimMat, false);
+box('hall-baseboard-left', [.055, .16, 11.7], [-1.57, .015, -10], trimMat, false);
+box('paper-scrap-a', [.32, .012, .22], [1.25, .012, .9], materials.paperLight, false).rotation.y = -.24;
+box('paper-scrap-b', [.24, .012, .16], [1.55, .013, .72], materials.paperLight, false).rotation.y = .31;
+const bedsideCable = new THREE.Mesh(
+  new THREE.TorusGeometry(.12, .012, 5, 18, Math.PI * 1.55),
+  materials.dark
+);
+bedsideCable.name = 'bedside-cable-loop';
+bedsideCable.rotation.x = Math.PI / 2;
+bedsideCable.position.set(-2.95, .035, -2.45);
+scene.add(bedsideCable);
+box('bedside-adapter', [.12, .055, .09], [-2.98, .04, -2.62], materials.dark, false);
+
 // Bed, bedside table, lamp, framed photograph, clock, mirror and note.
 box('bed-frame', [2.5, .38, 3.1], [-2.25, .24, -.7], materials.wood);
 // The bed frame owns the bed's collision volume. The mattress and pillow are

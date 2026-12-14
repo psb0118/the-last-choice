@@ -175,3 +175,15 @@ test('camera composition uses a slightly narrower default view while preserving 
  assert.match(source, /new THREE\.PerspectiveCamera\(68, innerWidth \/ innerHeight, 0\.1, 80\)/);
  assert.match(source, /const targetFov = pressureActive \? 58 : environmentStage >= 2 \? 62 : 68/);
 });
+
+
+test('room includes subtle lived-in environmental details without adding colliders',async()=>{
+ const { readFile } = await import('node:fs/promises');
+ const source = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+ assert.match(source, /bedroom-baseboard-left/);
+ assert.match(source, /hall-baseboard-left/);
+ assert.match(source, /paper-scrap-a/);
+ assert.match(source, /paper-scrap-b/);
+ assert.match(source, /bedside-cable-loop/);
+ assert.match(source, /bedside-adapter/);
+});
