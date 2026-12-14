@@ -88,14 +88,14 @@ function pointLight(color: number, intensity: number, pos: [number, number, numb
 }
 
 // Bedroom shell and a short hallway beyond the open doorway.
-box('bedroom-floor', [8, .2, 8], [0, -.12, 0], materials.floor);
+box('bedroom-floor', [8, .2, 8], [0, -.12, 0], materials.floor, false);
 box('back-wall', [8, 3.5, .2], [0, 1.65, -4], materials.wall);
 box('left-wall', [.2, 3.5, 8], [-4, 1.65, 0], materials.wall);
 box('right-wall', [.2, 3.5, 8], [4, 1.65, 0], materials.wall);
 box('front-left', [2.4, 3.5, .2], [-2.8, 1.65, 4], materials.wall);
 box('front-right', [2.4, 3.5, .2], [2.8, 1.65, 4], materials.wall);
-box('ceiling', [8, .2, 8], [0, 3.4, 0], materials.dark);
-box('hall-floor', [3.2, .2, 8], [0, -.12, -8], materials.floor);
+box('ceiling', [8, .2, 8], [0, 3.4, 0], materials.dark, false);
+box('hall-floor', [3.2, .2, 8], [0, -.12, -8], materials.floor, false);
 box('hall-left', [.2, 3.5, 8], [-1.7, 1.65, -8], materials.wall);
 box('hall-right', [.2, 3.5, 8], [1.7, 1.65, -8], materials.wall);
 box('hall-end', [3.2, 3.5, .2], [0, 1.65, -12], materials.wall);
@@ -196,7 +196,7 @@ function tick(time: number) {
     direction.set(Number(keys.has('KeyD')) - Number(keys.has('KeyA')), 0, Number(keys.has('KeyS')) - Number(keys.has('KeyW'))).normalize();
     const speed = keys.has('ShiftLeft') ? 4.3 : 2.6;
     const forward = new THREE.Vector3(); camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
-    const right = new THREE.Vector3().crossVectors(forward, camera.up).negate();
+    const right = new THREE.Vector3().crossVectors(forward, camera.up);
     const move = forward.multiplyScalar(-direction.z).add(right.multiplyScalar(direction.x)).multiplyScalar(speed * dt);
     const nx = camera.position.x + move.x, nz = camera.position.z + move.z;
     if (canMoveTo(nx, camera.position.z)) camera.position.x = nx;
