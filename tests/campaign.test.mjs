@@ -77,7 +77,7 @@ test('NPC memory reflects morning choices, first evidence, and optional attentio
  const trusting=getNpcMemory({dailyChoices:['1:trust','2:trust','3:doubt'],inspected:['photo','clock'],trust:4,doubt:1,choice:'help'});
  assert.match(trusting.choiceLine,/믿어/);
  assert.match(trusting.openingLine,/말을 걸었지/);
- assert.match(trusting.lastChoiceLine,/마지막 아침에는/);
+ assert.match(trusting.lastChoiceLine,/마지막 아침에도/);
  assert.match(trusting.recordLine,/흔적은 2개/);
  assert.match(trusting.evidenceLine,/사진/);
  assert.match(trusting.attentionLine,/열지 않았지/);
@@ -180,6 +180,9 @@ test('camera composition uses a slightly narrower default view while preserving 
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
  assert.match(source, /new THREE\.PerspectiveCamera\(68, innerWidth \/ innerHeight, 0\.1, 80\)/);
  assert.match(source, /const targetFov = pressureActive \? 58 : environmentStage >= 2 \? 62 : 68/);
+ assert.match(source, /npcTargetZ = outsideFigureStartZ \+ \(memory\.pose === 'open' \? -0\.38 : memory\.pose === 'guarded' \? 0\.28 : 0\)/);
+ assert.match(source, /if \(npcMoodActive && storyVisible\)/);
+ assert.match(source, /figureHead\.rotation\.y = THREE\.MathUtils\.lerp/);
 });
 
 

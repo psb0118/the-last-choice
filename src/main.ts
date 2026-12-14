@@ -84,7 +84,15 @@ let mirrorEventTriggered = false;
 let mirrorRevealPending = false;
 let mirrorEndTonePlayed = false;
 const mirrorXHistory: { time: number; x: number }[] = [];
+const outsideFigureStartX = outsideFigure.position.x;
 const outsideFigureStartZ = outsideFigure.position.z;
+let npcMoodActive = false;
+let npcTargetX = outsideFigureStartX;
+let npcTargetZ = outsideFigureStartZ;
+let npcTargetBodyTilt = 0;
+let npcTargetArmTilt = 0;
+let npcTargetHeadYaw = 0.08;
+let npcTargetHeadTilt = 0;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -500,10 +508,14 @@ function renderStory() {
   const step=state.storyStep;
   const memory=getNpcMemory(state);
   // The visitor's silhouette quietly reflects the accumulated relationship.
-  figureBody.rotation.z = memory.pose === 'open' ? -0.045 : memory.pose === 'guarded' ? 0.065 : 0;
-  figureArms.rotation.z = memory.pose === 'open' ? 0.18 : memory.pose === 'guarded' ? -0.12 : 0;
-  figureHead.rotation.y = memory.pose === 'open' ? -0.16 : memory.pose === 'guarded' ? 0.42 : 0.08;
-  figureHead.rotation.z = memory.pose === 'guarded' ? -0.12 : 0;
+  // The visitor's distance and posture respond to the relationship, with a smooth in-scene transition.
+  npcMoodActive = true;
+  npcTargetX = outsideFigureStartX + (memory.pose === 'open' ? -0.18 : memory.pose === 'guarded' ? 0.22 : 0);
+  npcTargetZ = outsideFigureStartZ + (memory.pose === 'open' ? -0.38 : memory.pose === 'guarded' ? 0.28 : 0);
+  npcTargetBodyTilt = memory.pose === 'open' ? -0.045 : memory.pose === 'guarded' ? 0.065 : 0;
+  npcTargetArmTilt = memory.pose === 'open' ? 0.18 : memory.pose === 'guarded' ? -0.12 : 0;
+  npcTargetHeadYaw = memory.pose === 'open' ? -0.16 : memory.pose === 'guarded' ? 0.42 : 0.08;
+  npcTargetHeadTilt = memory.pose === 'guarded' ? -0.12 : 0;
   ui.storyEyebrow.textContent=`FINAL CONVERSATION · DAY 10 · ${step+1}/3`;
   ui.storyOptions.innerHTML='';
   let speaker='문밖의 사람';
@@ -549,6 +561,7 @@ function renderStory() {
   const finish=(finalChoice:'truth-final'|'trust'|'stay')=>{
     const result=evaluateEnding(state,finalChoice);
     const ending=result.ending;
+    npcMoodActive = false;
     state.ending=ending;
     recordEndingHistory(state);
     recordCompletedRun(state);
@@ -702,6 +715,15 @@ function tick(time: number) {
   }
   // Narrow the field of view during inspection and decisions, then ease back to normal.
   const storyVisible = modal.getActive() === 'story';
+  if (npcMoodActive && storyVisible) {
+    const moodBlend = Math.min(1, dt * 1.8);
+    outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, npcTargetX, moodBlend);
+    outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, npcTargetZ, moodBlend);
+    figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, npcTargetBodyTilt, moodBlend);
+    figureArms.rotation.z = THREE.MathUtils.lerp(figureArms.rotation.z, npcTargetArmTilt, moodBlend);
+    figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, npcTargetHeadYaw, moodBlend);
+    figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, npcTargetHeadTilt, moodBlend);
+  }
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
   const targetFov = pressureActive ? 58 : environmentStage >= 2 ? 62 : 68;
