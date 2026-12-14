@@ -65,7 +65,7 @@ const colliders: THREE.Box3[] = [];
 const interactables: RoomInteractable[] = [];
 const room = createRoom(scene, colliders, interactables);
 applyDailyRoomChanges(scene, state.day);
-const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead } = room;
+const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead } = room;
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let archiveEventDay = 0;
 let archivePresenceUntil = 0;
@@ -486,6 +486,12 @@ let storyStep = state.storyStep;
 
 function renderStory() {
   const step=state.storyStep;
+  const memory=getNpcMemory(state);
+  // The visitor's silhouette quietly reflects the accumulated relationship.
+  figureBody.rotation.z = memory.pose === 'open' ? -0.045 : memory.pose === 'guarded' ? 0.065 : 0;
+  figureArms.rotation.z = memory.pose === 'open' ? 0.18 : memory.pose === 'guarded' ? -0.12 : 0;
+  figureHead.rotation.y = memory.pose === 'open' ? -0.16 : memory.pose === 'guarded' ? 0.42 : 0.08;
+  figureHead.rotation.z = memory.pose === 'guarded' ? -0.12 : 0;
   ui.storyEyebrow.textContent=`FINAL CONVERSATION · DAY 10 · ${step+1}/3`;
   ui.storyOptions.innerHTML='';
   let speaker='문밖의 사람';
@@ -520,11 +526,11 @@ function renderStory() {
     ];
   }
   if(step===0){
-    const memory=getNpcMemory(state);
     body += `\n\n${memory.choiceLine}\n${memory.evidenceLine}`;
   } else if(step===1){
-    const memory=getNpcMemory(state);
     body += `\n\n${memory.attentionLine}`;
+  } else {
+    body += `\n\n${memory.finalLine}`;
   }
   ui.storyTitle.textContent=speaker;
   ui.storyCopy.textContent=body;

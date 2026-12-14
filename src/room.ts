@@ -214,6 +214,16 @@ colliders.push(doorCollider);
 const outsideFigure = new THREE.Group(); outsideFigure.position.set(1.42, 0, -16.72); scene.add(outsideFigure);
 const figureMat = new THREE.MeshBasicMaterial({ color: 0x030405 });
 const figureBody = new THREE.Mesh(new THREE.CapsuleGeometry(.23, .95, 4, 8), figureMat); figureBody.position.set(.12, .82, 0); outsideFigure.add(figureBody);
+const figureArms = new THREE.Group();
+for (const side of [-1, 1]) {
+  const armPivot = new THREE.Group();
+  armPivot.position.set(.12 + side * .22, 1.38, 0);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(.065, .085, .62, 8), figureMat);
+  arm.position.y = -.29;
+  armPivot.add(arm);
+  figureArms.add(armPivot);
+}
+outsideFigure.add(figureArms);
 const figureHead = new THREE.Group(); figureHead.position.set(.08, 1.92, 0); outsideFigure.add(figureHead);
 const figureHeadShape = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), figureMat); figureHead.add(figureHeadShape);
 const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0xe8eee9 });
@@ -239,6 +249,8 @@ void knob;
     doorPivot,
     doorCollider,
     outsideFigure,
+    figureBody,
+    figureArms,
     figureHead,
     mirrorSilhouette,
     ceilingLamp,

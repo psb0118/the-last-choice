@@ -50,12 +50,17 @@ export type NpcMemory = {
   choiceLine: string;
   evidenceLine: string;
   attentionLine: string;
+  finalLine: string;
+  pose: 'open' | 'guarded' | 'neutral';
 };
 
-/** Builds the visitor's memory from the player's actual ten-day actions. */
-export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected'>): NpcMemory {
+/** Builds the visitor's memory and visible demeanor from the player's actual actions. */
+export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected' | 'trust' | 'doubt'>): NpcMemory {
   const trustChoices = state.dailyChoices.filter(item => item.endsWith(':trust')).length;
   const doubtChoices = state.dailyChoices.filter(item => item.endsWith(':doubt')).length;
+  const trust = Math.max(state.trust, trustChoices);
+  const doubt = Math.max(state.doubt, doubtChoices);
+  const pose = trust > doubt ? 'open' : doubt > trust ? 'guarded' : 'neutral';
   const choiceLine = trustChoices > doubtChoices
     ? '“아침마다 내 말을 조금씩 믿어 줬지. 네가 고른 쪽은 기억하고 있어.”'
     : doubtChoices > trustChoices
@@ -81,5 +86,14 @@ export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected
   const attentionLine = state.inspected.includes('desk-drawer')
     ? '“서랍 안쪽까지 확인했더라. 남들이 지나치는 작은 흔적도 놓치지 않았어.”'
     : '“책상 서랍은 끝내 열지 않았지. 급하게 답을 찾느라 바로 옆의 흔적은 지나쳤어.”';
-  return { choiceLine, evidenceLine, attentionLine };
+  const clueCount = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files']
+    .filter(id => state.inspected.includes(id)).length;
+  const finalLine = trust > doubt
+    ? '“네가 내 쪽으로 한 걸음 다가온 건 알아. 하지만 마지막 한 걸음은 내가 대신 걸을 수 없어.”'
+    : doubt > trust
+      ? '“끝까지 거리를 두는구나. 그 판단이 틀렸다고 말하진 않겠어. 다만 기록은 네 의심까지 남겼지.”'
+      : clueCount >= 8
+        ? '“모든 기록을 읽었는데도 아직 결론을 내리지 못했구나. 어쩌면 그게 가장 솔직한 대답일지도 몰라.”'
+        : '“아직 빈칸이 남아 있어. 네가 무엇을 믿을지는 그 빈칸을 보고 정해.”';
+  return { choiceLine, evidenceLine, attentionLine, finalLine, pose };
 }
