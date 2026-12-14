@@ -7,7 +7,7 @@ import { createGameAudio } from './audio';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -64,10 +64,12 @@ const colliders: THREE.Box3[] = [];
 const interactables: RoomInteractable[] = [];
 const room = createRoom(scene, colliders, interactables);
 applyDailyRoomChanges(scene, state.day);
-const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence } = room;
+const { door, doorPivot, doorCollider, outsideFigure, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow } = room;
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let archiveEventDay = 0;
 let archivePresenceUntil = 0;
+let corridorReactionDay = 0;
+let corridorReactionUntil = 0;
 let mirrorEventTriggered = false;
 let mirrorRevealPending = false;
 let mirrorEndTonePlayed = false;
@@ -648,6 +650,19 @@ function tick(time: number) {
       showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.');
     }
   }
+
+  if (!panelOpen && state.day >= 2 && corridorReactionDay !== state.day && camera.position.z < -5.5 && camera.position.z > -14.8) {
+    const reaction = getCorridorReaction(state.day, state.dayInspected.length);
+    if (reaction) {
+      corridorReactionDay = state.day;
+      corridorShadow.position.set(reaction.x, 0, reaction.z);
+      corridorShadow.visible = true;
+      corridorReactionUntil = time + reaction.durationMs;
+      showMessage(reaction.message);
+      audio.playTone(64 + Math.min(18, state.day * 1.5), .42, .55, 'sine');
+    }
+  }
+  if (corridorShadow.visible && time >= corridorReactionUntil) corridorShadow.visible = false;
 
   if (!panelOpen && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
     archiveEventDay = state.day;

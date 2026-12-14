@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent } from '../src/campaign.ts';
+import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from '../src/campaign.ts';
 
 test('campaign contains ten distinct daily missions',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
@@ -49,4 +49,15 @@ test('daily room events are tied to the intended objective for all ten days',()=
   assert.equal(typeof getDailyRoomEvent(day,expected[day-1]),'string',`missing day ${day} event`);
   assert.equal(getDailyRoomEvent(day,'bed'),null);
  }
+});
+
+test('rushing past the story still triggers a closer corridor reaction',()=>{
+ assert.equal(getCorridorReaction(1,0),null);
+ const rushed=getCorridorReaction(5,0);
+ const attentive=getCorridorReaction(5,3);
+ assert.ok(rushed && attentive);
+ assert.ok(rushed.x < attentive.x);
+ assert.ok(rushed.z > attentive.z);
+ assert.match(rushed.message,/먼저 알아봤다/);
+ assert.ok(getCorridorReaction(10,0).durationMs > rushed.durationMs);
 });

@@ -89,6 +89,21 @@ archiveHead.position.set(0, 1.85, 0);
 archivePresence.add(archiveHead);
 archivePresence.visible = false;
 scene.add(archivePresence);
+
+// A non-colliding corridor silhouette makes the world react even when the player
+// skips optional inspection. It appears briefly at a distance based on daily attention.
+const corridorShadow = new THREE.Group();
+corridorShadow.name = 'corridor-shadow';
+const corridorShadowMaterial = new THREE.MeshBasicMaterial({ color: 0x020304, transparent: true, opacity: 0.88, depthWrite: false });
+const corridorShadowBody = new THREE.Mesh(new THREE.CapsuleGeometry(.19, .88, 4, 8), corridorShadowMaterial);
+corridorShadowBody.position.y = .82;
+corridorShadow.add(corridorShadowBody);
+const corridorShadowHead = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), corridorShadowMaterial);
+corridorShadowHead.position.y = 1.72;
+corridorShadow.add(corridorShadowHead);
+corridorShadow.position.set(.68, 0, -8.75);
+corridorShadow.visible = false;
+scene.add(corridorShadow);
 box('hall-end-left', [.5, 3.5, .2], [-1.35, 1.65, -16], materials.wall);
 box('hall-end-right', [.5, 3.5, .2], [1.35, 1.65, -16], materials.wall);
 box('hall-end-lintel', [2.2, .7, .2], [0, 3.05, -16], materials.wall, false);
@@ -224,6 +239,7 @@ void knob;
     mirrorSilhouette,
     ceilingLamp,
     hallwayLight,
-    archivePresence
+    archivePresence,
+    corridorShadow
   };
 }

@@ -74,3 +74,24 @@ export function getDailyRoomEvent(day:number,id:string):string|null {
  const event=events[day];
  return event?.id===id ? event.copy : null;
 }
+
+export type CorridorReaction = {
+  x:number;
+  z:number;
+  durationMs:number;
+  message:string;
+};
+export function getCorridorReaction(day:number, dayInspectedCount:number):CorridorReaction|null {
+  if(day<2 || day>10) return null;
+  const rushed=dayInspectedCount<2;
+  return {
+    x:rushed ? 0.68 : 1.38,
+    z:rushed ? -8.75 : -9.75,
+    durationMs:day>=8 ? 1650 : 1250,
+    message:rushed
+      ? '방을 살피지 않았는데도, 누군가는 당신을 먼저 알아봤다.'
+      : day>=7
+        ? '복도 옆 어둠이 잠깐 사람의 형태를 띠었다.'
+        : '복도 옆에서 시선이 느껴졌다.'
+  };
+}
