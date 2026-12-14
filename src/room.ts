@@ -178,7 +178,9 @@ const outsideFigure = new THREE.Group(); outsideFigure.position.set(1.42, 0, -16
 const figureMat = new THREE.MeshBasicMaterial({ color: 0x030405 });
 const figureBody = new THREE.Mesh(new THREE.CapsuleGeometry(.23, .95, 4, 8), figureMat); figureBody.position.set(.12, .82, 0); outsideFigure.add(figureBody);
 const figureHead = new THREE.Group(); figureHead.position.set(.08, 1.92, 0); outsideFigure.add(figureHead);
-const figureHeadShape = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), figureMat); figureHead.add(figureHeadShape);\nconst eyeMaterial = new THREE.MeshBasicMaterial({ color: 0xe8eee9 });\nfor (const eyeX of [-.075, .075]) {\n  const eye = new THREE.Mesh(new THREE.SphereGeometry(.027, 8, 8), eyeMaterial);\n  eye.position.set(eyeX, .015, .184);\n  figureHead.add(eye);\n}
+const figureHeadShape = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), figureMat); figureHead.add(figureHeadShape);
+const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0xe8eee9 });\nfor (const eyeX of [-.075, .075]) {\n  const eye = new THREE.Mesh(new THREE.SphereGeometry(.027, 8, 8), eyeMaterial);\n  eye.position.set(eyeX, .015, .184);\n  figureHead.add(eye);
+}
 const figureNeck = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, .22, 8), figureMat); figureNeck.position.y = -.2; figureHead.add(figureNeck);
 outsideFigure.visible = false;
 figureHead.position.x = .05;
