@@ -484,10 +484,19 @@ function resetInputAfterFocusChange() {
   lastTime = performance.now();
   ignoreNextMouseDelta = true;
 }
-window.addEventListener('blur', resetInputAfterFocusChange);
+function handleFocusLoss() {
+  resetInputAfterFocusChange();
+  const anotherPanelIsOpen = [ui.intro, ui.inspect, ui.puzzle, ui.sleep, ui.choice, ui.story]
+    .some(panel => !panel.classList.contains('hidden'));
+  if (gameActive && !anotherPanelIsOpen) {
+    paused = true;
+    openPanel(ui.pause);
+  }
+}
+window.addEventListener('blur', handleFocusLoss);
 window.addEventListener('focus', resetInputAfterFocusChange);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) resetInputAfterFocusChange();
+  if (document.hidden) handleFocusLoss();
   else resetInputAfterFocusChange();
 });
 renderer.domElement.addEventListener('click', () => {
