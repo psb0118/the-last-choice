@@ -44,3 +44,42 @@ export function getStoryEnding(
   if (choice === 'stay') return 'stay';
   return truth && compassion ? 'truth' : 'escape';
 }
+
+
+export type NpcMemory = {
+  choiceLine: string;
+  evidenceLine: string;
+  attentionLine: string;
+};
+
+/** Builds the visitor's memory from the player's actual ten-day actions. */
+export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected'>): NpcMemory {
+  const trustChoices = state.dailyChoices.filter(item => item.endsWith(':trust')).length;
+  const doubtChoices = state.dailyChoices.filter(item => item.endsWith(':doubt')).length;
+  const choiceLine = trustChoices > doubtChoices
+    ? '“아침마다 내 말을 조금씩 믿어 줬지. 네가 고른 쪽은 기억하고 있어.”'
+    : doubtChoices > trustChoices
+      ? '“매번 내 말을 의심했어. 그래도 끝까지 여기까지 왔네.”'
+      : '“믿지도, 완전히 의심하지도 않았지. 네 선택은 늘 중간에 걸쳐 있었어.”';
+
+  const firstEvidence = state.inspected.find(id =>
+    ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].includes(id)
+  );
+  const evidenceLines: Record<string,string> = {
+    photo: '“처음 네가 붙잡은 건 사진이었어. 거기서부터 이야기가 시작됐지.”',
+    clock: '“시계부터 확인했지. 시간을 맞추면 모든 게 설명될 거라고 생각했나?”',
+    note: '“쪽지를 가장 먼저 읽었어. 누군가 남긴 지시를 믿는 편이구나.”',
+    mirror: '“처음부터 거울을 봤지. 네 모습이 낯설다는 걸 이미 알고 있었던 거야.”',
+    'boarded-window': '“창문부터 살폈어. 나갈 곳을 찾는 게 먼저였던 거지.”',
+    'drawer-paper': '“서랍 속 메모를 먼저 찾았어. 숨겨진 기록을 의심했구나.”',
+    'archive-recorder': '“녹음기를 먼저 켰지. 누가 이 모든 걸 기록하는지 궁금했겠지.”',
+    'archive-files': '“기록철부터 펼쳤어. 처음부터 답이 어딘가에 적혀 있다고 생각했나 봐.”'
+  };
+  const evidenceLine = firstEvidence
+    ? evidenceLines[firstEvidence]
+    : '“아무것도 살피지 않고 여기까지 왔군. 그래도 네가 지나온 시간은 기록돼 있어.”';
+  const attentionLine = state.inspected.includes('desk-drawer')
+    ? '“서랍 안쪽까지 확인했더라. 남들이 지나치는 작은 흔적도 놓치지 않았어.”'
+    : '“책상 서랍은 끝내 열지 않았지. 급하게 답을 찾느라 바로 옆의 흔적은 지나쳤어.”';
+  return { choiceLine, evidenceLine, attentionLine };
+}

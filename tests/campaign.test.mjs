@@ -61,3 +61,18 @@ test('rushing past the story still triggers a closer corridor reaction',()=>{
  assert.match(rushed.message,/먼저 알아봤다/);
  assert.ok(getCorridorReaction(10,0).durationMs > rushed.durationMs);
 });
+
+
+test('NPC memory reflects morning choices, first evidence, and optional attention', async()=>{
+ const {getNpcMemory}=await import('../src/story.ts');
+ const trusting=getNpcMemory({dailyChoices:['1:trust','2:trust','3:doubt'],inspected:['photo','clock']});
+ assert.match(trusting.choiceLine,/믿어/);
+ assert.match(trusting.evidenceLine,/사진/);
+ assert.match(trusting.attentionLine,/열지 않았지/);
+ const doubtful=getNpcMemory({dailyChoices:['1:doubt','2:doubt'],inspected:['mirror','desk-drawer']});
+ assert.match(doubtful.choiceLine,/의심/);
+ assert.match(doubtful.evidenceLine,/거울/);
+ assert.match(doubtful.attentionLine,/서랍 안쪽까지/);
+ const rushed=getNpcMemory({dailyChoices:[],inspected:[]});
+ assert.match(rushed.evidenceLine,/아무것도 살피지 않고/);
+});

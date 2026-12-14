@@ -8,6 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
+import { getNpcMemory } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -516,6 +517,13 @@ function renderStory() {
       {label:'그 사람의 손을 잡고 함께 나간다.',kind:'trust'},
       {label:'문을 닫고 이곳에 남는다.',kind:'stay'}
     ];
+  }
+  if(step===0){
+    const memory=getNpcMemory(state);
+    body += `\n\n${memory.choiceLine}\n${memory.evidenceLine}`;
+  } else if(step===1){
+    const memory=getNpcMemory(state);
+    body += `\n\n${memory.attentionLine}`;
   }
   ui.storyTitle.textContent=speaker;
   ui.storyCopy.textContent=body;
