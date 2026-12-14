@@ -220,8 +220,27 @@ function modalName(panel: HTMLElement): Exclude<ActiveModal, 'none'> {
   if (!entry) throw new Error('Unknown modal panel');
   return entry[0] as Exclude<ActiveModal, 'none'>;
 }
-function openPanel(panel: HTMLElement) { modal.setModal(modalName(panel)); }
-function closePanel(panel: HTMLElement) { modal.close(modalName(panel)); }
+function openPanel(panel: HTMLElement) {
+  const target = modalName(panel);
+  keys.clear();
+  modal.setModal(target);
+  inspecting = target === 'inspect';
+  paused = target === 'pause';
+  notebookOpen = target === 'notebook';
+  if (target === 'dialogue' || target === 'choice') choosing = true;
+  if (target === 'story') choosing = false;
+}
+function closePanel(panel: HTMLElement) {
+  const target = modalName(panel);
+  const wasActive = modal.getActive() === target;
+  modal.close(target);
+  if (!wasActive) return;
+  keys.clear();
+  if (target === 'inspect') inspecting = false;
+  if (target === 'pause') paused = false;
+  if (target === 'notebook') notebookOpen = false;
+  if (target === 'choice') choosing = false;
+}
 function renderNotebook() {
   const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문' };
   const details: Record<string, string> = { photo: '사진 뒷면의 첫 번째 숫자: 3', clock: '시계가 멈춘 시각: 3시 17분', note: '사진의 숫자를 앞에 쓰고 시계의 분을 뒤에 붙인다.', mirror: '거울 속 모습이 아주 조금 늦게 움직이는 것 같다.', 'boarded-window': '창문은 낡은 판자로 막혀 있다.' };
@@ -381,8 +400,8 @@ function openChoice() {
   requestAnimationFrame(animateCue);
 }
 type StoryChoice = 'truth' | 'hide' | 'escape' | 'stay';
-let storyStep = 0;
-let storyFlags = { truth: false, compassion: state.choice === 'help' };
+let storyStep = state.storyStep;
+let storyFlags = { truth: state.truth, compassion: state.choice === 'help' };
 const storyChapters = [
  { chapter:'CHAPTER 02 — THE CHOICE', title:'문 너머의 목소리', body:()=>state.choice==='help'?'문을 열자 복도에는 아무도 없다. 바닥에는 젖은 발자국만 남아 있다. 발자국은 당신의 방 안쪽에서 시작해 문 앞에서 끝난다.':'돌아서려는 순간 복도 끝의 시계가 멈춘다. 쪽지 뒷면에 없던 문장이 떠오른다. “외면한 것도 선택이다.”' },
  { chapter:'CHAPTER 03 — THE RECORD', title:'기록실', body:()=>'벽 뒤에서 작은 문이 열린다. 안에는 오래된 모니터와 수많은 녹음 파일이 있다. 가장 최근 파일에는 오늘 날짜가 적혀 있다. 파일의 이름은 당신이 방금 내린 선택이다.' },
@@ -395,23 +414,41 @@ function renderStory() {
  const add=(label:string, value:StoryChoice, secondary=false)=>{const b=document.createElement('button');b.textContent=label;if(secondary)b.classList.add('secondary');b.addEventListener('click',()=>{
   if(value==='truth')storyFlags.truth=true;
   if(value==='hide')storyFlags.truth=false;
+  state.truth = storyFlags.truth;
+  save();
   if(value==='escape'||value==='stay'){
-   ui.storyTitle.textContent=value==='stay'?'반복 엔딩':storyFlags.truth&&storyFlags.compassion?'진실 엔딩':'탈출 엔딩';
-   ui.storyCopy.textContent=value==='stay'?'당신은 기록실에 남는다. 모니터 하나가 켜지고 새로운 관찰 대상의 파일이 생성된다.':storyFlags.truth&&storyFlags.compassion?'당신은 기록을 공개하고 반복을 끝냈다. 문밖에는 처음으로 아침이 찾아온다.':'당신은 집을 빠져나왔지만, 마지막 기록 한 줄은 여전히 비어 있다.';
+   const ending = value==='stay' ? 'stay' : storyFlags.truth&&storyFlags.compassion ? 'truth' : 'escape';
+   state.ending = ending;
+   recordCompletedRun(state);
+   save();
+   ui.storyTitle.textContent=ending==='stay'?'반복 엔딩':ending==='truth'?'진실 엔딩':'탈출 엔딩';
+   ui.storyCopy.textContent=ending==='stay'?'당신은 기록실에 남는다. 모니터 하나가 켜지고 새로운 관찰 대상의 파일이 생성된다.':ending==='truth'?'당신은 기록을 공개하고 반복을 끝냈다. 문밖에는 처음으로 아침이 찾아온다.':'당신은 집을 빠져나왔지만, 마지막 기록 한 줄은 여전히 비어 있다.';
    ui.storyOptions.innerHTML='';const again=document.createElement('button');again.textContent='처음부터 다시';again.addEventListener('click',()=>{state=createInitialState();save();location.reload();});ui.storyOptions.append(again);return;
   }
-  storyStep++;renderStory();
+  storyStep++;
+  state.storyStep = storyStep;
+  save();
+  renderStory();
  });ui.storyOptions.append(b);};
  if(storyStep===0){add('쪽지의 뒷면을 확인한다','truth');add('아무것도 보지 않은 척한다','hide',true);}
  else if(storyStep===1){add('녹음 파일을 듣는다','truth');add('기록을 끄고 나간다','hide',true);}
  else if(storyStep===2){add('빈 마지막 줄에 진실을 적는다','truth');add('종이를 접어 숨긴다','hide',true);}
  else {add('기록을 끝내고 밖으로 나간다','escape');add('기록실에 남는다','stay',true);}
 }
-function beginStory(){storyStep=0;openPanel(ui.story);renderStory();document.exitPointerLock();}
+function beginStory(){storyStep=state.storyStep;openPanel(ui.story);renderStory();document.exitPointerLock();}
 function choose(value: 'help' | 'leave') {
   window.clearTimeout(choiceHesitationTimer);
   ui.choiceHesitation.textContent = '';
-  state.choice = value; recordCompletedRun(state); save(); choosing = false; closePanel(ui.choice);
+  state.choice = value;
+  state.storyStep = 0;
+  state.truth = false;
+  state.ending = null;
+  state.completedRunRecorded = false;
+  storyStep = 0;
+  storyFlags = { truth: false, compassion: value === 'help' };
+  save();
+  choosing = false;
+  closePanel(ui.choice);
   showMessage(value === 'help' ? '당신은 그 사람에게 말을 걸었다.' : '당신은 문에서 물러섰다. 하지만 그 사람의 시선이 따라온다.');
   lamp.intensity = value === 'help' ? 10 : 7;
   // The decision begins a multi-scene story; it is not an immediate ending.
@@ -440,7 +477,7 @@ function canMoveTo(x: number, z: number) {
 function tick(time: number) {
   requestAnimationFrame(tick);
   const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
-  if (gameActive && !paused && !inspecting && !choosing && time > cinematicUntil) {
+  if (gameActive && locked && modal.getActive() === 'none' && !paused && !inspecting && !choosing && time > cinematicUntil) {
     direction.set(Number(keys.has('KeyD')) - Number(keys.has('KeyA')), 0, Number(keys.has('KeyS')) - Number(keys.has('KeyW'))).normalize();
     const speed = keys.has('ShiftLeft') ? 4.3 : 2.6;
     const forward = new THREE.Vector3(); camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
@@ -515,7 +552,15 @@ function tick(time: number) {
 }
 requestAnimationFrame(tick);
 
-ui.start.addEventListener('click', () => { gameActive = true; paused = false; closePanel(ui.intro); audioContext = audioContext ?? new AudioContext(); if (audioContext.state === 'suspended') void audioContext.resume(); renderer.domElement.requestPointerLock(); });
+ui.start.addEventListener('click', () => {
+  gameActive = true;
+  paused = false;
+  closePanel(ui.intro);
+  audioContext = audioContext ?? new AudioContext();
+  if (audioContext.state === 'suspended') void audioContext.resume();
+  if (state.choice && state.ending === null) beginStory();
+  else renderer.domElement.requestPointerLock();
+});
 ui.notebookClose.addEventListener('click', toggleNotebook);
 ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); renderer.domElement.requestPointerLock(); });
 ui.chooseHelp.addEventListener('click', () => choose('help'));
@@ -554,8 +599,8 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     keys.add(event.code);
   }
-  if (event.code === 'KeyE' && gameActive && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
-  if (event.code === 'KeyN' && !event.repeat) { event.preventDefault(); toggleNotebook(); }
+  if (event.code === 'KeyE' && gameActive && locked && modal.getActive() === 'none' && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
+  if (event.code === 'KeyN' && !event.repeat && gameActive && locked) { event.preventDefault(); toggleNotebook(); }
   if (event.code === 'Escape') {
     keys.clear();
     if (modal.getActive() === 'notebook') { notebookOpen = false; closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); return; }
