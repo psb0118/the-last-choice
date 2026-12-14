@@ -79,7 +79,7 @@ let hallwayBlackout = false;
 let choiceHesitationTimer = 0;
 let dialogueTimer = 0;
 let notebookOpen = false;
-let footstepAccumulator = 0;
+let footstepAccumulator = 0;\nlet wasMoving = false;\nlet footstepEchoTimer = 0;\nlet audioMutedForPanel = false;\nlet lightStressUntil = 0;
 const audio = createGameAudio();
 const initialClueCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
 let environmentStage = initialClueCount >= 4 ? 2 : initialClueCount >= 2 ? 1 : 0;
@@ -145,8 +145,22 @@ function renderNotebook() {
   const found = state.inspected.filter(id => labels[id]);
   ui.notebookProgress.textContent = `발견한 흔적: ${found.length}/8 · DAY ${state.day}/10`;
   ui.notebookList.innerHTML = '';
-  if (!found.length) { const li=document.createElement('li'); li.textContent='아직 기록된 단서가 없다.'; ui.notebookList.append(li); return; }
+  if (!found.length) { const li=document.createElement('li'); li.textContent='아직 기록된 단서가 없다.'; ui.notebookList.append(li); }
   for (const id of found) { const li=document.createElement('li'); const strong=document.createElement('strong'); strong.textContent=labels[id]; const p=document.createElement('p'); p.textContent=details[id]; li.append(strong,p); ui.notebookList.append(li); }
+  // These entries are deliberately not saved: they appear in the notebook UI
+  // without ever being added to the player's actual collected evidence.
+  if (state.day >= 2 && found.length >= 1) {
+    const intrusion=document.createElement('li'); intrusion.className='notebook-intrusion';
+    const mark=document.createElement('span'); mark.textContent='손글씨 · 기록되지 않은 문장';
+    const note=document.createElement('p'); note.textContent='뒤돌아보지 마.';
+    intrusion.append(mark,note); ui.notebookList.append(intrusion);
+  }
+  if (state.day >= 5 || state.inspected.includes('archive-recorder')) {
+    const intrusion=document.createElement('li'); intrusion.className='notebook-intrusion';
+    const mark=document.createElement('span'); mark.textContent='다른 필체';
+    const note=document.createElement('p'); note.textContent='저 사람은 거짓말을 하고 있어.';
+    intrusion.append(mark,note); ui.notebookList.append(intrusion);
+  }
 }
 function toggleNotebook() {
   if (!gameActive || paused || inspecting || choosing || !['none', 'notebook'].includes(modal.getActive())) return;
@@ -188,7 +202,7 @@ function inspect(target: typeof interactables[number]) {
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
   save();
   updateCampaignHud();
-  if (target.id === 'mirror') { mirrorEventTriggered = true; mirrorRevealAt = performance.now() + 2600; }
+  if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;\n  if (target.id === 'mirror') { mirrorEventTriggered = true; mirrorRevealAt = performance.now() + 2600; }
   const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
   if (foundCount >= 2 && environmentStage < 1) { environmentStage = 1; showMessage('방 안의 공기가 조금 달라진 것 같다.'); }
   if (foundCount >= 4 && environmentStage < 2) { environmentStage = 2; showMessage('책상 쪽에서 작은 소리가 났다.'); }
@@ -197,7 +211,7 @@ function inspect(target: typeof interactables[number]) {
 function openPuzzle() {
   if(!canOpenFinalDoor(state.day,state.dayInspected,state.inspected)){
     const progress=getMissionProgress(state.day,state.dayInspected);
-    showMessage(state.day<10 ? `아직 DAY 10이 아니다. 현재 DAY ${state.day}/10.` : `최종 조건 미완료: 오늘 임무 ${progress.complete}/${progress.required}, 핵심 흔적 ${['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length}/8.`);
+    showMessage(state.day<10 ? `아직 DAY 10이 아니다. 현재 DAY ${state.day}/10.` : `문밖에서 목소리가 들린다. “방 안을 제대로 살펴보지도 않고 대답하려는 건가요?” 임무 ${progress.complete}/${progress.required}, 핵심 흔적 ${['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length}/8.`);
     return;
   }
   const found = ['photo','clock','note'].filter(id => state.inspected.includes(id)).length;
@@ -497,7 +511,20 @@ function tick(time: number) {
   const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
   if (gameActive && locked && modal.getActive() === 'none' && !paused && !inspecting && !choosing && time > cinematicUntil) {
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
-    if (actuallyMoved) { footstepAccumulator += dt; if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; audio.playTone(72 + Math.random()*18, .11, Math.sin(camera.rotation.y), 'triangle'); } } else footstepAccumulator = 0;
+    if (actuallyMoved) {
+      if (footstepEchoTimer) { window.clearTimeout(footstepEchoTimer); footstepEchoTimer = 0; }
+      footstepAccumulator += dt;
+      if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; audio.playTone(72 + Math.random()*18, .11, Math.sin(camera.rotation.y), 'triangle'); }
+    } else {
+      footstepAccumulator = 0;
+      if (wasMoving && !footstepEchoTimer) {
+        footstepEchoTimer = window.setTimeout(() => {
+          footstepEchoTimer = 0;
+          if (gameActive && !paused && !inspecting && !choosing && modal.getActive() === 'none') audio.playTone(54, .16, Math.sin(camera.rotation.y) * -.7, 'triangle');
+        }, 500);
+      }
+    }
+    wasMoving = actuallyMoved;
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     if (import.meta.env.DEV) { ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`; ui.debug.textContent += ` | ${mouseDebug}`; }
     camera.position.y = 1.65 + Math.sin(time * .008) * (actuallyMoved ? .018 : .004);
@@ -547,7 +574,10 @@ function tick(time: number) {
   }
   const dayPressure = (state.day - 1) / 9;
   if (scene.fog instanceof THREE.FogExp2) scene.fog.density = 0.018 + dayPressure * 0.005;
-  playerLight.intensity = 24 - dayPressure * 4;
+  const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
+  const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
+  playerLight.angle = THREE.MathUtils.lerp(playerLight.angle, 0.68 - dayPressure * 0.16, Math.min(1, dt * 2));
+  playerLight.intensity = (24 - dayPressure * 4) * stressFlash * slowPulse;
   lamp.intensity = (10 - dayPressure * 2.8) + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
   if (environmentStage >= 2) ceilingLamp.intensity = 3.4 + Math.sin(time * .009) * .7;
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.

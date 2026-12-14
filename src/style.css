@@ -77,3 +77,4 @@ button.secondary:hover { background: #28231e; }
 button:disabled{opacity:.45;cursor:default;filter:grayscale(.5)}
 #story{min-height:300px}
 @media(max-width:560px){#mission-hud{left:14px;top:48px;font-size:9px}}
+\n#notebook-list .notebook-intrusion{margin:14px 0 10px;padding:10px 12px;border-left:2px solid rgba(170,92,84,.65);background:rgba(65,28,28,.16);color:rgba(206,166,157,.82);font-style:italic;letter-spacing:.035em;animation:ink-arrive .7s ease both}\n#notebook-list .notebook-intrusion span{font:9px 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:rgba(191,130,120,.68)}\n#notebook-list .notebook-intrusion p{margin:7px 0 0;color:rgba(231,195,185,.9)}\n@keyframes ink-arrive{from{opacity:0;transform:translateX(5px)}to{opacity:1;transform:translateX(0)}}\n
