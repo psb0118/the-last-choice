@@ -21,6 +21,7 @@ app.innerHTML = `
       <p class="controls">WASD 이동 <span>·</span> 마우스 시점 <span>·</span> E 조사 <span>·</span> ESC 메뉴</p>
     </div>
     <div id="inspect" class="panel hidden"><p class="eyebrow">OBSERVATION</p><h2 id="inspect-title"></h2><p id="inspect-copy"></p><button id="close-inspect">닫기</button></div>
+    <div id="puzzle" class="panel hidden"><p class="eyebrow">OBSERVATION / LOCK</p><h2>세 자리 숫자를 입력하라</h2><p>방에서 찾은 단서를 조합해 문을 열어야 한다.</p><input id="puzzle-code" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="___" /><p id="puzzle-feedback" aria-live="polite"></p><div class="choice-buttons"><button id="puzzle-submit">확인</button><button id="puzzle-close" class="secondary">돌아가기</button></div></div>
     <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>문 너머에서 누군가 도움을 청한다.</h2><p>목소리는 희미하지만 분명히 당신을 부르고 있다.</p><div class="choice-buttons"><button id="choose-help">문을 열어 확인한다</button><button id="choose-leave" class="secondary">모른 척하고 돌아선다</button></div></div>
     <div id="pause" class="panel hidden"><p class="eyebrow">PAUSED</p><h2>잠시 멈춤</h2><button id="resume">계속하기</button></div>
     <div id="story" class="panel hidden"><p class="eyebrow" id="story-eyebrow">CHAPTER 02</p><h2 id="story-title"></h2><p id="story-copy"></p><div class="choice-buttons" id="story-options"></div><button id="story-next" class="hidden">계속</button></div>
@@ -33,7 +34,7 @@ const ui = {
   intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), message: $('#message'),
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
-  chooseLeave: $('#choose-leave'), pause: $('#pause'), resume: $('#resume'),
+  chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), pause: $('#pause'), resume: $('#resume'),
   story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 
@@ -45,12 +46,12 @@ try {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
-scene.fog = new THREE.FogExp2(0x090b10, 0.012);
+scene.fog = new THREE.FogExp2(0x090b10, 0.018);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 80);
 camera.position.set(0, 1.65, 3.35);
 camera.rotation.order = 'YXZ';
 // A soft, shadow-free inspection light follows the camera so nearby objects remain readable.
-const playerLight = new THREE.SpotLight(0xffdfb5, 55, 20, 0.78, 0.5, 1.0);
+const playerLight = new THREE.SpotLight(0xffdfb5, 24, 15, 0.68, 0.62, 1.0);
 playerLight.position.set(0, 0, 0);
 playerLight.target.position.set(0, 0, -1);
 camera.add(playerLight, playerLight.target);
@@ -63,14 +64,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.55;
+renderer.toneMappingExposure = 1.18;
 $('#game').prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xbac9e0, 0x514235, 2.1));
-const moon = new THREE.DirectionalLight(0xb4c8ed, 2.2);
+scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 1.15));
+const moon = new THREE.DirectionalLight(0x899bbd, 1.05);
 moon.position.set(-4, 7, 3); moon.castShadow = false;
 scene.add(moon);
-const lamp = new THREE.PointLight(0xffc184, 22, 11, 1.7);
+const lamp = new THREE.PointLight(0xffc184, 10, 9, 1.7);
 lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
 
 const materials = {
@@ -83,7 +84,7 @@ const materials = {
   glass: new THREE.MeshStandardMaterial({ color: 0x171b22, metalness: 0.45, roughness: 0.16 }),
 };
 const colliders: THREE.Box3[] = [];
-const interactables: { mesh: THREE.Object3D; id: string; title: string; copy: string; action?: 'choice' }[] = [];
+const interactables: { mesh: THREE.Object3D; id: string; title: string; copy: string; action?: 'choice' | 'puzzle' }[] = [];
 
 function box(name: string, size: [number, number, number], pos: [number, number, number], mat: THREE.Material, solid = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
@@ -135,13 +136,13 @@ box('pillow', [.85, .2, .55], [-2.25, .82, -1.7], materials.wall);
 box('nightstand', [.85, .9, .8], [-2.45, .45, -2.7], materials.wood);
 const photo = box('photo-frame', [.72, .9, .08], [-2.45, 1.25, -2.25], materials.metal, false);
 box('photo-image', [.57, .72, .025], [-2.45, 1.25, -2.19], materials.glass, false);
-addInteractable(photo, 'photo', '낡은 사진', '사진 속에는 이 집 앞에 서 있는 세 사람이 보인다. 그런데 오른쪽 사람의 얼굴만 검게 지워져 있다.');
+addInteractable(photo, 'photo', '낡은 사진', '사진 뒷면에는 희미하게 숫자 세 개가 적혀 있다. 첫 번째 숫자는 3이다. 나머지는 다른 물건에 남아 있을지 모른다.');
 const clock = new THREE.Group(); clock.position.set(2.8, 1.8, -3.82); scene.add(clock);
 const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .08, 32), materials.metal);
 clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
 const hand = new THREE.Mesh(new THREE.BoxGeometry(.025, .24, .025), new THREE.MeshStandardMaterial({ color: 0x171717 }));
 hand.position.z = .055; hand.position.y = .08; clock.add(hand);
-addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에 멈춰 있다. 초침은 움직이지 않는데, 어딘가에서 똑딱이는 소리가 들린다.');
+addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에 멈춰 있다. 사진의 숫자와 쪽지의 문장을 함께 생각해 보자.');
 // Move the mirror to the rear-right wall, fully visible from the room's central aisle.
 const mirrorFrame = box('mirror-frame', [1.12, 1.72, .10], [2.55, 1.62, -3.82], materials.wood, false);
 const mirror = box('mirror', [.94, 1.48, .035], [2.55, 1.62, -3.75], materials.glass, false);
@@ -166,19 +167,20 @@ box('desk-chair-back', [.72, .85, .12], [2.55, .88, 1.42], materials.wood);
 box('desk-chair-leg-a', [.09, .48, .09], [2.27, .22, .9], materials.wood);
 box('desk-chair-leg-b', [.09, .48, .09], [2.83, .22, .9], materials.wood);
 const note = box('note', [.42, .03, .32], [2.55, .96, .35], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
-addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 짧은 문장이 적혀 있다. “이번에는 네가 먼저 선택해야 해.” 글씨는 낯설지 않다.');
+addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 “시계가 가리키는 시간에서 분의 십의 자리를 찾아라”라고 적혀 있다. 숫자를 그대로 읽는 게 아니라 단서끼리 연결해야 한다.');
 // Door at the end of the hall.
 const door = box('hall-door', [2.2, 2.8, .16], [0, 1.35, -11.82], materials.wood, false);
 const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -11.5], 2);
-addInteractable(door, 'door', '복도 끝의 문', '문 너머에서 누군가 당신을 부르는 듯한 소리가 들린다. 문고리가 천천히 흔들린다.', 'choice');
+addInteractable(door, 'door', '복도 끝의 잠긴 문', '문에는 세 자리 숫자 잠금장치가 달려 있다. 방 안에서 찾은 단서를 조합해야 할 것 같다.', 'puzzle');
 
-const ceilingLamp = pointLight(0xffc184, 7.0, [-2.5, 2.8, -1.1], 11);
-const hallwayLight = pointLight(0xa9b9df, 6.0, [0, 2.5, -8.8], 9);
+const ceilingLamp = pointLight(0xffc184, 4.0, [-2.5, 2.8, -1.1], 9);
+const hallwayLight = pointLight(0x8999bd, 3.2, [0, 2.5, -8.8], 8);
 void ceilingLamp; void hallwayLight; void knob;
 
 const keys = new Set<string>();
 let locked = false, gameActive = false, paused = false, inspecting = false, choosing = false;
 let mouseDebug = '마우스: 대기';
+let ignoreNextMouseDelta = true;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
 let nextOmenAt = 28000, omenLightUntil = 0;
 const TARGET_FRAME_MS = 1000 / 60;
@@ -200,9 +202,34 @@ function openPanel(panel: HTMLElement) { panel.classList.remove('hidden'); }
 function closePanel(panel: HTMLElement) { panel.classList.add('hidden'); }
 function inspect(target: typeof interactables[number]) {
   if (target.action === 'choice') { openChoice(); return; }
+  if (target.action === 'puzzle') { openPuzzle(); return; }
   inspecting = true; ui.inspectTitle.textContent = target.title; ui.inspectCopy.textContent = target.copy;
   openPanel(ui.inspect); state.inspected = [...new Set([...state.inspected, target.id])]; save();
   document.exitPointerLock();
+}
+function openPuzzle() {
+  const found = ['photo','clock','note'].filter(id => state.inspected.includes(id)).length;
+  if (found < 3) {
+    showMessage(`잠금장치에는 아직 단서가 부족하다. 방 안에서 더 조사해야 한다. (${found}/3)`);
+    return;
+  }
+  ui.puzzleCode.value = '';
+  ui.puzzleFeedback.textContent = '사진, 시계, 쪽지의 단서를 조합해 보자.';
+  openPanel(ui.puzzle);
+  document.exitPointerLock();
+  setTimeout(() => ui.puzzleCode.focus(), 0);
+}
+function submitPuzzle() {
+  if (ui.puzzleCode.value.trim() === '317') {
+    closePanel(ui.puzzle);
+    choosing = true;
+    openPanel(ui.choice);
+    showMessage('잠금장치가 풀렸다. 문 너머에서 목소리가 들린다.');
+  } else {
+    ui.puzzleFeedback.textContent = '맞지 않는다. 단서들을 다시 살펴보자.';
+    ui.puzzleCode.value = '';
+    ui.puzzleCode.focus();
+  }
 }
 function openChoice() {
   choosing = true; openPanel(ui.choice); document.exitPointerLock();
@@ -250,7 +277,7 @@ function choose(value: 'help' | 'leave') {
   state.choice = value; save(); choosing = false; closePanel(ui.choice);
   showMessage(value === 'help' ? '당신은 문을 열기로 했다. 누군가 이 선택을 기억할 것이다.' : '당신은 발걸음을 돌렸다. 복도 끝에서 시계 소리가 멈췄다.');
   if (value === 'help') door.rotation.y = -.18;
-  lamp.intensity = value === 'help' ? 9 : 4;
+  lamp.intensity = value === 'help' ? 10 : 7;
   beginStory();
 }
 function updateTarget() {
@@ -290,8 +317,8 @@ function tick(time: number) {
     ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
   }
   // Subtle environmental unease: restrained light variation and rare, non-intrusive cues.
-  lamp.intensity = 22.5 + Math.sin(time * .0021) * .65 + Math.sin(time * .013) * .18;
-  hallwayLight.intensity = time < omenLightUntil ? 1.8 : 5.7 + Math.sin(time * .0007) * .25;
+  lamp.intensity = 10 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12;
+  hallwayLight.intensity = time < omenLightUntil ? 1.0 : 3.0 + Math.sin(time * .0007) * .18;
   const storyVisible = !ui.story.classList.contains('hidden');
   if (gameActive && !paused && !inspecting && !choosing && !storyVisible && time >= nextOmenAt) {
     const omens = [
@@ -315,12 +342,15 @@ ui.start.addEventListener('click', () => { gameActive = true; paused = false; cl
 ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); renderer.domElement.requestPointerLock(); });
 ui.chooseHelp.addEventListener('click', () => choose('help'));
 ui.chooseLeave.addEventListener('click', () => choose('leave'));
+ui.puzzleSubmit.addEventListener('click', submitPuzzle);
+ui.puzzleCode.addEventListener('keydown', event => { if (event.key === 'Enter') submitPuzzle(); });
+ui.puzzleClose.addEventListener('click', () => { closePanel(ui.puzzle); renderer.domElement.requestPointerLock(); });
 ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); renderer.domElement.requestPointerLock(); });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   // Losing pointer lock must not disable keyboard movement.
   // Pause is controlled explicitly by the Escape key instead.
-  if (locked) { paused = false; closePanel(ui.pause); }
+  if (locked) { paused = false; closePanel(ui.pause); ignoreNextMouseDelta = true; lastTime = performance.now(); keys.clear(); }
 });
 window.addEventListener('keydown', (event) => {
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft'].includes(event.code)) {
@@ -338,11 +368,22 @@ document.addEventListener('mousemove', (event) => {
   const dy = event.movementY ?? 0;
   mouseDebug = `마우스: 잠금=${hasLock ? '예' : '아니오'} dx=${dx} dy=${dy}`;
   if (!hasLock || !gameActive || paused || inspecting || choosing) return;
+  if (ignoreNextMouseDelta) { ignoreNextMouseDelta = false; return; }
   camera.rotation.y -= dx * MOUSE_SENSITIVITY;
   camera.rotation.x -= dy * MOUSE_SENSITIVITY;
   camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -PITCH_LIMIT, PITCH_LIMIT);
 }, true);
-window.addEventListener('blur', () => keys.clear());
+function resetInputAfterFocusChange() {
+  keys.clear();
+  lastTime = performance.now();
+  ignoreNextMouseDelta = true;
+}
+window.addEventListener('blur', resetInputAfterFocusChange);
+window.addEventListener('focus', resetInputAfterFocusChange);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) resetInputAfterFocusChange();
+  else resetInputAfterFocusChange();
+});
 renderer.domElement.addEventListener('click', () => {
   if (gameActive && !locked && !paused && !inspecting && !choosing) renderer.domElement.requestPointerLock();
 });
