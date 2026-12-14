@@ -1,0 +1,237 @@
+import * as THREE from 'three';
+import './style.css';
+
+type StoryState = { choice: 'help' | 'leave' | null; inspected: string[] };
+const SAVE_KEY = 'the-last-choice-save-v1';
+
+const app = document.querySelector<HTMLDivElement>('#app')!;
+app.innerHTML = `
+  <div id="game">
+    <div id="vignette"></div>
+    <div id="topline"><span>THE LAST CHOICE</span><span>CHAPTER 01 — AWAKENING</span></div>
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="message" aria-live="polite"></div>
+    <div id="intro" class="panel">
+      <p class="eyebrow">A PSYCHOLOGICAL HORROR EXPERIENCE</p>
+      <h1>THE LAST<br><em>CHOICE</em></h1>
+      <p class="intro-copy">모든 선택에는 흔적이 남는다.</p>
+      <button id="start">게임 시작</button>
+      <p class="controls">WASD 이동 <span>·</span> 마우스 시점 <span>·</span> E 조사 <span>·</span> ESC 메뉴</p>
+    </div>
+    <div id="inspect" class="panel hidden"><p class="eyebrow">OBSERVATION</p><h2 id="inspect-title"></h2><p id="inspect-copy"></p><button id="close-inspect">닫기</button></div>
+    <div id="choice" class="panel hidden"><p class="eyebrow">YOUR DECISION</p><h2>문 너머에서 누군가 도움을 청한다.</h2><p>목소리는 희미하지만 분명히 당신을 부르고 있다.</p><div class="choice-buttons"><button id="choose-help">문을 열어 확인한다</button><button id="choose-leave" class="secondary">모른 척하고 돌아선다</button></div></div>
+    <div id="pause" class="panel hidden"><p class="eyebrow">PAUSED</p><h2>잠시 멈춤</h2><button id="resume">계속하기</button></div>
+    <div id="footer"><span>W A S D 이동</span><span>E 조사</span></div>
+  </div>
+`;
+
+const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const ui = {
+  intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), message: $('#message'),
+  inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
+  closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
+  chooseLeave: $('#choose-leave'), pause: $('#pause'), resume: $('#resume'),
+};
+
+let state: StoryState = { choice: null, inspected: [] };
+try {
+  const saved = localStorage.getItem(SAVE_KEY);
+  if (saved) state = { ...state, ...JSON.parse(saved) as Partial<StoryState> };
+} catch { /* Ignore invalid or unavailable local storage. */ }
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x090b10);
+scene.fog = new THREE.FogExp2(0x090b10, 0.045);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 80);
+camera.position.set(0, 1.65, 3.7);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+$('#game').prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x7c879d, 0x17100d, 0.55));
+const moon = new THREE.DirectionalLight(0x8799bd, 1.1);
+moon.position.set(-4, 7, 3); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
+scene.add(moon);
+const lamp = new THREE.PointLight(0xffb56b, 15, 8, 2);
+lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
+
+const materials = {
+  wall: new THREE.MeshStandardMaterial({ color: 0x4b4640, roughness: 0.96 }),
+  floor: new THREE.MeshStandardMaterial({ color: 0x292522, roughness: 0.93 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x39291f, roughness: 0.82 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.75 }),
+  cloth: new THREE.MeshStandardMaterial({ color: 0x55504b, roughness: 1 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0x77716a, metalness: 0.65, roughness: 0.38 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x171b22, metalness: 0.45, roughness: 0.16 }),
+};
+const colliders: THREE.Box3[] = [];
+const interactables: { mesh: THREE.Object3D; id: string; title: string; copy: string; action?: 'choice' }[] = [];
+
+function box(name: string, size: [number, number, number], pos: [number, number, number], mat: THREE.Material, solid = true) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+  mesh.name = name; mesh.position.set(...pos); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+  if (solid) colliders.push(new THREE.Box3().setFromObject(mesh));
+  return mesh;
+}
+function addInteractable(mesh: THREE.Object3D, id: string, title: string, copy: string, action?: 'choice') {
+  interactables.push({ mesh, id, title, copy, action });
+}
+function pointLight(color: number, intensity: number, pos: [number, number, number], distance: number) {
+  const light = new THREE.PointLight(color, intensity, distance, 2);
+  light.position.set(...pos); scene.add(light); return light;
+}
+
+// Bedroom shell and a short hallway beyond the open doorway.
+box('bedroom-floor', [8, .2, 8], [0, -.12, 0], materials.floor);
+box('back-wall', [8, 3.5, .2], [0, 1.65, -4], materials.wall);
+box('left-wall', [.2, 3.5, 8], [-4, 1.65, 0], materials.wall);
+box('right-wall', [.2, 3.5, 8], [4, 1.65, 0], materials.wall);
+box('front-left', [2.4, 3.5, .2], [-2.8, 1.65, 4], materials.wall);
+box('front-right', [2.4, 3.5, .2], [2.8, 1.65, 4], materials.wall);
+box('ceiling', [8, .2, 8], [0, 3.4, 0], materials.dark);
+box('hall-floor', [3.2, .2, 8], [0, -.12, -8], materials.floor);
+box('hall-left', [.2, 3.5, 8], [-1.7, 1.65, -8], materials.wall);
+box('hall-right', [.2, 3.5, 8], [1.7, 1.65, -8], materials.wall);
+box('hall-end', [3.2, 3.5, .2], [0, 1.65, -12], materials.wall);
+
+// Bed, bedside table, lamp, framed photograph, clock, mirror and note.
+box('bed-frame', [2.5, .38, 3.1], [-2.25, .24, -.7], materials.wood);
+box('mattress', [2.38, .32, 2.95], [-2.25, .58, -.7], materials.cloth);
+box('pillow', [.85, .2, .55], [-2.25, .82, -1.7], materials.wall);
+box('nightstand', [.85, .9, .8], [-2.45, .45, -2.7], materials.wood);
+const photo = box('photo-frame', [.72, .9, .08], [-2.45, 1.25, -2.25], materials.metal, false);
+box('photo-image', [.57, .72, .025], [-2.45, 1.25, -2.19], materials.glass, false);
+addInteractable(photo, 'photo', '낡은 사진', '사진 속에는 이 집 앞에 서 있는 세 사람이 보인다. 그런데 오른쪽 사람의 얼굴만 검게 지워져 있다.');
+const clock = new THREE.Group(); clock.position.set(2.8, 1.8, -3.82); scene.add(clock);
+const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .08, 32), materials.metal);
+clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
+const hand = new THREE.Mesh(new THREE.BoxGeometry(.025, .24, .025), new THREE.MeshStandardMaterial({ color: 0x171717 }));
+hand.position.z = .055; hand.position.y = .08; clock.add(hand);
+addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에 멈춰 있다. 초침은 움직이지 않는데, 어딘가에서 똑딱이는 소리가 들린다.');
+const mirror = box('mirror', [.95, 1.55, .08], [3.82, 1.55, -.8], materials.glass, false);
+addInteractable(mirror, 'mirror', '흐릿한 거울', '거울 표면은 먼지로 뒤덮여 있다. 당신의 모습이 어렴풋이 비치지만, 움직임이 아주 조금 늦는 것 같다.');
+const desk = box('desk', [1.5, .16, .8], [1.9, .85, 2.1], materials.wood);
+box('desk-leg-a', [.12, .85, .12], [1.3, .4, 1.8], materials.wood);
+box('desk-leg-b', [.12, .85, .12], [2.5, .4, 1.8], materials.wood);
+const note = box('note', [.42, .03, .32], [1.9, .96, 2.1], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
+addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 짧은 문장이 적혀 있다. “이번에는 네가 먼저 선택해야 해.” 글씨는 낯설지 않다.');
+// Door at the end of the hall.
+const door = box('hall-door', [2.2, 2.8, .16], [0, 1.35, -11.82], materials.wood, false);
+const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -11.5], 2);
+addInteractable(door, 'door', '복도 끝의 문', '문 너머에서 누군가 당신을 부르는 듯한 소리가 들린다. 문고리가 천천히 흔들린다.', 'choice');
+
+const ceilingLamp = pointLight(0xffb36b, 2.3, [-2.5, 2.8, -1.1], 7);
+const hallwayLight = pointLight(0x8797ba, 1.3, [0, 2.5, -8.8], 5);
+void ceilingLamp; void hallwayLight; void knob;
+
+const keys = new Set<string>();
+let locked = false, paused = false, inspecting = false, choosing = false;
+let lastTime = 0, messageTimer = 0, cinematicUntil = 0;
+const velocity = new THREE.Vector3();
+const direction = new THREE.Vector3();
+const raycaster = new THREE.Raycaster();
+let currentTarget: typeof interactables[number] | null = null;
+const bounds = { minX: -3.55, maxX: 3.55, minZ: -11.3, maxZ: 3.55 };
+
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* Storage is optional. */ }
+}
+function showMessage(text: string) {
+  ui.message.textContent = text; ui.message.classList.add('visible');
+  window.clearTimeout(messageTimer);
+  messageTimer = window.setTimeout(() => ui.message.classList.remove('visible'), 3200);
+}
+function openPanel(panel: HTMLElement) { panel.classList.remove('hidden'); }
+function closePanel(panel: HTMLElement) { panel.classList.add('hidden'); }
+function inspect(target: typeof interactables[number]) {
+  if (target.action === 'choice') { openChoice(); return; }
+  inspecting = true; ui.inspectTitle.textContent = target.title; ui.inspectCopy.textContent = target.copy;
+  openPanel(ui.inspect); state.inspected = [...new Set([...state.inspected, target.id])]; save();
+  document.exitPointerLock();
+}
+function openChoice() {
+  choosing = true; openPanel(ui.choice); document.exitPointerLock();
+  // A restrained camera cue: ease the view toward the door, then restore player control.
+  const start = camera.quaternion.clone();
+  const target = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position, new THREE.Vector3(0, 1.4, -11.5), camera.up));
+  const begin = performance.now();
+  cinematicUntil = begin + 900;
+  const animateCue = (now: number) => {
+    const t = Math.min(1, (now - begin) / 650);
+    camera.quaternion.slerpQuaternions(start, target, t * t * (3 - 2 * t));
+    if (t < 1) requestAnimationFrame(animateCue);
+  };
+  requestAnimationFrame(animateCue);
+}
+function choose(value: 'help' | 'leave') {
+  state.choice = value; save(); choosing = false; closePanel(ui.choice);
+  showMessage(value === 'help' ? '당신은 문을 열기로 했다. 누군가 이 선택을 기억할 것이다.' : '당신은 발걸음을 돌렸다. 복도 끝에서 시계 소리가 멈췄다.');
+  if (value === 'help') door.rotation.y = -.18;
+  lamp.intensity = value === 'help' ? 9 : 4;
+  document.body.requestPointerLock();
+}
+function updateTarget() {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = raycaster.intersectObjects(interactables.map(x => x.mesh), true);
+  const hit = hits.find(x => x.distance < 2.8);
+  currentTarget = hit ? interactables.find(x => x.mesh === hit.object || x.mesh === hit.object.parent) ?? null : null;
+  ui.prompt.textContent = currentTarget ? `[ E ] ${currentTarget.title} 조사하기` : '';
+  ui.prompt.classList.toggle('visible', !!currentTarget && locked && !inspecting && !choosing);
+}
+function canMoveTo(x: number, z: number) {
+  if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false;
+  const p = new THREE.Vector3(x, 1.65, z);
+  return !colliders.some(b => p.x > b.min.x - .28 && p.x < b.max.x + .28 && p.z > b.min.z - .28 && p.z < b.max.z + .28);
+}
+function tick(time: number) {
+  requestAnimationFrame(tick);
+  const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
+  if (locked && !paused && !inspecting && !choosing && time > cinematicUntil) {
+    direction.set(Number(keys.has('KeyD')) - Number(keys.has('KeyA')), 0, Number(keys.has('KeyS')) - Number(keys.has('KeyW'))).normalize();
+    const speed = keys.has('ShiftLeft') ? 4.3 : 2.6;
+    const forward = new THREE.Vector3(); camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, camera.up).negate();
+    const move = forward.multiplyScalar(-direction.z).add(right.multiplyScalar(direction.x)).multiplyScalar(speed * dt);
+    const nx = camera.position.x + move.x, nz = camera.position.z + move.z;
+    if (canMoveTo(nx, camera.position.z)) camera.position.x = nx;
+    if (canMoveTo(camera.position.x, nz)) camera.position.z = nz;
+    camera.position.y = 1.65 + Math.sin(time * .008) * (move.length() > 0 ? .018 : .004);
+    updateTarget();
+  }
+  // Gentle irregular lamp flicker keeps the room alive without flashing.
+  lamp.intensity = 13.5 + Math.sin(time * .0021) * 1.1 + Math.sin(time * .013) * .35;
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(tick);
+
+ui.start.addEventListener('click', () => { closePanel(ui.intro); document.body.requestPointerLock(); });
+ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); document.body.requestPointerLock(); });
+ui.chooseHelp.addEventListener('click', () => choose('help'));
+ui.chooseLeave.addEventListener('click', () => choose('leave'));
+ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); document.body.requestPointerLock(); });
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+  if (!locked && !inspecting && !choosing && !ui.intro.classList.contains('hidden')) return;
+  if (!locked && !inspecting && !choosing && !paused) { paused = true; openPanel(ui.pause); }
+  if (locked) { paused = false; closePanel(ui.pause); }
+});
+document.addEventListener('keydown', (event) => {
+  keys.add(event.code);
+  if (event.code === 'KeyE' && locked && currentTarget && !inspecting && !choosing) inspect(currentTarget);
+  if (event.code === 'Escape') keys.clear();
+});
+document.addEventListener('keyup', event => keys.delete(event.code));
+renderer.domElement.addEventListener('click', () => {
+  if (!locked && !paused && ui.intro.classList.contains('hidden') && !inspecting && !choosing) document.body.requestPointerLock();
+});
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+});
+if (state.choice) showMessage(state.choice === 'help' ? '기록된 선택: 문을 열었다.' : '기록된 선택: 돌아섰다.');
