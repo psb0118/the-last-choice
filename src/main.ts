@@ -133,7 +133,7 @@ const hallwayLight = pointLight(0x8797ba, 1.3, [0, 2.5, -8.8], 5);
 void ceilingLamp; void hallwayLight; void knob;
 
 const keys = new Set<string>();
-let locked = false, paused = false, inspecting = false, choosing = false;
+let locked = false, gameActive = false, paused = false, inspecting = false, choosing = false;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
@@ -213,7 +213,7 @@ function updateTarget() {
   const hit = hits.find(x => x.distance < 2.8);
   currentTarget = hit ? interactables.find(x => x.mesh === hit.object || x.mesh === hit.object.parent) ?? null : null;
   ui.prompt.textContent = currentTarget ? `[ E ] ${currentTarget.title} 조사하기` : '';
-  ui.prompt.classList.toggle('visible', !!currentTarget && locked && !inspecting && !choosing);
+  ui.prompt.classList.toggle('visible', !!currentTarget && gameActive && !paused && !inspecting && !choosing);
 }
 function canMoveTo(x: number, z: number) {
   if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false;
@@ -223,7 +223,7 @@ function canMoveTo(x: number, z: number) {
 function tick(time: number) {
   requestAnimationFrame(tick);
   const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
-  if (locked && !paused && !inspecting && !choosing && time > cinematicUntil) {
+  if (gameActive && !paused && !inspecting && !choosing && time > cinematicUntil) {
     direction.set(Number(keys.has('KeyD')) - Number(keys.has('KeyA')), 0, Number(keys.has('KeyS')) - Number(keys.has('KeyW'))).normalize();
     const speed = keys.has('ShiftLeft') ? 4.3 : 2.6;
     const forward = new THREE.Vector3(); camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
@@ -244,7 +244,7 @@ function tick(time: number) {
 }
 requestAnimationFrame(tick);
 
-ui.start.addEventListener('click', () => { closePanel(ui.intro); renderer.domElement.requestPointerLock(); });
+ui.start.addEventListener('click', () => { gameActive = true; paused = false; closePanel(ui.intro); renderer.domElement.requestPointerLock(); });
 ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); renderer.domElement.requestPointerLock(); });
 ui.chooseHelp.addEventListener('click', () => choose('help'));
 ui.chooseLeave.addEventListener('click', () => choose('leave'));
@@ -257,12 +257,12 @@ document.addEventListener('pointerlockchange', () => {
 });
 document.addEventListener('keydown', (event) => {
   keys.add(event.code);
-  if (event.code === 'KeyE' && locked && currentTarget && !inspecting && !choosing) inspect(currentTarget);
+  if (event.code === 'KeyE' && gameActive && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
   if (event.code === 'Escape') keys.clear();
 });
 document.addEventListener('keyup', event => keys.delete(event.code));
 renderer.domElement.addEventListener('click', () => {
-  if (!locked && !paused && ui.intro.classList.contains('hidden') && !inspecting && !choosing) renderer.domElement.requestPointerLock();
+  if (gameActive && !locked && !paused && !inspecting && !choosing) renderer.domElement.requestPointerLock();
 });
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
