@@ -54,12 +54,16 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 $('#game').prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 1.15));
+scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 1.3));
 const moon = new THREE.DirectionalLight(0x899bbd, 1.05);
-moon.position.set(-4, 7, 3); moon.castShadow = false;
+moon.position.set(-4, 7, 3); moon.castShadow = false; moon.intensity = 1.15;
 scene.add(moon);
-const lamp = new THREE.PointLight(0xffc184, 10, 9, 1.7);
+const lamp = new THREE.PointLight(0xffc184, 10.5, 9, 1.7);
 lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
+// Low-power fill light lifts the desk and chair side without flattening the warm key light.
+const roomFillLight = new THREE.PointLight(0xc3c9d2, 1.8, 7.5, 2);
+roomFillLight.position.set(2.55, 2.15, 0.65);
+scene.add(roomFillLight);
 
 const colliders: THREE.Box3[] = [];
 const interactables: RoomInteractable[] = [];
@@ -806,15 +810,16 @@ function tick(time: number) {
   const baseLampIntensity = 10 - dayPressure * 2.8;
   const normalLampIntensity = baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
   const normalCeilingIntensity = environmentStage === 1
-    ? 4 + Math.sin(time * .013) * .18 + Math.sin(time * .037) * .08 + Math.sin(time * .0047) * .1
-    : environmentStage >= 2 ? 3.4 + Math.sin(time * .009) * .7 + Math.sin(time * .031) * .16 : 4;
+    ? 4.6 + Math.sin(time * .013) * .14 + Math.sin(time * .037) * .06 + Math.sin(time * .0047) * .08
+    : environmentStage >= 2 ? 3.8 + Math.sin(time * .009) * .42 + Math.sin(time * .031) * .1 : 4.6;
   const normalHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
   panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
   const blend = panelLightingBlend;
   playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.68, blend);
   playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 24 - dayPressure * 4, blend);
   lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, baseLampIntensity, blend);
-  ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 4, blend);
+  ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 4.6, blend);
+  roomFillLight.intensity = 1.8 - dayPressure * 0.45;
   const readableHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : 3.0 - dayPressure * 1.2;
   hallwayLight.intensity = THREE.MathUtils.lerp(normalHallwayIntensity, readableHallwayIntensity, blend);
 
@@ -823,6 +828,7 @@ function tick(time: number) {
   playerLight.color.setHex(atmosphere.playerLightColor);
   lamp.color.setHex(atmosphere.roomLightColor);
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
+  roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
   if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && time >= nextOmenAt) {
     const omens = [
       '복도 쪽에서 바닥이 한 번 삐걱였다.',
