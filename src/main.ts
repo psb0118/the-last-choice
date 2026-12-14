@@ -424,7 +424,7 @@ function renderStory() {
   if(value==='escape'||value==='stay'){
    ui.storyTitle.textContent=value==='stay'?'반복 엔딩':storyFlags.truth&&storyFlags.compassion?'진실 엔딩':'탈출 엔딩';
    ui.storyCopy.textContent=value==='stay'?'당신은 기록실에 남는다. 모니터 하나가 켜지고 새로운 관찰 대상의 파일이 생성된다.':storyFlags.truth&&storyFlags.compassion?'당신은 기록을 공개하고 반복을 끝냈다. 문밖에는 처음으로 아침이 찾아온다.':'당신은 집을 빠져나왔지만, 마지막 기록 한 줄은 여전히 비어 있다.';
-   ui.storyOptions.innerHTML='';const again=document.createElement('button');again.textContent='처음부터 다시';again.addEventListener('click',()=>{state={choice:null,inspected:[]};save();location.reload();});ui.storyOptions.append(again);return;
+   ui.storyOptions.innerHTML='';const again=document.createElement('button');again.textContent='처음부터 다시';again.addEventListener('click',()=>{state=createInitialState();save();location.reload();});ui.storyOptions.append(again);return;
   }
   storyStep++;renderStory();
  });ui.storyOptions.append(b);};
