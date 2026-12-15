@@ -223,8 +223,10 @@ test('all repeatedly inspected props keep their traces at the same time with day
 test('main reapplies room visual state after inspection, morning choice, and day transition', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   const helper = main.slice(main.indexOf('function applyRoomVisualState()'), main.indexOf('\n}', main.indexOf('function applyRoomVisualState()')));
-  assert.match(helper, /applyDailyRoomChanges\(scene, state\.day, state\.inspectionCounts\)/);
-  assert.match(helper, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
+  assert.match(helper, /applyRoomState\(scene, state\)/);
+  const roomState = await readFile(new URL('../src/room-state.ts', import.meta.url), 'utf8');
+  assert.match(roomState, /applyDailyRoomChanges\(scene, state\.day, state\.inspectionCounts \?\? \{\}\)/);
+  assert.match(roomState, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
   assert.doesNotMatch(main, /applyDailyRoomChanges\(scene, state\.day\);/);
 
   const inspectBlock = main.slice(main.indexOf('function inspect('), main.indexOf('function openPuzzle('));
