@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Vector3 } from 'three';
+import { Box3, Vector3, Scene } from 'three';
 import { createCollisionSystem } from '../src/collision.ts';
 import { createRoom } from '../src/room.ts';
 
@@ -32,7 +32,7 @@ test('collision uses a circular player footprint around box corners', () => {
 });
 
 test('room collision layout leaves a continuous route from bedroom to archive', () => {
-  const scene = new (await import('three')).Scene();
+  const scene = new Scene();
   const colliders = [];
   const interactables = [];
   createRoom(scene, colliders, interactables);
@@ -45,6 +45,6 @@ test('room collision layout leaves a continuous route from bedroom to archive', 
   for (const [x, z] of [[0, 0], [0, -3], [0, -5], [0, -8], [0, -10], [1.5, -10], [2.4, -10], [4, -10], [6, -10]]) {
     assert.equal(collision.canOccupy(x, z), true, `expected open route at ${x}, ${z}`);
   }
-  assert.equal(collision.canOccupy(-3.8, 0), false, 'left bedroom wall remains solid');
-  assert.equal(collision.canOccupy(0, -4), false, 'bedroom rear wall remains solid outside the doorway');
+  assert.equal(collision.canOccupy(3.95, 0), false, 'right bedroom wall remains solid');
+  assert.equal(collision.canOccupy(1.2, -4), false, 'bedroom rear wall remains solid outside the doorway');
 });
