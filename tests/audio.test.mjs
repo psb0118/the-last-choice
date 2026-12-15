@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('ambient drone uses a softly detuned second tone and slow pitch modulation', async () => {
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  assert.match(audio, /ambientSecondOscillator\.frequency\.setValueAtTime\(73\.5, now\)/);
+  assert.match(audio, /ambientLfo\.frequency\.setValueAtTime\(0\.11, now\)/);
+  assert.match(audio, /lfoDepth\.gain\.setValueAtTime\(0\.42, now\)/);
+  assert.match(audio, /exponentialRampToValueAtTime\(0\.012, now \+ 1\.1\)/);
+});
+
+test('environment cues have shaped frequency movement and bounded gain', async () => {
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  assert.match(audio, /band\.frequency\.exponentialRampToValueAtTime\(720, now \+ 0\.48\)/);
+  assert.match(audio, /band\.frequency\.exponentialRampToValueAtTime\(940, now \+ 0\.78\)/);
+  assert.match(audio, /linearRampToValueAtTime\(0\.013, now \+ 0\.2\)/);
+  assert.match(audio, /linearRampToValueAtTime\(0\.03, now \+ 0\.09\)/);
+  assert.match(audio, /linearRampToValueAtTime\(0\.024, now \+ 0\.022\)/);
+  assert.match(audio, /Math\.min\(0\.045, Number\.isFinite\(peakGain\)/);
+});
+
+test('clock tick strength changes pitch and loudness with a safe upper limit', async () => {
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(audio, /const intensity = Number\.isFinite\(strength\).*Math\.min\(1\.5, strength\)/);
+  assert.match(audio, /const frequency = 760 \+ intensity \* 125/);
+  assert.match(audio, /const peakGain = Math\.min\(0\.042/);
+  assert.match(main, /audio\.playTick\(1\.4\)/);
+  assert.match(main, /audio\.playTick\(1\.15\)/);
+  assert.match(main, /audio\.playTick\(0\.85\)/);
+});

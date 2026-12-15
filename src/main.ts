@@ -1085,13 +1085,13 @@ function tick(time: number) {
   if (gameActive && !paused && modal.getActive() === 'none') {
     if (time >= nextClockTickAt) {
       if (environmentStage >= 2 && Math.random() < 0.45) {
-        audio.playTick();
+        audio.playTick(1.4);
         nextClockTickAt = time + (clockBeat++ % 2 === 0 ? 260 : 1120);
       } else if (environmentStage >= 1 && Math.random() < 0.3) {
-        audio.playTick();
+        audio.playTick(1.15);
         nextClockTickAt = time + (clockBeat++ % 2 === 0 ? 620 : 1280);
       } else {
-        audio.playTick();
+        audio.playTick(0.85);
         nextClockTickAt = time + 1000;
       }
     }

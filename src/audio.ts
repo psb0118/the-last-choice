@@ -3,6 +3,8 @@ export function createGameAudio() {
   let enabled = true;
   let ambientGain: GainNode | null = null;
   let ambientOscillator: OscillatorNode | null = null;
+  let ambientSecondOscillator: OscillatorNode | null = null;
+  let ambientLfo: OscillatorNode | null = null;
   let ambientEnabled = true;
 
   function resumeFromGesture(): void {
@@ -23,18 +25,34 @@ export function createGameAudio() {
     try {
       const now = context.currentTime;
       ambientOscillator = context.createOscillator();
+      ambientSecondOscillator = context.createOscillator();
+      ambientLfo = context.createOscillator();
       ambientGain = context.createGain();
       const lowpass = context.createBiquadFilter();
+      const secondGain = context.createGain();
+      const lfoDepth = context.createGain();
       ambientOscillator.type = 'sine';
       ambientOscillator.frequency.setValueAtTime(72, now);
+      ambientSecondOscillator.type = 'triangle';
+      ambientSecondOscillator.frequency.setValueAtTime(73.5, now);
+      ambientLfo.type = 'sine';
+      ambientLfo.frequency.setValueAtTime(0.11, now);
+      lfoDepth.gain.setValueAtTime(0.42, now);
+      ambientLfo.connect(lfoDepth);
+      lfoDepth.connect(ambientOscillator.frequency);
+      secondGain.gain.setValueAtTime(0.28, now);
       lowpass.type = 'lowpass';
-      lowpass.frequency.setValueAtTime(150, now);
+      lowpass.frequency.setValueAtTime(185, now);
       ambientGain.gain.setValueAtTime(0.0001, now);
-      ambientGain.gain.exponentialRampToValueAtTime(0.006, now + 0.8);
+      ambientGain.gain.exponentialRampToValueAtTime(0.012, now + 1.1);
       ambientOscillator.connect(lowpass);
+      ambientSecondOscillator.connect(secondGain);
+      secondGain.connect(lowpass);
       lowpass.connect(ambientGain);
       ambientGain.connect(context.destination);
       ambientOscillator.start(now);
+      ambientSecondOscillator.start(now);
+      ambientLfo.start(now);
       if (!ambientEnabled) ambientGain.gain.setTargetAtTime(0.0001, now, 0.025);
     } catch {
       ambientOscillator = null;
@@ -47,7 +65,7 @@ export function createGameAudio() {
     if (!context || !ambientGain) return;
     const now = context.currentTime;
     ambientGain.gain.cancelScheduledValues(now);
-    ambientGain.gain.setTargetAtTime(value ? 0.006 : 0.0001, now, 0.018);
+    ambientGain.gain.setTargetAtTime(value ? 0.012 : 0.0001, now, 0.045);
   }
 
   function playFootstepEcho(pan = 0): void {
@@ -63,8 +81,8 @@ export function createGameAudio() {
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(115, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.018, now + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.024, now + 0.022);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
       panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
       oscillator.connect(filter); filter.connect(gain); gain.connect(panner); panner.connect(context.destination);
       oscillator.start(now); oscillator.stop(now + 0.22);
@@ -87,8 +105,8 @@ export function createGameAudio() {
       filter.frequency.setValueAtTime(620, now);
       filter.Q.setValueAtTime(2.2, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.022, now + 0.09);
-      gain.gain.setValueAtTime(0.016, now + 0.34);
+      gain.gain.linearRampToValueAtTime(0.03, now + 0.09);
+      gain.gain.setValueAtTime(0.021, now + 0.34);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
       panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
       oscillator.connect(filter); filter.connect(gain); gain.connect(panner); panner.connect(context.destination);
@@ -112,11 +130,14 @@ export function createGameAudio() {
       const panner = context.createStereoPanner();
       source.buffer = buffer;
       band.type = 'bandpass';
-      band.frequency.setValueAtTime(420, now);
-      band.Q.setValueAtTime(0.7, now);
+      band.frequency.setValueAtTime(300, now);
+      band.frequency.exponentialRampToValueAtTime(720, now + 0.48);
+      band.frequency.exponentialRampToValueAtTime(940, now + 0.78);
+      band.frequency.exponentialRampToValueAtTime(260, now + 1.3);
+      band.Q.setValueAtTime(1.15, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.009, now + 0.18);
-      gain.gain.setValueAtTime(0.009, now + 0.72);
+      gain.gain.linearRampToValueAtTime(0.013, now + 0.2);
+      gain.gain.setValueAtTime(0.011, now + 0.72);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.3);
       panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
       source.connect(band); band.connect(gain); gain.connect(panner); panner.connect(context.destination);
@@ -127,12 +148,23 @@ export function createGameAudio() {
 
   function playTick(strength = 1): void {
     if (!enabled || !context) return;
-    playTone(880, 0.035, 0, 'sine');
+    const intensity = Number.isFinite(strength) ? Math.max(0, Math.min(1.5, strength)) : 1;
+    const frequency = 760 + intensity * 125;
+    const duration = 0.028 + intensity * 0.012;
+    const peakGain = Math.min(0.042, 0.018 + intensity * 0.016);
+    playTone(frequency, duration, 0, 'sine', peakGain);
   }
 
-  function playTone(frequency: number, duration: number, pan = 0, type: OscillatorType = 'sine'): void {
+  function playTone(
+    frequency: number,
+    duration: number,
+    pan = 0,
+    type: OscillatorType = 'sine',
+    peakGain = 0.045
+  ): void {
     if (!enabled || !context || !Number.isFinite(frequency) || frequency <= 0
       || !Number.isFinite(duration) || duration <= 0) return;
+    const safePeakGain = Math.max(0.0001, Math.min(0.045, Number.isFinite(peakGain) ? peakGain : 0.045));
     try {
       const now = context.currentTime;
       const oscillator = context.createOscillator();
@@ -141,7 +173,7 @@ export function createGameAudio() {
       oscillator.type = type;
       oscillator.frequency.setValueAtTime(frequency, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.045, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(safePeakGain, now + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
       oscillator.connect(gain);
