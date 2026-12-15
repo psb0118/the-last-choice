@@ -102,6 +102,19 @@ export type NpcHabitProfile = {
   repeatedInspectionCount?: number;
   repeatedInspectionTarget?: string;
 };
+export type MemoryRoomTrace = { target:string; repetitions:number };
+/** Selects the repeatedly inspected prop that should carry a subtle physical trace. */
+export function getMemoryRoomTrace(counts:Record<string,number>={}):MemoryRoomTrace|null {
+  const eligible=['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files'];
+  let target=''; let repetitions=1;
+  for(const id of eligible) {
+    const value=counts[id];
+    const safe=Number.isFinite(value) ? Math.max(0,Math.min(100,Math.floor(value))) : 0;
+    if(safe>repetitions) { target=id; repetitions=safe; }
+  }
+  return target ? {target,repetitions} : null;
+}
+
 export type PursuerMemoryProfile = {
   sprintCount?:number;
   stopCount?:number;
