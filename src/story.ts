@@ -445,3 +445,60 @@ export function getNpcConversationMemory(history: readonly string[], step: numbe
 
   return { line: '', patternLine: '' };
 }
+
+
+export type NpcConsistencyMemory = {
+  line: string;
+  pattern: 'consistent' | 'changed' | 'conflicted' | 'none';
+};
+
+/** Compares the player's daily trust/doubt pattern with their final-conversation choices. */
+export function getNpcConsistencyMemory(
+  dailyChoices: readonly string[],
+  dialogueHistory: readonly string[],
+  step: number
+): NpcConsistencyMemory {
+  const dailyTrust = dailyChoices.filter(item => item.endsWith(':trust')).length;
+  const dailyDoubt = dailyChoices.filter(item => item.endsWith(':doubt')).length;
+  const dailyPattern = dailyTrust >= 2 && dailyTrust > dailyDoubt
+    ? 'trust'
+    : dailyDoubt >= 2 && dailyDoubt > dailyTrust
+      ? 'doubt'
+      : null;
+  const choices = dialogueHistory
+    .filter(item => /^(0|1):(trust|doubt)$/.test(item))
+    .map(item => item.split(':')[1] as 'trust' | 'doubt');
+  const first = choices[0];
+  const latest = choices[choices.length - 1];
+
+  if (step < 1) return { line: '', pattern: 'none' };
+
+  if (step >= 2 && first && latest && first !== latest) {
+    return {
+      line: first === 'trust'
+        ? '“처음에는 내 말을 믿어 보겠다고 했어. 그런데 지금은 거리를 두려는구나. 생각이 바뀐 이유가 있겠지.”'
+        : '“처음에는 나를 의심했지만, 지금은 내 말을 들어 보려는구나. 무엇이 달라졌는지 궁금해.”',
+      pattern: 'changed'
+    };
+  }
+
+  if (dailyPattern && latest && dailyPattern !== latest) {
+    return {
+      line: dailyPattern === 'trust'
+        ? '“아침마다 내 쪽을 믿는 선택을 했는데, 지금은 의심하고 있어. 네가 마음을 바꾼 이유를 듣고 싶어.”'
+        : '“아침마다 나를 의심하는 쪽을 골랐는데, 지금은 내 말을 믿어 보려는구나. 그 변화가 낯설어.”',
+      pattern: 'conflicted'
+    };
+  }
+
+  if (dailyPattern && latest && dailyPattern === latest) {
+    return {
+      line: dailyPattern === 'trust'
+        ? '“아침마다 보여 준 태도와 지금 네 대답이 같아. 적어도 네 마음이 어디를 향하는지는 알겠어.”'
+        : '“아침마다 나와 거리를 두었고, 지금도 쉽게 믿지 않는구나. 네 태도는 일관돼.”',
+      pattern: 'consistent'
+    };
+  }
+
+  return { line: '', pattern: 'none' };
+}

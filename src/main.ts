@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -586,9 +586,11 @@ function renderStory() {
   }
   const dialogueBranch = getNpcDialogueBranch(state, step);
   const conversationMemory = getNpcConversationMemory(state.storyDialogueHistory ?? [], step);
+  const consistencyMemory = getNpcConsistencyMemory(state.dailyChoices, state.storyDialogueHistory ?? [], step);
   body += `\n\n${dialogueBranch.line}`;
   if (conversationMemory.line) body += `\n\n${conversationMemory.line}`;
   if (conversationMemory.patternLine) body += `\n${conversationMemory.patternLine}`;
+  if (consistencyMemory.line) body += `\n\n${consistencyMemory.line}`;
   options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));
   if(step===0){
     body += `\n\n${memory.openingLine}\n${memory.choiceLine}\n${memory.evidenceLine}`;

@@ -379,3 +379,30 @@ test('NPC conversation remembers the previous answer and recognizes repeated cho
  assert.match(state,/storyDialogueHistory\?: string\[\]/);
  assert.match(state,/v\.storyDialogueHistory === undefined/);
 });
+
+
+test('NPC notices consistency or contradiction between daily choices and dialogue', async () => {
+ const {getNpcConsistencyMemory}=await import('../src/story.ts');
+ const trustDays=['1:trust','2:trust','3:trust','4:doubt'];
+ const doubtDays=['1:doubt','2:doubt','3:doubt','4:trust'];
+ const consistent=getNpcConsistencyMemory(trustDays,['0:trust'],1);
+ assert.equal(consistent.pattern,'consistent');
+ assert.match(consistent.line,/아침마다 보여 준 태도/);
+ const contradictsDaily=getNpcConsistencyMemory(trustDays,['0:doubt'],1);
+ assert.equal(contradictsDaily.pattern,'conflicted');
+ assert.match(contradictsDaily.line,/아침마다 내 쪽을 믿는/);
+ const reversedDaily=getNpcConsistencyMemory(doubtDays,['0:trust'],1);
+ assert.equal(reversedDaily.pattern,'conflicted');
+ assert.match(reversedDaily.line,/아침마다 나를 의심/);
+ const changesMind=getNpcConsistencyMemory(trustDays,['0:trust','1:doubt'],2);
+ assert.equal(changesMind.pattern,'changed');
+ assert.match(changesMind.line,/처음에는 내 말을 믿어/);
+ const keepsCourse=getNpcConsistencyMemory(doubtDays,['0:doubt','1:doubt'],2);
+ assert.equal(keepsCourse.pattern,'consistent');
+ assert.match(keepsCourse.line,/네 태도는 일관돼/);
+ assert.equal(getNpcConsistencyMemory([],[],0).pattern,'none');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcConsistencyMemory\(state\.dailyChoices, state\.storyDialogueHistory \?\? \[\], step\)/);
+ assert.match(main,/if \(consistencyMemory\.line\)/);
+});
