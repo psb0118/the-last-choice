@@ -129,13 +129,13 @@ test('render loop reuses cached interactable raycast objects and center pointer'
 });
 
 
-test('room lighting keeps secondary surfaces readable with a restrained fill source',async()=>{
+test('room lighting keeps the flashlight dominant with a restrained ambient fill',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
- assert.match(source, /new THREE\.HemisphereLight\([^;]+1\.3\)/);
- assert.match(source, /const roomFillLight = new THREE\.PointLight\(0xc3c9d2, 1\.8, 7\.5, 2\)/);
- assert.match(source, /roomFillLight\.intensity = 1\.8 - dayPressure \* 0\.45/);
- assert.match(source, /ceilingLamp\.intensity = THREE\.MathUtils\.lerp\(normalCeilingIntensity, 4\.6, blend\)/);
+ assert.match(source, /new THREE\.HemisphereLight\([^;]+0\.22\)/);
+ assert.match(source, /const roomFillLight = new THREE\.PointLight\(0xc3c9d2, 0\.08, 4\.5, 2\)/);
+ assert.match(source, /roomFillLight\.intensity = 0\.08/);
+ assert.match(source, /ceilingLamp\.intensity = THREE\.MathUtils\.lerp\(normalCeilingIntensity, 1\.35, blend\)/);
 });
 
 
