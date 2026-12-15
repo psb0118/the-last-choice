@@ -56,7 +56,7 @@ test('maintenance confrontation is available only with both records and changes 
   const balanced = getNpcMaintenanceConfrontation(both, 0, 0);
   const trusting = getNpcMaintenanceConfrontation(both, 3, 0);
   const doubtful = getNpcMaintenanceConfrontation(both, 0, 3);
-  assert.match(balanced, /두 기록 중 하나는 사실과 달라/);
+  assert.match(balanced, /전원은 살아 있었고/);
   assert.match(trusting, /더는 피하지 않을게/);
   assert.match(doubtful, /네가 의심한 게 옳았어/);
   assert.notEqual(trusting, doubtful);
