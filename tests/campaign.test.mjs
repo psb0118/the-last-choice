@@ -730,6 +730,18 @@ test('pursuer chooses between watching, hiding response, noise investigation, an
  assert.equal(pursue.approachSpeed,7.4);
 });
 
+test('remembered interceptor and observer profiles change pursuit decisions',()=>{
+ const interceptor=getPursuerDecision({distance:3,memoryStyle:'interceptor'});
+ const standard=getPursuerDecision({distance:3,memoryStyle:'standard'});
+ const observer=getPursuerDecision({distance:5,moving:false,memoryStyle:'observer'});
+ const ordinary=getPursuerDecision({distance:5,moving:false,memoryStyle:'standard'});
+ assert.equal(interceptor.mode,'rush');
+ assert.ok(interceptor.approachSpeed>standard.approachSpeed);
+ assert.equal(observer.mode,'hesitate');
+ assert.ok(observer.approachSpeed<ordinary.approachSpeed);
+ assert.ok(observer.headIntensity>ordinary.headIntensity);
+});
+
 test('pursuer decision safely clamps invalid and extreme player habit values',()=>{
  const safe=getPursuerDecision({distance:NaN,sprintCount:Infinity,stopCount:-8,elapsedMs:NaN});
  assert.equal(safe.mode,'pursue');
