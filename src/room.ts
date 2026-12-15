@@ -11,7 +11,6 @@ export type RoomInteractable = {
   hitObjects?: THREE.Object3D[];
 };
 
-
 function createMemoryFingerprint(scene: THREE.Scene, id: string, position: [number,number,number], rotation: [number,number,number] = [0,0,0]): void {
   const group = new THREE.Group();
   group.name = `memory-trace-${id}`;
@@ -28,7 +27,21 @@ function createMemoryFingerprint(scene: THREE.Scene, id: string, position: [numb
   scene.add(group);
 }
 
+function getTraceStrength(repetitions: number): number {
+  return Math.min(1, 0.45 + (repetitions - 2) * 0.12);
+}
+
+/** Closed resting position of the desk drawer, including a repeated-inspection trace. */
+export function getDrawerTraceRestZ(inspectionCounts: Record<string, number> = {}): number {
+  const trace = getMemoryRoomTrace(inspectionCounts);
+  if (!trace || (trace.target !== 'desk-drawer' && trace.target !== 'drawer-paper')) return 0.35;
+  return 0.35 - 0.075 * getTraceStrength(trace.repetitions);
+}
+
 export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectionCounts: Record<string, number> = {}): void {
+  scene.userData.inspectionCounts = inspectionCounts;
+  const trace = getMemoryRoomTrace(inspectionCounts);
+  const strength = trace ? getTraceStrength(trace.repetitions) : 0;
   const photo = scene.getObjectByName('photo-frame');
   const photoImage = scene.getObjectByName('photo-image');
   const clockHand = scene.getObjectByName('clock-hand');
@@ -43,10 +56,17 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
   if (photo) photo.rotation.z = day >= 8 ? -0.035 : 0;
   if (photoImage) photoImage.rotation.z = day >= 8 ? -0.035 : 0;
   if (clockHand) clockHand.rotation.z = day >= 5 ? (day - 4) * 0.045 : 0;
-  if (note) note.rotation.z = day >= 7 ? 0.055 : day >= 4 ? 0.025 : 0;
+  if (note) {
+    const noteTrace = trace?.target === 'note';
+    note.rotation.z = day >= 7 ? 0.055 : day >= 4 ? 0.025 : 0;
+    note.rotation.x = noteTrace ? 0.055*strength : 0;
+    note.position.x = 2.55 + (noteTrace ? 0.045*strength : 0);
+  }
   if (archiveFile) {
-    archiveFile.rotation.y = day >= 6 ? 0.045 : 0;
-    archiveFile.rotation.z = day >= 10 ? -0.035 : 0;
+    const archiveFilesTrace = trace?.target === 'archive-files';
+    archiveFile.rotation.y = (day >= 6 ? 0.045 : 0) + (archiveFilesTrace ? -0.075*strength : 0);
+    archiveFile.rotation.z = (day >= 10 ? -0.035 : 0) + (archiveFilesTrace ? -0.03*strength : 0);
+    archiveFile.position.x = 6.95 + (archiveFilesTrace ? 0.04*strength : 0);
   }
   if (maintenanceLog) {
     maintenanceLog.rotation.z = day >= 9 ? -0.065 : day >= 4 ? 0.035 : 0;
@@ -55,15 +75,18 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
   if (breakerSwitch) breakerSwitch.rotation.z = day >= 7 ? -0.42 : 0.42;
 
   // The most frequently inspected object keeps a faint fingerprint trace.
-  const trace = getMemoryRoomTrace(inspectionCounts);
   for (const id of ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']) {
     const mark = scene.getObjectByName(`memory-trace-${id}`);
     if (mark) mark.visible = trace?.target === id;
   }
-  const strength = trace ? Math.min(1, 0.45 + (trace.repetitions-2)*0.12) : 0;
-  if (mirrorFrame) { mirrorFrame.rotation.y = trace?.target === 'mirror' ? -0.018*strength : 0; mirrorFrame.position.x = 2.55 + (trace?.target === 'mirror' ? 0.035*strength : 0); }
-  if (mirror) { mirror.rotation.y = trace?.target === 'mirror' ? -0.012*strength : 0; mirror.position.x = 2.55 + (trace?.target === 'mirror' ? 0.035*strength : 0); }
-  if (deskDrawer) { deskDrawer.position.z = trace?.target === 'desk-drawer' || trace?.target === 'drawer-paper' ? 0.35 - 0.075*strength : 0.35; deskDrawer.rotation.x = trace?.target === 'desk-drawer' || trace?.target === 'drawer-paper' ? 0.018*strength : 0; }
+  const isMirrorTrace = trace?.target === 'mirror';
+  if (mirrorFrame) { mirrorFrame.rotation.y = isMirrorTrace ? -0.018*strength : 0; mirrorFrame.position.x = 2.55 + (isMirrorTrace ? 0.035*strength : 0); }
+  if (mirror) { mirror.rotation.y = isMirrorTrace ? -0.012*strength : 0; mirror.position.x = 2.55 + (isMirrorTrace ? 0.035*strength : 0); }
+  if (deskDrawer) {
+    deskDrawer.position.z = getDrawerTraceRestZ(inspectionCounts);
+    deskDrawer.rotation.x = trace?.target === 'desk-drawer' || trace?.target === 'drawer-paper' ? 0.018*strength : 0;
+  }
+  // The photo also receives a choice-driven tilt in applyChoiceRoomChanges, so keep both offsets.
   if (photoFrame) photoFrame.rotation.z = (day >= 8 ? -0.035 : 0) + (trace?.target === 'photo' ? -0.022*strength : 0);
   const clock = scene.getObjectByName('clock');
   if (clock) clock.rotation.z = trace?.target === 'clock' ? 0.012*strength : 0;
@@ -81,7 +104,10 @@ export function applyChoiceRoomChanges(scene: THREE.Scene, day: number, dailyCho
   const paperB = scene.getObjectByName('paper-scrap-b');
   const cable = scene.getObjectByName('bedside-cable-loop');
   const archiveFile = scene.getObjectByName('archive-files');
-  if (photo) photo.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018;
+  const inspectionCounts = (scene.userData.inspectionCounts ?? {}) as Record<string, number>;
+  const trace = getMemoryRoomTrace(inspectionCounts);
+  const photoTraceTilt = trace?.target === 'photo' ? -0.022 * getTraceStrength(trace.repetitions) : 0;
+  if (photo) photo.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018 + photoTraceTilt;
   if (photoImage) photoImage.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018;
   if (paperA) paperA.position.x = 1.25 + leaning * 0.12;
   if (paperB) paperB.position.z = 0.72 - leaning * 0.1;

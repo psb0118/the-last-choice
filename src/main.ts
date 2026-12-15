@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
-import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, type RoomInteractable } from './room';
+import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
@@ -10,7 +10,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getMemoryRoomTrace } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue } from './campaign';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -210,6 +210,12 @@ let drawerOpen = false;
 let drawerAnimating = false;
 const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
+function applyRoomVisualState() {
+  applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
+  applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
+  const drawer = scene.getObjectByName('desk-drawer');
+  if (drawer && drawerOpen && !drawerAnimating) drawer.position.z = 0.66;
+}
 
 function save() { saveState(state); }
 function recordPursuerHabit(key: 'sprintCount'|'stopCount'|'noiseCount'|'hideSuccessCount') {
@@ -373,7 +379,7 @@ function animateDrawer() {
   drawerAnimating = true;
   drawerOpen = !drawerOpen;
   const from = drawer.position.z;
-  const to = drawerOpen ? 0.66 : 0.35;
+  const to = drawerOpen ? 0.66 : getDrawerTraceRestZ(state.inspectionCounts ?? {});
   const paper = drawer.getObjectByName('drawer-paper');
   if (paper && drawerOpen) paper.visible = true;
   const started = performance.now();
@@ -401,7 +407,6 @@ function inspect(target: typeof interactables[number]) {
   npcRecentInspectCount = inspectNow - npcLastInspectAt < 12000 ? Math.min(5, npcRecentInspectCount + 1) : 1;
   npcLastInspectAt = inspectNow;
   npcInspectReactionUntil = inspectNow + 1800;
-  if (target.id === 'desk-drawer') animateDrawer();
   if (target.action === 'choice') { openChoice(); return; }
   if (target.action === 'puzzle') { openPuzzle(); return; }
   if (target.action === 'sleep') { attemptSleep(); return; }
@@ -418,10 +423,11 @@ function inspect(target: typeof interactables[number]) {
   openPanel(ui.inspect);
   state.inspectionCounts ??= {};
   state.inspectionCounts[target.id] = Math.min(100, (state.inspectionCounts[target.id] ?? 0) + 1);
-  applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
   state.inspected = [...new Set([...state.inspected, target.id])];
   if (isFirstCoreInspection) firstInspectionOmenPending = true;
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
+  applyRoomVisualState();
+  if (target.id === 'desk-drawer') animateDrawer();
   save();
   updateCampaignHud();
   if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;
@@ -480,8 +486,7 @@ function showDayBriefing() {
       if(currentIndex >= 0) state.dailyChoices[currentIndex] = entry;
       else state.dailyChoices.push(entry);
       save();
-      applyDailyRoomChanges(scene, state.day);
-      applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
+      applyRoomVisualState();
       for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) {
         const choiceButton = item as HTMLButtonElement;
         const selected = choiceButton === button;
@@ -541,7 +546,7 @@ function attemptSleep() {
     flashlightBattery = 100;
     flashlightEnabled = true;
     lastRechargePulseAt = 0;
-    applyDailyRoomChanges(scene, state.day);
+    applyRoomVisualState();
     state.dayInspected=[];
     state.morningBriefed=false;
     save();
