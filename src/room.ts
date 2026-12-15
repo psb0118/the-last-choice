@@ -10,7 +10,7 @@ export type RoomInteractable = {
   hitObjects?: THREE.Object3D[];
 };
 
-export function applyDailyRoomChanges(scene: THREE.Scene, day: number): void {
+export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectionCounts: Record<string, number> = {}): void {
   const photo = scene.getObjectByName('photo-frame');
   const photoImage = scene.getObjectByName('photo-image');
   const clockHand = scene.getObjectByName('clock-hand');
@@ -31,6 +31,24 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number): void {
     maintenanceLog.rotation.y = day >= 7 ? 0.045 : 0;
   }
   if (breakerSwitch) breakerSwitch.rotation.z = day >= 7 ? -0.42 : 0.42;
+
+  // Persistent inspection habits leave tiny physical changes in the room.
+  const mirrorFrame = scene.getObjectByName('mirror-frame');
+  const mirror = scene.getObjectByName('mirror');
+  const deskDrawer = scene.getObjectByName('desk-drawer');
+  const photoFrame = scene.getObjectByName('photo-frame');
+  const clock = scene.getObjectByName('clock');
+  const traceEntries = ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']
+    .map(id => ({ id, count: Number.isFinite(inspectionCounts[id]) ? Math.max(0, Math.min(100, Math.floor(inspectionCounts[id]))) : 0 }))
+    .filter(entry => entry.count >= 2)
+    .sort((a,b) => b.count-a.count);
+  const trace = traceEntries[0];
+  const strength = trace ? Math.min(1, 0.45 + (trace.count-2)*0.12) : 0;
+  if (mirrorFrame) { mirrorFrame.rotation.y = trace?.id === 'mirror' ? -0.018*strength : 0; mirrorFrame.position.x = 2.55 + (trace?.id === 'mirror' ? 0.035*strength : 0); }
+  if (mirror) { mirror.rotation.y = trace?.id === 'mirror' ? -0.012*strength : 0; mirror.position.x = 2.55 + (trace?.id === 'mirror' ? 0.035*strength : 0); }
+  if (deskDrawer) { deskDrawer.position.z = trace?.id === 'desk-drawer' || trace?.id === 'drawer-paper' ? 0.35 - 0.075*strength : 0.35; deskDrawer.rotation.x = trace?.id === 'desk-drawer' || trace?.id === 'drawer-paper' ? 0.018*strength : 0; }
+  if (photoFrame) photoFrame.rotation.z = (day >= 8 ? -0.035 : 0) + (trace?.id === 'photo' ? -0.022*strength : 0);
+  if (clock) clock.rotation.z = trace?.id === 'clock' ? 0.012*strength : 0;
 }
 
 
