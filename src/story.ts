@@ -702,7 +702,7 @@ export function getNpcReplyMemory(
   }
   if (choice === 'truth' || choice === 'truth-final') {
     if (clueCount >= 6) {
-      return { line: '“네가 모은 흔적은 여덟 개 중 ${clueCount}개야. 서로 다른 기록이 같은 일을 가리키고 있어. 남은 빈칸까지 확인하면 내가 왜 여기 있는지 알게 될 거야.”', tone: 'measured', length: 'long' };
+      return { line: `“네가 모은 흔적은 여덟 개 중 ${clueCount}개야. 서로 다른 기록이 같은 일을 가리키고 있어. 남은 빈칸까지 확인하면 내가 왜 여기 있는지 알게 될 거야.”`, tone: 'measured', length: 'long' };
     }
     return { line: '“답을 원한다는 건 알아. 하지만 아직 확인하지 않은 흔적이 있어. 내 설명만 듣기보다 네가 본 기록부터 연결해 봐.”', tone: 'measured', length: 'medium' };
   }
