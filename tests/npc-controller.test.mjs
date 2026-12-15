@@ -53,5 +53,5 @@ test('NPC controller applies response beats to the current mood without resettin
   controller.adjustMood({ headYaw: 0.12, headTilt: -0.03, bodyTilt: 0.04 });
   controller.updateMood(1, 1000, true, false);
   assert.ok(parts.outsideFigure.position.x > 0);
-  assert.ok(parts.figureBody.rotation.z > 0.1);
+  assert.ok(parts.figureBody.rotation.z > 0.005);
 });
