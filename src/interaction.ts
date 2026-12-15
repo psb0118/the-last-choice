@@ -13,4 +13,4 @@ export function isCorrectPuzzleCode(value: string, expected = '317'): boolean {
   return value.trim() === expected;
 }
 
-export { updateDailyChoice } from './morning.ts';
+export { applyMorningChoice as updateDailyChoice } from './morning.ts';
