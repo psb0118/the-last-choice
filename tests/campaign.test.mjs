@@ -730,6 +730,13 @@ test('pursuer chooses between watching, hiding response, noise investigation, an
  assert.equal(pursue.approachSpeed,7.4);
 });
 
+test('repeated inspections select one persistent room trace without changing clue requirements',()=>{
+ assert.deepEqual(getMemoryRoomTrace({mirror:4,'desk-drawer':2}),{target:'mirror',repetitions:4});
+ assert.deepEqual(getMemoryRoomTrace({'desk-drawer':3,'drawer-paper':2}),{target:'desk-drawer',repetitions:3});
+ assert.equal(getMemoryRoomTrace({mirror:1,photo:1}),null);
+ assert.equal(getMemoryRoomTrace({mirror:Infinity,photo:-2}),null);
+});
+
 test('remembered sound sensitivity scales recharge attraction chance safely',()=>{
  assert.equal(getPursuerNoiseChance(1),0.28);
  assert.ok(getPursuerNoiseChance(1.2)>getPursuerNoiseChance(1));
