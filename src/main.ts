@@ -1111,7 +1111,7 @@ function tick(time: number) {
         corridorShadowHead.rotation.y = 0.48;
         audio.playTone(58, .38, 0.72, 'triangle');
       }
-      const approachSpeed = isObserved ? 0.16 : 7.4;
+      const approachSpeed = hidingNow ? 0 : isObserved ? 0.16 : 7.4;
       const step = Math.min(distance - 0.72, approachSpeed * dt);
       corridorShadow.position.x += (dx / distance) * step;
       corridorShadow.position.z += (dz / distance) * step;

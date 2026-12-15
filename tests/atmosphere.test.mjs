@@ -109,6 +109,7 @@ test('flashlight can be toggled with F and its light output follows the toggle s
 test('the pursuer can be evaded by staying still, switching off the flashlight, and looking away', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove/);
+  assert.match(main, /const approachSpeed = hidingNow \? 0 : isObserved \? 0\.16 : 7\.4/);
   assert.match(main, /time - chaseHideStartedAt >= 1250/);
   assert.match(main, /chaseHideStartedAt === 0/);
   assert.match(main, /id="glitch"/);
