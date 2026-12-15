@@ -181,11 +181,13 @@ test('room surfaces use lightweight procedural plaster, wood, and fabric texture
 test('camera composition uses a slightly narrower default view while preserving close inspection focus',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const npc = await readFile(new URL('../src/npc.ts', import.meta.url), 'utf8');
  assert.match(source, /new THREE\.PerspectiveCamera\(58, innerWidth \/ innerHeight, 0\.1, 80\)/);
  assert.match(source, /const targetFov = pressureActive \? Math\.max\(48, gameSettings\.fov - 6\) : environmentStage >= 2 \? Math\.max\(50, gameSettings\.fov - 3\) : gameSettings\.fov/);
- assert.match(source, /npcTargetZ = outsideFigureStartZ \+ \(memory\.pose === 'open' \? -0\.38 : memory\.pose === 'guarded' \? 0\.28 : 0\)/);
- assert.match(source, /if \(npcMoodActive && storyVisible\)/);
- assert.match(source, /figureHead\.rotation\.y = THREE\.MathUtils\.lerp/);
+ assert.match(source, /npcController\.setMood\(/);
+ assert.match(source, /npcController\.updateMood\(/);
+ assert.match(npc, /moodTarget\.z/);
+ assert.match(npc, /figureHead\.rotation\.y = THREE\.MathUtils\.lerp/);
 });
 
 
@@ -216,15 +218,16 @@ test('choice-driven room details are deterministic and based on accumulated dail
 
 test('NPC gaze response is camera-aligned, smooth, and allocation-free in the render loop',async()=>{
  const { readFile } = await import('node:fs/promises');
- const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const source = await readFile(new URL('../src/npc.ts', import.meta.url), 'utf8');
  assert.ok(source.includes('const npcHeadWorld = new THREE.Vector3()'));
  assert.ok(source.includes('const gazeAlignment = npcGazeDirection.dot(cameraToNpc)'));
  assert.ok(source.includes('gazeAlignment > 0.78'));
  assert.ok(source.includes('Math.atan2(playerDirection.x, playerDirection.z)'));
  assert.ok(source.includes('figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend)'));
- assert.ok(source.includes('const gazeHeadTilt = npcTargetHeadTilt + evidenceHeadTilt'));
- assert.ok(source.includes('npcAvoidGazeUntil = time + 1350'));
- assert.ok(source.includes('const gazeHeadYaw = avoidingGaze ? npcTargetHeadYaw + npcAvoidGazeOffset : naturalHeadYaw'));
+ assert.ok(source.includes('const gazeHeadTilt = moodTarget.headTilt + evidenceHeadTilt'));
+ assert.ok(source.includes('avoidGazeUntil = time + 1350'));
+ assert.ok(source.includes('const gazeHeadYaw = avoidingGaze ? moodTarget.headYaw + avoidGazeOffset : naturalHeadYaw'));
+ assert.ok(source.includes('function updateMood('));
 });
 
 
@@ -277,7 +280,7 @@ test('NPC tracking turns body, torso, and head toward a nearby player with dista
  const invalid=getNpcTrackingPose(Number.NaN,0,2);
  assert.equal(invalid.influence,0);
  const {readFile}=await import('node:fs/promises');
- const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const source=await readFile(new URL('../src/npc.ts',import.meta.url),'utf8');
  assert.match(source,/outsideFigure\.rotation\.y = THREE\.MathUtils\.lerp/);
  assert.match(source,/figureBody\.rotation\.y = THREE\.MathUtils\.lerp/);
  assert.match(source,/figureArms\.rotation\.y = THREE\.MathUtils\.lerp/);
@@ -300,9 +303,9 @@ test('NPC briefly remembers the last visible bearing when the player circles beh
  assert.equal(far.remembering,false);
  assert.equal(far.bodyYaw,0);
  const {readFile}=await import('node:fs/promises');
- const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
- assert.match(source,/npcLastKnownWorldYaw/);
- assert.match(source,/time - npcLastKnownAt/);
+ const source=await readFile(new URL('../src/npc.ts',import.meta.url),'utf8');
+ assert.match(source,/lastKnownWorldYaw/);
+ assert.match(source,/frame\.time - lastKnownAt/);
 });
 
 
@@ -500,9 +503,9 @@ test('NPC body language reflects trust, doubt, repeated inspection, and skipped 
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcEmotionalPose\(state\.trust, state\.doubt, state\.dailyChoices, state\.inspectionCounts \?\? \{\}, state\.inspected\)/);
- assert.match(main,/npcTargetBodyTilt \+= emotionalPose\.bodyLean/);
- assert.match(main,/npcTargetArmTilt \+= emotionalPose\.armAngle/);
- assert.match(main,/npcTargetHeadTilt \+= emotionalPose\.headTilt/);
+ assert.match(main,/bodyTilt: .*\+ emotionalPose\.bodyLean/);
+ assert.match(main,/armTilt: .*\+ emotionalPose\.armAngle/);
+ assert.match(main,/headTilt: .*\+ emotionalPose\.headTilt/);
  assert.match(main,/npcTargetHeadYaw \+= emotionalPose\.headYaw/);
 });
 
