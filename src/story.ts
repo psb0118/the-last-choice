@@ -571,16 +571,16 @@ export function getNpcHabitMemory(
   inspectionCounts: Readonly<Record<string, number>> = {},
   inspected: readonly string[] = []
 ): NpcHabitMemory {
-  const labels: Record<string, string> = {
-    photo: '사진',
-    clock: '시계',
-    note: '쪽지',
-    mirror: '거울',
-    'boarded-window': '못 박힌 창문',
-    'drawer-paper': '서랍 속 메모',
-    'archive-recorder': '녹음기',
-    'archive-files': '기록철',
-    'desk-drawer': '책상 서랍'
+  const labels: Record<string, { name: string; objectParticle: string; topicParticle: string }> = {
+    photo: { name: '사진', objectParticle: '을', topicParticle: '은' },
+    clock: { name: '시계', objectParticle: '를', topicParticle: '는' },
+    note: { name: '쪽지', objectParticle: '를', topicParticle: '는' },
+    mirror: { name: '거울', objectParticle: '을', topicParticle: '은' },
+    'boarded-window': { name: '못 박힌 창문', objectParticle: '을', topicParticle: '은' },
+    'drawer-paper': { name: '서랍 속 메모', objectParticle: '를', topicParticle: '는' },
+    'archive-recorder': { name: '녹음기', objectParticle: '를', topicParticle: '는' },
+    'archive-files': { name: '기록철', objectParticle: '을', topicParticle: '은' },
+    'desk-drawer': { name: '책상 서랍', objectParticle: '을', topicParticle: '은' }
   };
   const clueOrder = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files','desk-drawer'];
   const repeatedTarget = clueOrder
@@ -592,11 +592,13 @@ export function getNpcHabitMemory(
     ? clueOrder.find(id => !inspected.includes(id)) ?? null
     : null;
   if (!repeatedTarget && !skippedTarget) return { line:'', repeatedTarget:null, skippedTarget:null };
-  const repeatedLine = repeatedTarget
-    ? `“${labels[repeatedTarget]}을(를) 여러 번 확인했지. 한 번 본 것으로는 마음이 놓이지 않았던 모양이야.”`
+  const repeatedLabel = repeatedTarget ? labels[repeatedTarget] : null;
+  const skippedLabel = skippedTarget ? labels[skippedTarget] : null;
+  const repeatedLine = repeatedLabel
+    ? `“${repeatedLabel.name}${repeatedLabel.objectParticle} 여러 번 확인했지. 한 번 본 것으로는 마음이 놓이지 않았던 모양이야.”`
     : '';
-  const skippedLine = skippedTarget
-    ? `“반면 ${labels[skippedTarget]}은(는) 끝내 확인하지 않았어. 일부러 피한 건지, 다른 흔적에 집중하느라 지나친 건지는 모르겠어.”`
+  const skippedLine = skippedLabel
+    ? `“반면 ${skippedLabel.name}${skippedLabel.topicParticle} 끝내 확인하지 않았어. 일부러 피한 건지, 다른 흔적에 집중하느라 지나친 건지는 모르겠어.”`
     : '';
   return {
     line: [repeatedLine, skippedLine].filter(Boolean).join(' '),
