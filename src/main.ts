@@ -555,7 +555,7 @@ function renderStory() {
   ui.storyOptions.innerHTML='';
   let speaker='문밖의 사람';
   let body='';
-  let options:{label:string;kind:'trust'|'truth'|'doubt'|'truth-final'|'stay'}[]=[];
+  let options:{label:string;kind:'trust'|'truth'|'doubt'|'truth-final'|'stay'|'claim-files'}[]=[];
   if(step===0){
     body='“열흘이나 걸렸네. 네가 매일 아침 내린 선택을 나는 전부 기억하고 있어.”\n\n“이제 묻고 싶겠지. 내가 누구냐고.”';
     options=[
