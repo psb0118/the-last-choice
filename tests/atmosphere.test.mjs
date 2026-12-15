@@ -113,7 +113,7 @@ test('the pursuer can be evaded by staying still, switching off the flashlight, 
   assert.match(main, /const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove/);
   assert.match(main, /const decision = getPursuerDecision\(/);
   assert.match(main, /const approachSpeed = decision\.approachSpeed/);
-  assert.match(main, /time - chaseHideStartedAt >= 1250/);
+  assert.match(main, /time - chaseHideStartedAt >= activePursuerHideDurationMs/);
   assert.match(main, /chaseHideStartedAt === 0/);
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
