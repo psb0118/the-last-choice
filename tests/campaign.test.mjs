@@ -741,7 +741,7 @@ test('remembered sound sensitivity scales recharge attraction chance safely',()=
  assert.equal(getPursuerNoiseChance(1),0.28);
  assert.ok(getPursuerNoiseChance(1.2)>getPursuerNoiseChance(1));
  assert.equal(getPursuerNoiseChance(Infinity),0.28);
- assert.equal(getPursuerNoiseChance(100),0.42);
+ assert.ok(Math.abs(getPursuerNoiseChance(100)-0.42)<1e-9);
 });
 
 test('patient pursuer plays one counter-cue only after a sustained hide',()=>{
