@@ -198,3 +198,36 @@ test('first-clue comparison is triggered only on the first core clue inspection'
   assert.match(main, /if \(isFirstCoreInspection && previousFirstCoreClue\)/);
   assert.match(main, /getNpcHabitChangeLine\(previousFirstCoreClue, target\.id\)/);
 });
+
+
+test('previous-run memory names only optional maintenance investigations that were actually skipped', () => {
+  const bothSkipped = getNpcPreviousRunMemory([
+    { ending: 'escape', clues: 8, trust: 0, doubt: 2, choice: 'leave', uninspectedOptional: ['maintenance-log', 'maintenance-breaker'] }
+  ], 1, 0, [], 0, 0);
+  assert.match(bothSkipped.line, /작업 일지와 분전반은 끝내 확인하지 않았지/);
+
+  const oneSkipped = getNpcPreviousRunMemory([
+    { ending: 'truth', clues: 8, trust: 2, doubt: 0, choice: 'help', uninspectedOptional: ['maintenance-breaker'] }
+  ], 1, 0, [], 0, 0);
+  assert.match(oneSkipped.line, /분전반은 끝내 확인하지 않았어/);
+  assert.doesNotMatch(oneSkipped.line, /작업 일지와 분전반/);
+
+  const bothInspected = getNpcPreviousRunMemory([
+    { ending: 'truth', clues: 8, trust: 2, doubt: 0, choice: 'help', uninspectedOptional: [] }
+  ], 1, 0, [], 0, 0);
+  assert.doesNotMatch(bothInspected.line, /끝내 확인하지 않았/);
+
+  const legacy = getNpcPreviousRunMemory([
+    { ending: 'escape', clues: 8, trust: 0, doubt: 2, choice: 'leave' }
+  ], 1, 0, [], 0, 0);
+  assert.doesNotMatch(legacy.line, /끝내 확인하지 않았/);
+});
+
+test('ending history stores skipped optional investigation IDs without changing core clue count', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const state = await readFile(new URL('../src/state.ts', import.meta.url), 'utf8');
+  assert.match(state, /uninspectedOptional = optionalInvestigationIds/);
+  assert.match(state, /uninspectedOptional,/);
+  assert.match(state, /maintenance-log.*maintenance-breaker/);
+  assert.match(state, /clues: clueIds\.filter/);
+});

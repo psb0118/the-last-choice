@@ -882,6 +882,7 @@ export type NpcPreviousRunRecord = {
   choice: 'help' | 'leave' | null;
   firstInspected?: string;
   mostInspected?: string;
+  uninspectedOptional?: string[];
 };
 
 export function getNpcPreviousRunMemory(
@@ -917,13 +918,24 @@ export function getNpcPreviousRunMemory(
     const mostObjectLine = previous.mostInspected && clueNames[previous.mostInspected]
       ? `가장 여러 번 살펴본 건 ${clueNames[previous.mostInspected]}였어.`
       : '';
+    const optionalNames: Record<string, string> = {
+      'maintenance-log': '작업 일지', 'maintenance-breaker': '분전반'
+    };
+    const omittedOptional = (previous.uninspectedOptional ?? [])
+      .filter(id => optionalNames[id])
+      .map(id => optionalNames[id]);
+    const omittedOptionalLine = omittedOptional.length === 2
+      ? '작업 일지와 분전반은 끝내 확인하지 않았지.'
+      : omittedOptional.length === 1
+        ? `${omittedOptional[0]}은(는) 끝내 확인하지 않았어.`
+        : '';
     const priorApproach = previous.choice === 'help'
       ? '지난번에는 문 앞의 사람에게 먼저 손을 내밀었지.'
       : previous.choice === 'leave'
         ? '지난번에는 문 앞의 사람에게서 물러섰지.'
         : '지난번에는 네가 어떤 태도를 보였는지도 기억하고 있어.';
     return {
-      line: endingLine + ' “그리고 핵심 흔적은 ' + previous.clues + '개를 찾았어. ' + priorApproach + ' ' + firstObjectLine + ' ' + mostObjectLine + ' 이번에는 첫날부터 달라질 수 있을까?”',
+      line: endingLine + ' “그리고 핵심 흔적은 ' + previous.clues + '개를 찾았어. ' + priorApproach + ' ' + firstObjectLine + ' ' + mostObjectLine + ' ' + omittedOptionalLine + ' 이번에는 첫날부터 달라질 수 있을까?”',
       previousEnding: previous.ending
     };
   }

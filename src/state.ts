@@ -86,6 +86,8 @@ export type EndingHistoryRecord = {
   firstInspected?: string;
   /** Optional most-inspected core clue, calculated from this run's actual counts. */
   mostInspected?: string;
+  /** Optional side investigations not inspected in this run; older records omit this field. */
+  uninspectedOptional?: string[];
   timestamp: number;
 };
 export const ENDING_HISTORY_KEY = 'the-last-choice-ending-history-v1';
@@ -104,6 +106,7 @@ export function getEndingHistory(): EndingHistoryRecord[] {
       && Number.isFinite(item.doubt) && Number.isFinite(item.timestamp)
       && (item.firstInspected === undefined || typeof item.firstInspected === 'string')
       && (item.mostInspected === undefined || typeof item.mostInspected === 'string')
+      && (item.uninspectedOptional === undefined || (Array.isArray(item.uninspectedOptional) && item.uninspectedOptional.every(id => id === 'maintenance-log' || id === 'maintenance-breaker')))
     );
   } catch { return []; }
 }
@@ -131,6 +134,8 @@ export function recordEndingHistory(state: StoryState): EndingHistoryRecord[] {
     .filter(id => (state.inspectionCounts?.[id] ?? 0) > 0)
     .sort((a, b) => (state.inspectionCounts?.[b] ?? 0) - (state.inspectionCounts?.[a] ?? 0)
       || state.inspected.indexOf(a) - state.inspected.indexOf(b))[0];
+  const optionalInvestigationIds = ['maintenance-log', 'maintenance-breaker'];
+  const uninspectedOptional = optionalInvestigationIds.filter(id => !state.inspected.includes(id));
   const record: EndingHistoryRecord = {
     ending: state.ending,
     run: getNextEndingRunNumber(history, getCompletedRuns()),
@@ -141,6 +146,7 @@ export function recordEndingHistory(state: StoryState): EndingHistoryRecord[] {
     choice: state.choice,
     ...(firstInspected ? { firstInspected } : {}),
     ...(mostInspected ? { mostInspected } : {}),
+    uninspectedOptional,
     timestamp: Date.now()
   };
   history.push(record);
