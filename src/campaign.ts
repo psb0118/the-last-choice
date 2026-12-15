@@ -149,6 +149,7 @@ export type PursuerDecisionInput = {
   elapsedMs?: number;
   speedMultiplier?: number;
   noiseMultiplier?: number;
+  memoryStyle?: 'standard'|'interceptor'|'sound-hunter'|'patient'|'observer';
 };
 export type PursuerDecision = {
   mode:'hide'|'watch'|'investigate'|'rush'|'hesitate'|'pursue';
@@ -169,6 +170,10 @@ export function getPursuerDecision(input:PursuerDecisionInput={}):PursuerDecisio
   if(input.hiding) return {mode:'hide',approachSpeed:0,gaitWeight:0,headIntensity:0.18};
   if(input.observed) return {mode:'watch',approachSpeed:0.16,gaitWeight:0.08,headIntensity:0.12};
   if(input.noise) return {mode:'investigate',approachSpeed:8.6*speedMultiplier*noiseMultiplier,gaitWeight:1.12,headIntensity:1.2};
+  // The interceptor profile commits to a rush from farther away; the observer
+  // profile advances slowly while the player is still, keeping its gaze fixed.
+  if(input.memoryStyle==='interceptor' && distance<3.4) return {mode:'rush',approachSpeed:8.5*speedMultiplier,gaitWeight:1.2,headIntensity:1.3};
+  if(input.memoryStyle==='observer' && !input.moving) return {mode:'hesitate',approachSpeed:4.5*speedMultiplier,gaitWeight:0.42,headIntensity:1.3};
   if(distance<2.15) return {mode:'rush',approachSpeed:8.2*speedMultiplier,gaitWeight:1.18,headIntensity:1.25};
   if(sprints>=2 && input.moving) return {mode:'rush',approachSpeed:8.0*speedMultiplier,gaitWeight:1.1,headIntensity:1.12};
   if(stops>=2 && !input.moving && elapsed<5200) {
