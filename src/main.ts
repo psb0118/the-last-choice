@@ -4,6 +4,7 @@ import { loadState, saveState, getCompletedRuns, recordCompletedRun, createIniti
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
+import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
@@ -18,6 +19,9 @@ mountGameUI(app, debugMarkup);
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const ui = {
+  settings: $('#settings'), settingsBack: $('#settings-back'), settingsQuality: $('#settings-quality') as HTMLSelectElement,
+  settingsSensitivity: $('#settings-sensitivity') as HTMLInputElement, settingsSensitivityValue: $('#settings-sensitivity-value'),
+  settingsFov: $('#settings-fov') as HTMLInputElement, settingsFovValue: $('#settings-fov-value'), settingsOpen: $('#settings-open'),
   intro: $('#intro'), start: $('#start'), prompt: $('#prompt'), crosshair: $('#crosshair'), message: $('#message'), choiceHesitation: $('#choice-hesitation'),
   dialogue: $('#dialogue'), dialogueSpeaker: $('#dialogue-speaker'), dialogueCopy: $('#dialogue-copy'), dialogueNext: $('#dialogue-next'),
   notebook: $('#notebook'), notebookProgress: $('#notebook-progress'), notebookList: $('#notebook-list'), notebookToggle: $('#notebook-toggle'), notebookClose: $('#notebook-close'),
@@ -26,7 +30,7 @@ const ui = {
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action') as HTMLButtonElement, pause: $('#pause'), resume: $('#resume'),
   dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), flashlightHud: $('#flashlight-hud'), batteryFill: $('#battery-fill'), pauseWhisper: $('#pause-whisper'), glitch: $('#glitch'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
-const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story });
+const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, settings: ui.settings, story: ui.story });
 modal.setModal('intro');
 
 let state: StoryState = loadState();
@@ -45,13 +49,14 @@ playerLight.position.set(0, 0, 0);
 playerLight.target.position.set(0, 0, -1);
 camera.add(playerLight, playerLight.target);
 scene.add(camera);
-const MOUSE_SENSITIVITY = 0.0022;
+let gameSettings: GameSettings = loadGameSettings();
+let mouseSensitivity = gameSettings.mouseSensitivity;
 const PITCH_LIMIT = Math.PI / 2 - 0.08;
 // Low-spec laptop profile: reduce GPU load and memory bandwidth.
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
+renderer.setPixelRatio(Math.min(devicePixelRatio, gameSettings.quality === 'performance' ? 0.7 : 0.9));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = gameSettings.quality === 'balanced';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.9;
@@ -59,6 +64,7 @@ $('#game').prepend(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 0.22));
 const moon = new THREE.DirectionalLight(0x899bbd, 0.12);
+moon.castShadow = gameSettings.quality === 'balanced';
 moon.position.set(-4, 7, 3);
 moon.castShadow = true;
 moon.shadow.mapSize.set(512, 512);
@@ -207,13 +213,36 @@ function updateCampaignHud() {
   ui.dayHud.textContent='DAY '+String(state.day).padStart(2,'0')+' / 10';
   ui.missionHud.textContent='오늘의 임무 '+progress.complete+'/'+progress.required+' · 핵심 흔적 '+['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length+'/8';
 }
+function applyGameSettings() {
+  mouseSensitivity = gameSettings.mouseSensitivity;
+  camera.fov = gameSettings.fov;
+  camera.updateProjectionMatrix();
+  const performanceMode = gameSettings.quality === 'performance';
+  renderer.setPixelRatio(Math.min(devicePixelRatio, performanceMode ? 0.7 : 0.9));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = !performanceMode;
+  moon.castShadow = !performanceMode;
+}
+function syncSettingsUI() {
+  ui.settingsQuality.value = gameSettings.quality;
+  ui.settingsSensitivity.value = String(gameSettings.mouseSensitivity);
+  ui.settingsSensitivityValue.textContent = `${gameSettings.mouseSensitivity.toFixed(4)} · ${Math.round(gameSettings.mouseSensitivity / 0.0022 * 100)}%`;
+  ui.settingsFov.value = String(gameSettings.fov);
+  ui.settingsFovValue.textContent = `${gameSettings.fov}°`;
+}
+function commitGameSettings(next: Partial<GameSettings>) {
+  gameSettings = sanitizeGameSettings({ ...gameSettings, ...next });
+  saveGameSettings(gameSettings);
+  syncSettingsUI();
+  applyGameSettings();
+}
 function showMessage(text: string) {
   ui.message.textContent = text; ui.message.classList.add('visible');
   window.clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => ui.message.classList.remove('visible'), 3200);
 }
 function modalName(panel: HTMLElement): Exclude<ActiveModal, 'none'> {
-  const entry = Object.entries({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story }).find(([, element]) => element === panel);
+  const entry = Object.entries({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, settings: ui.settings, story: ui.story }).find(([, element]) => element === panel);
   if (!entry) throw new Error('Unknown modal panel');
   return entry[0] as Exclude<ActiveModal, 'none'>;
 }
@@ -240,7 +269,7 @@ function openPanel(panel: HTMLElement) {
   keys.clear();
   modal.setModal(target);
   inspecting = target === 'inspect';
-  paused = target === 'pause';
+  paused = target === 'pause' || target === 'settings';
   notebookOpen = target === 'notebook';
   if (target === 'pause') {
     ui.pauseWhisper.textContent = state.day >= 7
@@ -1391,6 +1420,13 @@ ui.dialogue.addEventListener('keydown', event => { if (event.key === 'Enter' || 
 ui.puzzleCode.addEventListener('keydown', event => { if (event.key === 'Enter') submitPuzzle(); });
 ui.puzzleClose.addEventListener('click', () => { closePanel(ui.puzzle); renderer.domElement.requestPointerLock(); });
 ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); renderer.domElement.requestPointerLock(); });
+ui.settingsOpen.addEventListener('click', () => { syncSettingsUI(); openPanel(ui.settings); });
+ui.settingsBack.addEventListener('click', () => { closePanel(ui.settings); openPanel(ui.pause); });
+ui.settingsQuality.addEventListener('change', () => commitGameSettings({ quality: ui.settingsQuality.value === 'balanced' ? 'balanced' : 'performance' }));
+ui.settingsSensitivity.addEventListener('input', () => commitGameSettings({ mouseSensitivity: Number(ui.settingsSensitivity.value) }));
+ui.settingsFov.addEventListener('input', () => commitGameSettings({ fov: Number(ui.settingsFov.value) }));
+syncSettingsUI();
+applyGameSettings();
 function hasBlockingPanelOpen() { return modal.getActive() !== 'none'; }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
@@ -1437,8 +1473,8 @@ document.addEventListener('mousemove', (event) => {
   mouseDebug = `마우스: 잠금=${hasLock ? '예' : '아니오'} dx=${dx} dy=${dy}`;
   if (!hasLock || !gameActive || paused || inspecting || choosing) return;
   if (ignoreNextMouseDelta) { ignoreNextMouseDelta = false; return; }
-  camera.rotation.y -= dx * MOUSE_SENSITIVITY;
-  camera.rotation.x -= dy * MOUSE_SENSITIVITY;
+  camera.rotation.y -= dx * mouseSensitivity;
+  camera.rotation.x -= dy * mouseSensitivity;
   camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -PITCH_LIMIT, PITCH_LIMIT);
 }, true);
 function resetInputAfterFocusChange() {
@@ -1464,6 +1500,6 @@ renderer.domElement.addEventListener('click', () => {
 });
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85)); renderer.setSize(innerWidth, innerHeight);
+  applyGameSettings();
 });
 if (state.choice) showMessage(state.choice === 'help' ? '기록된 선택: 문을 열었다.' : '기록된 선택: 돌아섰다.');
