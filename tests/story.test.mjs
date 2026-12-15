@@ -209,7 +209,7 @@ test('previous-run memory names only optional maintenance investigations that we
   const oneSkipped = getNpcPreviousRunMemory([
     { ending: 'truth', clues: 8, trust: 2, doubt: 0, choice: 'help', uninspectedOptional: ['maintenance-breaker'] }
   ], 1, 0, [], 0, 0);
-  assert.match(oneSkipped.line, /분전반은 끝내 확인하지 않았어/);
+  assert.match(oneSkipped.line, /지난번에는 분전반 확인하지 않았어/);
   assert.doesNotMatch(oneSkipped.line, /작업 일지와 분전반/);
 
   const bothInspected = getNpcPreviousRunMemory([

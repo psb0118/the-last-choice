@@ -927,7 +927,7 @@ export function getNpcPreviousRunMemory(
     const omittedOptionalLine = omittedOptional.length === 2
       ? '작업 일지와 분전반은 끝내 확인하지 않았지.'
       : omittedOptional.length === 1
-        ? `${omittedOptional[0]}은(는) 끝내 확인하지 않았어.`
+        ? `지난번에는 ${omittedOptional[0]} 확인하지 않았어.`
         : '';
     const priorApproach = previous.choice === 'help'
       ? '지난번에는 문 앞의 사람에게 먼저 손을 내밀었지.'
