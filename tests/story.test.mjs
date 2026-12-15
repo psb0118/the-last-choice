@@ -193,8 +193,10 @@ test('NPC notices whether the player changes the first clue inspected on a new r
 test('first-clue comparison is triggered only on the first core clue inspection', async () => {
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /firstCoreClueThisRun = state\.inspected\.find/);
-  assert.match(main, /isFirstCoreInspection = !firstCoreClueThisRun/);
+  assert.match(main, /isFirstCoreClueInspection\(target\.id, state\.inspected\)/);
+  const investigation = await readFile(new URL('../src/investigation.ts', import.meta.url), 'utf8');
+  assert.match(investigation, /CORE_CLUE_IDS/);
+  assert.match(investigation, /inspectedIds\.some/);
   assert.match(main, /previousFirstCoreClue = getEndingHistory\(\)\.slice\(-1\)\[0\]\?\.firstInspected/);
   assert.match(main, /if \(isFirstCoreInspection && previousFirstCoreClue\)/);
   assert.match(main, /getNpcHabitChangeLine\(previousFirstCoreClue, target\.id\)/);
