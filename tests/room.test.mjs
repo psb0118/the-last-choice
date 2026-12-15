@@ -76,7 +76,7 @@ test('corridor false doorway is a real scene object but is non-blocking and day-
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(room, /corridor-false-door/);
   assert.match(room, /corridorFalseDoor\.visible = false/);
-  assert.match(room, /corridorFalseDoor,/);
+  assert.match(room, /corridorFalseDoor\s*\n\s*};/);
   assert.match(main, /state\.day >= 5 && falseDoorDay !== state\.day/);
   assert.match(main, /falseDoorUntil = time \+ 2200/);
   assert.match(main, /corridorFalseDoor\.visible = false/);
