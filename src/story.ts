@@ -747,6 +747,56 @@ export function getNpcRepetitionMemory(
   };
 }
 
+export type NpcPreviousRunRecord = {
+  ending: 'truth' | 'escape' | 'stay';
+  clues: number;
+  trust: number;
+  doubt: number;
+  choice: 'help' | 'leave' | null;
+};
+
+export function getNpcPreviousRunMemory(
+  history: readonly NpcPreviousRunRecord[],
+  completedRuns: number,
+  step: number,
+  inspected: readonly string[],
+  trust: number,
+  doubt: number
+): { line: string; previousEnding: string | null } {
+  if (completedRuns < 1 || history.length === 0 || step < 0 || step > 2) {
+    return { line: '', previousEnding: null };
+  }
+  const previous = history[history.length - 1];
+  if (!previous || !['truth','escape','stay'].includes(previous.ending)) {
+    return { line: '', previousEnding: null };
+  }
+  const endingNames = { truth: '진실 엔딩', escape: '탈출 엔딩', stay: '반복 엔딩' } as const;
+  const endingLine = previous.ending === 'truth'
+    ? '“지난번에는 끝까지 기록을 모아 진실에 도달했지. 네가 그때 남긴 선택을 나는 기억하고 있어.”'
+    : previous.ending === 'escape'
+      ? '“지난번에는 모든 답을 얻지 못한 채 문을 통과했어. 이번에도 같은 결정을 내릴지는 지켜보겠어.”'
+      : '“지난번에는 이곳에 남기로 했지. 그런데도 다시 돌아왔네. 이번에는 무엇이 달라졌을까?”';
+  if (step === 0) return { line: endingLine, previousEnding: previous.ending };
+  const clueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const currentClues = clueIds.filter(id => inspected.includes(id)).length;
+  if (step === 1) {
+    const progress = currentClues > previous.clues
+      ? '이번에는 지난번보다 더 많은 흔적을 찾아냈어.'
+      : currentClues < previous.clues
+        ? '이번에는 지난번보다 아직 확인하지 못한 흔적이 많아.'
+        : '지금까지 찾은 흔적의 수가 지난번과 같아.';
+    return { line: '“' + progress + ' 지난번에는 ' + previous.clues + '개였고, 지금은 ' + currentClues + '개야.”', previousEnding: previous.ending };
+  }
+  const previousBalance = previous.trust - previous.doubt;
+  const currentBalance = trust - doubt;
+  const direction = currentBalance > previousBalance + 1
+    ? '지난번보다 내 말을 조금 더 믿는 쪽으로 기울었구나.'
+    : currentBalance < previousBalance - 1
+      ? '지난번보다 나를 더 의심하고 있네.'
+      : '지난번과 비교해 네 태도는 크게 달라지지 않았어.';
+  return { line: '“' + direction + ' 지난번의 결말이 이번에도 반복될지는 네 선택에 달렸어.”', previousEnding: previous.ending };
+}
+
 export type NpcResponseChoice = 'trust' | 'truth' | 'doubt' | 'truth-final' | 'stay' | 'claim-files' | 'claim-first-photo';
 export type NpcResponseTiming = {
   delayMs: number;

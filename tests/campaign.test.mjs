@@ -587,3 +587,27 @@ test('NPC avoids repeating the same answer when the player repeats a dialogue ch
  assert.match(main,/if \(repetitionMemory\.line\) body \+=/);
  assert.match(main,/conversationMemory\.patternLine && !repetitionMemory\.line/);
 });
+
+
+test('NPC remembers the previous playthrough ending and compares current progress', async () => {
+ const {getNpcPreviousRunMemory}=await import('../src/story.ts');
+ const history=[{ending:'truth',clues:8,trust:7,doubt:1,choice:'help'}];
+ const opening=getNpcPreviousRunMemory(history,1,0,['photo'],2,0);
+ assert.equal(opening.previousEnding,'truth');
+ assert.match(opening.line,/진실에 도달했지/);
+ const progress=getNpcPreviousRunMemory(history,1,1,['photo','clock'],2,0);
+ assert.match(progress.line,/지난번보다 아직 확인하지 못한 흔적이 많아/);
+ assert.match(progress.line,/지난번에는 8개였고, 지금은 2개/);
+ const attitude=getNpcPreviousRunMemory(history,1,2,['photo','clock'],0,5);
+ assert.match(attitude.line,/지난번보다 나를 더 의심하고 있네/);
+ const escape=getNpcPreviousRunMemory([{ending:'escape',clues:5,trust:2,doubt:4,choice:'leave'}],2,0,[],0,0);
+ assert.match(escape.line,/문을 통과했어/);
+ const stay=getNpcPreviousRunMemory([{ending:'stay',clues:3,trust:0,doubt:6,choice:'leave'}],2,0,[],0,0);
+ assert.match(stay.line,/이곳에 남기로 했지/);
+ assert.equal(getNpcPreviousRunMemory([],0,0,[],0,0).line,'');
+ assert.equal(getNpcPreviousRunMemory(history,0,0,[],0,0).line,'');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcPreviousRunMemory\(getEndingHistory\(\), getCompletedRuns\(\), step/);
+ assert.match(main,/if \(previousRunMemory\.line\) body \+=/);
+});
