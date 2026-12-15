@@ -38,3 +38,23 @@ test('the first corridor creak omen plays the matching door creak cue', async ()
   assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);/);
   assert.match(main, /else if \(omenIndex === 3 \|\| omenIndex >= 4\)/);
 });
+
+
+test('environmental omens use visible or audible events instead of explanatory subtitles', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /const omenIndex = Math\.floor\(Math\.random\(\) \* 6\)/);
+  assert.match(main, /audio\.playDoorCreak\(-0\.6\)/);
+  assert.match(main, /corridorShadow\.visible = true/);
+  assert.doesNotMatch(main, /showMessage\(omens\[omenIndex\]\)/);
+  assert.doesNotMatch(main, /복도 끝의 그림자가, 네가 움직이기 전에 먼저 움직였다/);
+});
+
+test('selected campaign days activate a sprint-escapable corridor pursuit with a daily-progress penalty', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /\[4, 7, 9\]\.includes\(state\.day\)/);
+  assert.match(main, /chaseActive = true/);
+  assert.match(main, /6\.1 \* dt/);
+  assert.match(main, /camera\.position\.z > -4\.65/);
+  assert.match(main, /state\.dayInspected = \[\]/);
+  assert.match(main, /기록이 끊겼다\. 오늘의 흔적을 다시 확인해야 한다\./);
+});

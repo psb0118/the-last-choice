@@ -92,6 +92,9 @@ let archiveEventDay = 0;
 let archivePresenceUntil = 0;
 let corridorReactionDay = 0;
 let corridorReactionUntil = 0;
+let chaseActive = false;
+let chaseEncounterDay = 0;
+let chaseStartedAt = 0;
 let corridorHeadTarget = 0;
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
@@ -254,7 +257,7 @@ function closePanel(panel: HTMLElement) {
     corridorShadowHead.rotation.y = -0.25;
     corridorShadow.visible = true;
     corridorReactionUntil = performance.now() + 1450;
-    showMessage('복도 끝의 그림자가, 네가 움직이기 전에 먼저 움직였다.');
+    audio.playDoorCreak(-0.6);
     audio.playTone(66, 0.42, -0.68, 'sine');
   }
 }
@@ -1001,11 +1004,28 @@ function tick(time: number) {
     if (viewDirection.dot(doorDirection) < -0.15) {
       hallwayBlackoutPending = true;
       hallwayFlickerStartedAt = time;
-      showMessage('복도 조명이 불안하게 흔들렸다.');
       audio.playTone(110, .34, .18, 'sine');
     }
   }
 
+  // On selected later days, the corridor presence becomes an active pursuer.
+  // Sprinting back into the bedroom is the intended escape; being caught resets
+  // only today's inspection progress, never the collected story evidence.
+  if (!panelOpen && gameActive && locked && !chaseActive
+    && [4, 7, 9].includes(state.day) && chaseEncounterDay !== state.day
+    && camera.position.z < -9.2 && camera.position.z > -11.5) {
+    chaseActive = true;
+    chaseEncounterDay = state.day;
+    chaseStartedAt = time;
+    corridorShadow.position.set(camera.position.x, 0, -14.25);
+    corridorShadow.rotation.y = Math.PI;
+    corridorShadowHead.rotation.y = 0.42;
+    corridorShadow.scale.setScalar(1.08);
+    corridorShadow.visible = true;
+    corridorReactionUntil = Number.POSITIVE_INFINITY;
+    audio.playDoorCreak(-0.35);
+    audio.playFootstepEcho(0.65);
+  }
   if (!panelOpen && state.day >= 2 && corridorReactionDay !== state.day && camera.position.z < -5.5 && camera.position.z > -14.8) {
     const reaction = getCorridorReaction(
       state.day,
@@ -1023,11 +1043,10 @@ function tick(time: number) {
       corridorShadow.scale.setScalar(0.92);
       corridorShadow.visible = true;
       corridorReactionUntil = time + reaction.durationMs;
-      showMessage(reaction.message);
       audio.playTone(64 + Math.min(18, state.day * 1.5), .42, .55, 'sine');
     }
   }
-  if (corridorShadow.visible) {
+  if (corridorShadow.visible && !chaseActive) {
     corridorShadow.scale.setScalar(THREE.MathUtils.lerp(corridorShadow.scale.x, 1, Math.min(1, dt * 2.4)));
     corridorShadowHead.rotation.y = THREE.MathUtils.lerp(corridorShadowHead.rotation.y, corridorHeadTarget, Math.min(1, dt * 2.8));
     if (time >= corridorReactionUntil) {
@@ -1037,6 +1056,37 @@ function tick(time: number) {
     }
   }
 
+  if (chaseActive && gameActive && locked && !paused && !inspecting && !choosing && modal.getActive() === 'none') {
+    const dx = camera.position.x - corridorShadow.position.x;
+    const dz = camera.position.z - corridorShadow.position.z;
+    const distance = Math.hypot(dx, dz);
+    if (camera.position.z > -4.65) {
+      chaseActive = false;
+      corridorShadow.visible = false;
+      audio.playFootstepEcho(-0.65);
+    } else if (distance < 0.92 || time - chaseStartedAt > 9000) {
+      chaseActive = false;
+      corridorShadow.visible = false;
+      camera.position.set(0, 1.65, -4.2);
+      keys.clear();
+      wasMoving = false;
+      footstepAccumulator = 0;
+      state.dayInspected = [];
+      save();
+      updateCampaignHud();
+      lightStressUntil = time + 1450;
+      hallwayBlackoutPending = true;
+      hallwayFlickerStartedAt = time;
+      audio.playTone(54, .72, 0, 'triangle', .045);
+      showMessage('기록이 끊겼다. 오늘의 흔적을 다시 확인해야 한다.');
+    } else if (distance > 0.001) {
+      const step = Math.min(distance - 0.72, 6.1 * dt);
+      corridorShadow.position.x += (dx / distance) * step;
+      corridorShadow.position.z += (dz / distance) * step;
+      corridorShadow.rotation.y = Math.atan2(dx, dz);
+      corridorShadowHead.rotation.y = THREE.MathUtils.lerp(corridorShadowHead.rotation.y, 0, Math.min(1, dt * 3));
+    }
+  }
   // A brief impossible doorway appears in the corridor from DAY 05 onward.
   // It never blocks the player; looking directly at it does not trigger a forced scare.
   if (!panelOpen && state.day >= 5 && falseDoorDay !== state.day
@@ -1055,7 +1105,6 @@ function tick(time: number) {
     archiveEventDay = state.day;
     archivePresence.visible = true;
     archivePresenceUntil = time + 1450;
-    showMessage('기록철 뒤에서 누군가 숨을 멈췄다.');
     audio.playTone(68, .7, .25, 'sine');
     audio.playDoorCreak(0.82);
   }
@@ -1142,21 +1191,28 @@ function tick(time: number) {
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
   roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
   if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && time >= nextOmenAt) {
-    const omens = [
-      '복도 쪽에서 바닥이 한 번 삐걱였다.',
-      '방금 누군가 시야 끝을 지나간 것 같았다.',
-      '복도 조명이 잠깐 약해졌다. 다시 보니 아무 일도 없다.',
-      '어딘가에서 짧은 노크 소리가 들린 듯하다.',
-      '당신이 서 있는 곳 바로 뒤에서 발걸음이 멈췄다.',
-      '녹음기에서 방금 당신이 했던 말이 아주 작게 재생됐다.'
-    ];    const omenIndex = Math.floor(Math.random() * omens.length);
-    showMessage(omens[omenIndex]);
+    const omenIndex = Math.floor(Math.random() * 6);
     if (omenIndex === 0) {
       audio.playDoorCreak(-0.6);
-    } else if (omenIndex === 3 || omenIndex >= 4) {
-      audio.playTone(omenIndex >= 4 ? 92 : 180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
+      corridorShadow.position.set(camera.position.x + 0.8, 0, camera.position.z < -5 ? -8.8 : -8.8);
+      corridorShadow.visible = true;
+      corridorReactionUntil = time + 1050;
+    } else if (omenIndex === 1) {
+      corridorShadow.position.set(camera.position.x < 0 ? 0.9 : -0.9, 0, -8.7);
+      corridorShadow.visible = true;
+      corridorReactionUntil = time + 850;
+      audio.playFootstepEcho(camera.position.x < 0 ? 0.75 : -0.75);
+    } else if (omenIndex === 2) {
+      omenLightUntil = time + 1100;
+    } else if (omenIndex === 3) {
+      audio.playTone(180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
+    } else if (omenIndex === 4) {
+      audio.playFootstepEcho(Math.random() < .5 ? -.82 : .82);
+    } else {
+      archivePresence.visible = true;
+      archivePresenceUntil = time + 1050;
+      audio.playWhisperCue(Math.random() < .5 ? -.8 : .8);
     }
-    omenLightUntil = time + 1100;
     nextOmenAt = time + Math.max(11000, 36000 - state.day * 2300) + Math.random() * 9000;
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
