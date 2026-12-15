@@ -5,7 +5,7 @@ import { applyMouseLook, shouldPauseAfterPointerUnlock } from '../src/input.ts';
 test('mouse look preserves horizontal sensitivity and clamps vertical pitch', () => {
   const rotation = { x: 0.2, y: 0.4 };
   applyMouseLook(rotation, 10, 100, 0.01, 0.5);
-  assert.equal(rotation.y, 0.3);
+  assert.ok(Math.abs(rotation.y - 0.3) < 1e-12);
   assert.equal(rotation.x, -0.5);
 });
 
