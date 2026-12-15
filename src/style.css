@@ -90,3 +90,21 @@ button:disabled{opacity:.45;cursor:default;filter:grayscale(.5)}
 #story:has(#story-options button:nth-child(3)) { border-color: rgba(220,194,151,.5); }
 #story-options button { min-width: 145px; }
 #story-copy { white-space: pre-line; }
+
+
+/* Intro and small-screen layout: keep the first playable instructions readable. */
+.panel { max-height: min(88vh, 760px); overflow-y: auto; overscroll-behavior: contain; }
+.intro-details { max-width: 390px; margin: 0 auto 20px; color: #d0c7b8; font-size: 13px; line-height: 1.9; }
+.platform-note { max-width: 390px; margin: 18px auto 0; color: #8e887f !important; font-size: 11px !important; line-height: 1.8 !important; }
+.controls { line-height: 2; }
+@media (max-height: 620px) {
+  .panel { padding: 22px 26px; }
+  h1 { margin: 10px 0; font-size: clamp(34px, 7vh, 48px); }
+  .intro-copy { margin: 12px 0 16px; }
+  .intro-details { margin-bottom: 12px; }
+  .platform-note { margin-top: 10px; }
+}
+@media (max-width: 560px) {
+  .intro-details, .platform-note { max-width: 100%; }
+  .panel { width: min(94vw, 510px); }
+}

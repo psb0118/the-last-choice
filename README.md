@@ -1,47 +1,89 @@
 # THE LAST CHOICE
 
-A browser-first, first-person psychological horror prototype built with Three.js, TypeScript, and Vite. The project is structured so the same game can later be packaged for Windows with Electron or Tauri.
+A browser-first, first-person psychological horror game built with Three.js, TypeScript, and Vite. The browser version is the source of truth; the project keeps game logic separate from its future desktop packaging layer.
 
-## Requirements
+## Play
 
+- Live game: https://psb0118.github.io/the-last-choice/
+- Recommended browser: current desktop version of Chrome or Microsoft Edge.
+- Platform: desktop/laptop with a keyboard, mouse, and WebGL 2 support.
+- Mobile touch controls are not implemented. Phones and tablets are not currently supported.
+
+If the game does not start, update your browser and graphics driver, make sure hardware acceleration is enabled, and reload the page. The game uses WebGL, so a browser or device without WebGL 2 support cannot run it.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Click **게임 시작** | Start the game and capture the mouse |
+| W / A / S / D | Move |
+| Mouse | Look around |
+| E | Inspect or interact with the highlighted object |
+| N | Open or close the investigation notebook |
+| Esc | Release the mouse / open the pause flow |
+| Click **계속하기** | Resume and recapture the mouse |
+
+When a reading panel is open, use its on-screen button to close it. Click the game view to recapture the mouse if it has been released.
+
+## Current game
+
+- Ten-day campaign with a daily investigation objective and a final-day evidence gate.
+- Procedural abandoned bedroom, corridor, archive, and maintenance annex.
+- Eight core evidence items plus optional maintenance investigations.
+- First-person movement, collision, object targeting, puzzle interaction, and a multi-stage final conversation.
+- Branching endings and locally stored run history.
+- NPC responses that use recorded choices, evidence, investigation order, and previous-run history.
+- World events including a delayed mirror silhouette, corridor shadow, changing room props, lighting changes, and procedural audio.
+
+The environment is still made primarily from procedural geometry and lightweight generated surface textures. Some story anomalies are intentionally communicated through notebook or dialogue text; not every written anomaly has a matching physical world event yet. Visual quality and horror pacing remain active development areas.
+
+## Performance notes
+
+The renderer uses a low-power profile intended to remain usable on integrated graphics:
+- Antialiasing is disabled.
+- Device pixel ratio is capped at 0.85.
+- Real-time shadow maps are disabled.
+- Lighting and textures are kept relatively lightweight.
+
+Performance depends on the device, browser, resolution, and background applications. A stable 60 FPS is not guaranteed. Close demanding browser tabs and plug in a laptop when performance is poor.
+
+## Save data
+
+Campaign progress and ending history are stored in the browser's local storage. They are local to the browser profile and are not synchronized between devices. Clearing site data can erase the save.
+
+## Development
+
+Requirements:
 - Node.js 20.19+ or 22.12+
 - npm
 
-## Run locally
+Install and run locally:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (usually http://localhost:5173).
-
-## Controls
-
-- Click **게임 시작** to lock the mouse and enter the game.
-- WASD: move
-- Mouse: look
-- E: inspect / interact
-- Esc: release the mouse
-
-## Current prototype
-
-- Procedural 3D abandoned bedroom and hallway
-- First-person movement with collision bounds
-- Inspectable photograph, clock, mirror, note, and door
-- A first story choice with persistent local save
-- A short cinematic camera glance when the story choice is revealed
-- Atmospheric lighting, fog, and procedural ambient audio
-
-All current environment art is procedural placeholder geometry. Replaceable licensed models, textures, and sound assets can be added as the project grows.
-
-## Build
+Run automated tests and production build:
 
 ```bash
+npm test
 npm run build
 npm run preview
 ```
 
-## Desktop packaging roadmap
+The GitHub Actions workflow runs tests and the production build before deploying the site to GitHub Pages.
 
-The browser build is the source of truth. After gameplay is stable, add Electron or Tauri as a separate packaging layer. Do not duplicate game logic for the desktop build.
+## Architecture and desktop roadmap
+
+The web build remains the single source of truth. Gameplay systems are implemented in TypeScript modules and rendered with Three.js. Electron or Tauri can be added later as a separate Windows packaging layer without maintaining a second copy of the game logic.
+
+Desktop packaging is a roadmap item, not a currently released Windows executable. Before packaging, the game needs further gameplay, visual, accessibility, and performance validation.
+
+## Known limitations
+
+- Desktop keyboard-and-mouse controls only; no touch control scheme.
+- Procedural placeholder-style environment art remains in use; licensed production assets have not been integrated.
+- Horror events and their visual timing still require hands-on playtesting.
+- Minimum/recommended hardware requirements have not been benchmarked formally.
+- No Windows installer or Steam release is currently provided.

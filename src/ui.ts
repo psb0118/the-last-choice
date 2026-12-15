@@ -25,8 +25,10 @@ export function mountGameUI(app: HTMLElement, debugMarkup: string): void {
       <p class="eyebrow">A PSYCHOLOGICAL HORROR EXPERIENCE</p>
       <h1>THE LAST<br><em>CHOICE</em></h1>
       <p class="intro-copy">모든 선택에는 흔적이 남는다.</p>
+      <p class="intro-details">열흘 동안 방과 복도, 기록실에 남은 흔적을 조사하라. 매일의 임무를 마쳐야 다음 날로 넘어갈 수 있다. 마지막 날에는 여덟 가지 핵심 흔적이 필요하다.</p>
       <button id="start">게임 시작</button>
-      <p class="controls">WASD 이동 <span>·</span> 마우스 시점 <span>·</span> E 조사 <span>·</span> ESC 메뉴</p>
+      <p class="controls">WASD 이동 <span>·</span> 마우스 시점 <span>·</span> E 조사 <span>·</span> N 수첩 <span>·</span> ESC 마우스 해제</p>
+      <p class="platform-note">키보드와 마우스가 필요한 PC 브라우저 게임입니다. 모바일 조작은 지원하지 않습니다. 진행 상황은 현재 브라우저에 저장됩니다.</p>
     </div>
     <div id="inspect" class="panel hidden"><p class="eyebrow">OBSERVATION</p><h2 id="inspect-title"></h2><p id="inspect-copy"></p><button id="close-inspect">닫기</button></div>
     <div id="puzzle" class="panel hidden"><p class="eyebrow">OBSERVATION / LOCK</p><h2>세 자리 숫자를 입력하라</h2><p>방에서 찾은 단서를 조합해 문을 열어야 한다.</p><input id="puzzle-code" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="___" /><p id="puzzle-feedback" aria-live="polite"></p><div class="choice-buttons"><button id="puzzle-submit">확인</button><button id="puzzle-close" class="secondary">돌아가기</button></div></div>
