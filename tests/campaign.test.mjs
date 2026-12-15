@@ -635,3 +635,33 @@ test('ending, credits, archive, and NPC response text use actual newline escapes
   assert.match(source, /ui\.storyCopy\.textContent='발견한 결말\\n'/);
   assert.match(source, /ui\.storyCopy\.textContent \+= `\\n\\n\$\{response\.beatLine\}`/);
 });
+
+
+test('daily mission briefings name every required investigation target and use matching counts', async () => {
+  const targetLabels = {
+    photo: '사진',
+    clock: '시계',
+    note: '쪽지',
+    mirror: '거울',
+    'boarded-window': '창문',
+    'desk-drawer': '서랍',
+    'drawer-paper': '메모',
+    'archive-recorder': '녹음기',
+    'archive-files': '기록철'
+  };
+  const { readFile } = await import('node:fs/promises');
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  for (const [index, mission] of DAILY_MISSIONS.entries()) {
+    assert.equal(mission.clueGoal, mission.required.length, `DAY ${index + 1} clueGoal mismatch`);
+    for (const id of mission.required) {
+      assert.ok(room.includes(`'${id}'`), `DAY ${index + 1} references missing interactable ${id}`);
+    }
+  }
+  for (const day of [3, 6, 8]) {
+    const mission = DAILY_MISSIONS[day - 1];
+    for (const id of mission.required) {
+      assert.ok(mission.story.includes(targetLabels[id]), `DAY ${day} briefing omits ${id}`);
+    }
+  }
+  assert.match(DAILY_MISSIONS[9].story, /여덟 가지 핵심 흔적/);
+});
