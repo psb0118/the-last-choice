@@ -208,13 +208,15 @@ box('nightstand', [.85, .9, .8], [-2.45, .45, -2.7], materials.wood);
 const photo = box('photo-frame', [.72, .9, .08], [-2.45, 1.35, -2.7], materials.metal, false);
 const photoImage = box('photo-image', [.57, .72, .025], [-2.45, 1.35, -2.64], materials.glass, false);
 // A narrow inner mat and four corner pins give the photograph a readable frame silhouette.
-box('photo-inner-mat', [.61, .76, .018], [-2.45, 1.35, -2.625], materials.woodEdge, false);
+const photoInnerMat = box('photo-inner-mat', [.61, .76, .018], [-2.45, 1.35, -2.625], materials.woodEdge, false);
+const photoPins: THREE.Object3D[] = [];
 for (const [x, y] of [[-.29, -.37], [.29, -.37], [-.29, .37], [.29, .37]] as const) {
   const pin = new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), materials.brass);
   pin.position.set(-2.45 + x, 1.35 + y, -2.57);
   scene.add(pin);
+  photoPins.push(pin);
 }
-addInteractable(photo, 'photo', '낡은 사진', '사진 뒷면에는 희미하게 숫자 세 개가 적혀 있다. 첫 번째 숫자는 3이다. 나머지는 다른 물건에 남아 있을지 모른다.', undefined, [photoImage]);
+addInteractable(photo, 'photo', '낡은 사진', '사진 뒷면에는 희미하게 숫자 세 개가 적혀 있다. 첫 번째 숫자는 3이다. 나머지는 다른 물건에 남아 있을지 모른다.', undefined, [photoImage, photoInnerMat, ...photoPins]);
 const clock = new THREE.Group(); clock.position.set(-1.35, 2.55, -3.82); scene.add(clock);
 const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .08, 32), materials.metal);
 clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
@@ -235,14 +237,14 @@ addInteractable(clock, 'clock', '멈춰 있는 시계', '시계는 3시 17분에
 // Move the mirror to the rear-right wall, fully visible from the room's central aisle.
 const mirrorFrame = box('mirror-frame', [1.12, 1.72, .10], [2.55, 1.62, -3.82], materials.wood, false);
 const mirror = box('mirror', [.94, 1.48, .035], [2.55, 1.62, -3.75], materials.glass, false);
-box('mirror-inner-lip', [1.0, 1.54, .025], [2.55, 1.62, -3.69], materials.woodEdge, false);
+const mirrorInnerLip = box('mirror-inner-lip', [1.0, 1.54, .025], [2.55, 1.62, -3.69], materials.woodEdge, false);
 // A delayed silhouette appears on the mirror only while the player is looking at it.
 const mirrorSilhouette = new THREE.Group(); mirrorSilhouette.position.set(2.55, 1.55, -3.715); scene.add(mirrorSilhouette);
 const silhouetteMat = new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: .92, depthWrite: false });
 const silhouetteBody = new THREE.Mesh(new THREE.BoxGeometry(.28, .72, .025), silhouetteMat); silhouetteBody.position.y = -.12; mirrorSilhouette.add(silhouetteBody);
 const silhouetteHead = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), silhouetteMat); silhouetteHead.position.y = .38; mirrorSilhouette.add(silhouetteHead);
 mirrorSilhouette.visible = false;
-addInteractable(mirror, 'mirror', '흐릿한 거울', '거울 표면은 먼지로 뒤덮여 있다. 당신의 모습이 어렴풋이 비치지만, 움직임이 아주 조금 늦는 것 같다.', undefined, [mirrorFrame]);
+addInteractable(mirror, 'mirror', '흐릿한 거울', '거울 표면은 먼지로 뒤덮여 있다. 당신의 모습이 어렴풋이 비치지만, 움직임이 아주 조금 늦는 것 같다.', undefined, [mirrorFrame, mirrorInnerLip]);
 addInteractable(mattress, 'bed', '낡은 침대', '침대에 누워 잠들 수 있을 것 같다. 하지만 방 안에 남은 흔적을 먼저 확인해야 하지 않을까?', 'sleep');
 // A boarded window remains on the right wall, away from the mirror and furniture.
 const windowFrame = box('window-frame', [.08, 1.55, 1.45], [3.82, 1.75, -1.8], materials.wood, false);

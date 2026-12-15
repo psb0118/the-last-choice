@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { findInteractableAncestor } from '../src/targeting.ts';
+import { createRoom } from '../src/room.ts';
 
 test('target resolution recognizes a registered object through multiple child levels', () => {
   const root = new THREE.Group();
@@ -29,4 +30,31 @@ test('target resolution recognizes separately registered pieces of one object', 
   const target = { mesh: root, hitObjects: [frame, surface], id: 'mirror' };
   assert.equal(findInteractableAncestor(frame, [target]), target);
   assert.equal(findInteractableAncestor(surface, [target]), target);
+});
+
+
+test('photo and mirror decorative overlays remain part of their interactable targets', () => {
+  const scene = new THREE.Scene();
+  const colliders = [];
+  const interactables = [];
+  createRoom(scene, colliders, interactables);
+
+  const photo = interactables.find(item => item.id === 'photo');
+  const mirror = interactables.find(item => item.id === 'mirror');
+  assert.ok(photo);
+  assert.ok(mirror);
+
+  for (const name of ['photo-image', 'photo-inner-mat']) {
+    const object = scene.getObjectByName(name);
+    assert.ok(object, name + ' exists');
+    assert.equal(findInteractableAncestor(object, interactables), photo);
+  }
+  for (const name of ['mirror-frame', 'mirror-inner-lip']) {
+    const object = scene.getObjectByName(name);
+    assert.ok(object, name + ' exists');
+    assert.equal(findInteractableAncestor(object, interactables), mirror);
+  }
+  const pin = scene.children.find(object => object instanceof THREE.Mesh && object.geometry instanceof THREE.SphereGeometry && object.position.x < -2.7 && object.position.y < 1.1);
+  assert.ok(pin, 'photo corner pin exists');
+  assert.equal(findInteractableAncestor(pin, interactables), photo);
 });
