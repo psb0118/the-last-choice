@@ -407,7 +407,7 @@ test('NPC notices consistency or contradiction between daily choices and dialogu
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcConsistencyMemory\(state\.dailyChoices, state\.storyDialogueHistory \?\? \[\], step\)/);
- assert.match(main,/if \(consistencyMemory\.line\)/);
+ assert.match(main,/consistencyLine: consistencyMemory\.line/);
 });
 
 
@@ -427,7 +427,7 @@ test('NPC verifies an explicit evidence claim against actual inspected records',
  const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcClaimMemory\(state\.inspected, state\.storyDialogueHistory \?\? \[\], step\)/);
  assert.match(main,/kind:'claim-files'/);
- assert.match(main,/if \(claimMemory\.line\)/);
+ assert.match(main,/claimLine: claimMemory\.line/);
  assert.match(state,/claim-files/);
 });
 
@@ -473,7 +473,7 @@ test('NPC remembers repeatedly inspected objects and carefully qualifies unexami
  const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
  assert.match(main,/state\.inspectionCounts\[target\.id\] = Math\.min\(100/);
  assert.match(main,/getNpcHabitMemory\(state\.inspectionCounts \?\? \{\}, state\.inspected\)/);
- assert.match(main,/step === 1 && habitMemory\.line/);
+ assert.match(main,/habitLine: habitMemory\.line/);
  assert.match(state,/inspectionCounts\?: Record<string, number>/);
  assert.match(state,/v\.inspectionCounts === undefined/);
 });
@@ -563,7 +563,7 @@ test('NPC reply content and length adapt to the previous answer, evidence, and r
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcReplyMemory\(state\.storyDialogueHistory/);
- assert.match(main,/if \(replyMemory\.line\) body \+=/);
+ assert.match(main,/replyLine: replyMemory\.line/);
 });
 
 
@@ -587,7 +587,7 @@ test('NPC avoids repeating the same answer when the player repeats a dialogue ch
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcRepetitionMemory\(state\.storyDialogueHistory \?\? \[\], step, state\.inspected\)/);
- assert.match(main,/if \(repetitionMemory\.line\) body \+=/);
+ assert.match(main,/repetitionLine: repetitionMemory\.line/);
  assert.match(main,/conversationMemory\.patternLine && !repetitionMemory\.line/);
 });
 
@@ -612,7 +612,7 @@ test('NPC remembers the previous playthrough ending and compares current progres
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcPreviousRunMemory\(getEndingHistory\(\), getCompletedRuns\(\), step/);
- assert.match(main,/if \(previousRunMemory\.line\) body \+=/);
+ assert.match(main,/previousRunLine: previousRunMemory\.line/);
 });
 
 
@@ -654,7 +654,7 @@ test('daily mission briefings name every required investigation target and use m
   const { readFile } = await import('node:fs/promises');
   const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
   for (const [index, mission] of DAILY_MISSIONS.entries()) {
-    assert.equal(mission.clueGoal, mission.required.length, `DAY ${index + 1} clueGoal mismatch`);
+    assert.equal(getMissionProgress(index + 1, []).required, mission.required.length, `DAY ${index + 1} objective count mismatch`);
     for (const id of mission.required) {
       assert.ok(room.includes(`'${id}'`), `DAY ${index + 1} references missing interactable ${id}`);
     }

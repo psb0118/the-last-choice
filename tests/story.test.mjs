@@ -47,7 +47,7 @@ test('NPC connects maintenance records only after the player inspects them', asy
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /getNpcMaintenanceMemory\(state\.inspected\)/);
-  assert.match(main, /step === 2 && maintenanceMemory\.line/);
+  assert.match(main, /maintenanceLine: maintenanceMemory\.line/);
 });
 
 

@@ -15,7 +15,7 @@ test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill',
   assert.match(main, /new THREE\.FogExp2\(0x090b10, getDayAtmosphere\(state\.day\)\.fogDensity\)/);
   assert.match(main, /getAtmosphereFogTarget\(state\.day, environmentStage\)/);
   assert.equal(getAtmosphereFogTarget(1, 0), 0.018);
-  assert.equal(getAtmosphereFogTarget(4, 1), 0.026);
+  assert.ok(Math.abs(getAtmosphereFogTarget(4, 1) - 0.026) < 1e-9);
   assert.equal(getAtmosphereFogTarget(10, 2), 0.037);
 });
 

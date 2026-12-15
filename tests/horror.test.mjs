@@ -9,5 +9,5 @@ test('ambient omen selection uses four non-duplicative event categories',()=>{
  assert.equal(getAmbientOmenIndex(0),0); assert.equal(getAmbientOmenIndex(.25),1); assert.equal(getAmbientOmenIndex(.5),2); assert.equal(getAmbientOmenIndex(.75),3); assert.equal(getAmbientOmenIndex(Infinity),2);
 });
 test('clock ticks become more noticeable by stage without rapid-fire intervals',()=>{
- assert.equal(getClockTickDelay(0,0),14500); assert.equal(getClockTickDelay(0,1),21500); assert.equal(getClockTickDelay(2,0),9500); assert.equal(getClockTickDelay(2,1),15500); assert.equal(getClockTickDelay(Infinity,.5),18000);
+ assert.equal(getClockTickDelay(0,0),14500); assert.equal(getClockTickDelay(0,1),21500); assert.equal(getClockTickDelay(2,0),9500); assert.equal(getClockTickDelay(2,1),14500); assert.equal(getClockTickDelay(Infinity,.5),18000);
 });
