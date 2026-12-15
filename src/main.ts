@@ -14,6 +14,7 @@ import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, record
 import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from './horror.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
+import { createNpcController } from './npc.ts';
 import { getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, shouldMaintainNpcGaze } from './npc.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -144,20 +145,7 @@ let mirrorEndTonePlayed = false;
 const mirrorXHistory: { time: number; x: number }[] = [];
 const outsideFigureStartX = outsideFigure.position.x;
 const outsideFigureStartZ = outsideFigure.position.z;
-let npcMoodActive = false;
-let npcTargetX = outsideFigureStartX;
-let npcTargetZ = outsideFigureStartZ;
-let npcTargetBodyTilt = 0;
-let npcTargetArmTilt = 0;
-let npcTargetHeadYaw = 0.08;
-let npcTargetHeadTilt = 0;
-let npcSustainedGazeMs = 0;
-let npcLastSeenAt = Number.NEGATIVE_INFINITY;
-let npcAvoidGazeUntil = 0;
-let npcAvoidGazeOffset = 0.52;
-let npcProximityActive = false;
-let npcLastKnownWorldYaw = 0;
-let npcLastKnownAt = Number.NEGATIVE_INFINITY;
+
 let npcStopReactionUntil = 0;
 let npcInspectReactionUntil = 0;
 let npcLastInspectAt = Number.NEGATIVE_INFINITY;
@@ -221,11 +209,7 @@ const dialogueLines = [
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
 // Reused vectors keep the visitor's gaze check allocation-free in the render loop.
-const npcHeadWorld = new THREE.Vector3();
-const npcToPlayer = new THREE.Vector3();
-const cameraToNpc = new THREE.Vector3();
-const npcGazeDirection = new THREE.Vector3();
-const npcAwayDirection = new THREE.Vector3();
+const npcController = createNpcController({ outsideFigure, figureBody, figureArms, figureHead, camera, startX: outsideFigureStartX, startZ: outsideFigureStartZ });
 const raycaster = new THREE.Raycaster();
 raycaster.near = 0.05;
 raycaster.far = 3.2;
@@ -700,19 +684,15 @@ function renderStory() {
   const actionMemory=getNpcActionMemory(npcSprintCount,npcStopCount,npcInspectionCount,npcRepeatedInspectionCount);
   // The visitor's silhouette quietly reflects the accumulated relationship.
   // The visitor's distance and posture respond to the relationship, with a smooth in-scene transition.
-  npcMoodActive = true;
-  npcTargetX = outsideFigureStartX + (memory.pose === 'open' ? -0.18 : memory.pose === 'guarded' ? 0.22 : 0);
-  npcTargetZ = outsideFigureStartZ + (memory.pose === 'open' ? -0.38 : memory.pose === 'guarded' ? 0.28 : 0);
-  npcTargetBodyTilt = memory.pose === 'open' ? -0.045 : memory.pose === 'guarded' ? 0.065 : 0;
-  npcTargetArmTilt = memory.pose === 'open' ? 0.18 : memory.pose === 'guarded' ? -0.12 : 0;
-  npcTargetHeadYaw = memory.pose === 'open' ? -0.16 : memory.pose === 'guarded' ? 0.42 : 0.08;
-  npcTargetHeadTilt = memory.pose === 'guarded' ? -0.12 : 0;
   const emotionalPose = getNpcEmotionalPose(state.trust, state.doubt, state.dailyChoices, state.inspectionCounts ?? {}, state.inspected);
-  npcTargetBodyTilt += emotionalPose.bodyLean;
-  npcTargetArmTilt += emotionalPose.armAngle;
-  npcTargetHeadTilt += emotionalPose.headTilt;
-  npcTargetHeadYaw += emotionalPose.headYaw;
-  npcTargetZ += emotionalPose.distance;
+  npcController.setMood({
+    x: outsideFigureStartX + (memory.pose === 'open' ? -0.18 : memory.pose === 'guarded' ? 0.22 : 0),
+    z: outsideFigureStartZ + (memory.pose === 'open' ? -0.38 : memory.pose === 'guarded' ? 0.28 : 0) + emotionalPose.distance,
+    bodyTilt: (memory.pose === 'open' ? -0.045 : memory.pose === 'guarded' ? 0.065 : 0) + emotionalPose.bodyLean,
+    armTilt: (memory.pose === 'open' ? 0.18 : memory.pose === 'guarded' ? -0.12 : 0) + emotionalPose.armAngle,
+    headYaw: (memory.pose === 'open' ? -0.16 : memory.pose === 'guarded' ? 0.42 : 0.08) + emotionalPose.headYaw,
+    headTilt: (memory.pose === 'guarded' ? -0.12 : 0) + emotionalPose.headTilt
+  });
   ui.storyEyebrow.textContent=`FINAL CONVERSATION · DAY 10 · ${step+1}/3`;
   ui.storyOptions.innerHTML='';
   let speaker='문밖의 사람';
@@ -784,7 +764,7 @@ function renderStory() {
   const finish=(finalChoice:'truth-final'|'trust'|'stay')=>{
     const result=evaluateEnding(state,finalChoice);
     const ending=result.ending;
-    npcMoodActive = false;
+    npcController.clearMood();
     state.ending=ending;
     recordEndingHistory(state);
     recordCompletedRun(state);
@@ -1078,100 +1058,21 @@ function tick(time: number) {
   }
   // Narrow the field of view during inspection and decisions, then ease back to normal.
   const storyVisible = modal.getActive() === 'story';
-  if (npcMoodActive && storyVisible) {
-    const moodBlend = Math.min(1, dt * 1.8);
-    outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, npcTargetX, moodBlend);
-    outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, npcTargetZ, moodBlend);
-    figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, npcTargetBodyTilt, moodBlend);
-    figureArms.rotation.z = THREE.MathUtils.lerp(figureArms.rotation.z, npcTargetArmTilt, moodBlend);
-
-    // If the camera is aimed at the visitor, let the head quietly meet the player's gaze.
-    // Looking elsewhere smoothly returns it to its story pose.
-    figureHead.getWorldPosition(npcHeadWorld);
-    npcGazeDirection.copy(camera.getWorldDirection(npcGazeDirection)).normalize();
-    cameraToNpc.subVectors(npcHeadWorld, camera.position).normalize();
-    const gazeAlignment = npcGazeDirection.dot(cameraToNpc);
-    const isWatchingNpc = gazeAlignment > 0.78;
-    if (isWatchingNpc) {
-      npcSustainedGazeMs += dt * 1000;
-      npcLastSeenAt = time;
-    } else {
-      npcSustainedGazeMs = Math.max(0, npcSustainedGazeMs - dt * 1800);
-    }
-    const maintainingGaze = shouldMaintainNpcGaze(isWatchingNpc, time - npcLastSeenAt);
-    const behavior = getNpcBehavior(npcSustainedGazeMs, state.inspected.includes('archive-recorder') || state.inspected.includes('archive-files'));
-    if (behavior.avoidGaze && npcAvoidGazeUntil < time) {
-      npcAvoidGazeUntil = time + 1350;
-      npcAvoidGazeOffset = behavior.gazeYawOffset;
-      npcSustainedGazeMs = 0;
-    }
-    const avoidingGaze = time < npcAvoidGazeUntil;
-    const playerDirection = npcToPlayer.subVectors(camera.position, outsideFigure.position).normalize();
-    const naturalHeadYaw = maintainingGaze && !avoidingGaze
-      ? THREE.MathUtils.clamp(Math.atan2(playerDirection.x, playerDirection.z) * 0.55, -0.32, 0.32)
-      : npcTargetHeadYaw;
-    const gazeHeadYaw = avoidingGaze ? npcTargetHeadYaw + npcAvoidGazeOffset : naturalHeadYaw;
-    const evidenceHeadTilt = behavior.evidenceCaution ? -0.055 : 0;
-    const gazeHeadTilt = npcTargetHeadTilt + evidenceHeadTilt + (maintainingGaze && !avoidingGaze ? -0.025 : 0);
-    const evidenceDistance = behavior.distanceOffset;
-    const evidenceTargetZ = npcTargetZ + (behavior.evidenceCaution ? evidenceDistance : 0);
-    outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, evidenceTargetZ, moodBlend);
-    figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend);
-    figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, gazeHeadTilt, moodBlend);
-  }
-  // The visitor yields space when the player approaches, then slowly returns.
-  if (gameActive && modal.getActive() === 'none') {
-    const dx = outsideFigure.position.x - camera.position.x;
-    const dz = outsideFigure.position.z - camera.position.z;
-    const distance = Math.hypot(dx, dz);
-    const proximity = getNpcProximityBehavior(distance, npcProximityActive);
-    npcProximityActive = proximity.retreating;
-    let targetX = outsideFigureStartX;
-    let targetZ = outsideFigureStartZ;
-    const actionReaction = getNpcActionReaction(
-      npcIsSprinting,
-      time < npcStopReactionUntil,
-      time < npcInspectReactionUntil,
-      npcRecentInspectCount
-    );
-    const actionDistance = proximity.retreatDistance + actionReaction.distanceOffset;
-    if ((proximity.retreating || actionDistance > 0) && distance > 0.001) {
-      npcAwayDirection.set(dx / distance, 0, dz / distance);
-      targetX += npcAwayDirection.x * actionDistance;
-      targetZ += npcAwayDirection.z * actionDistance;
-    }
-    const proximityBlend = Math.min(1, dt * 1.35);
-    outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, targetX, proximityBlend);
-    outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, targetZ, proximityBlend);
-    // Remember the last bearing while the player is in front. If they circle behind,
-    // the visitor holds that direction briefly before gradually returning to neutral.
-    const trackingDx = camera.position.x - outsideFigure.position.x;
-    const trackingDz = camera.position.z - outsideFigure.position.z;
-    const playerBearing = Math.atan2(trackingDx, trackingDz);
-    const relativeBearing = Math.atan2(
-      Math.sin(playerBearing - outsideFigure.rotation.y),
-      Math.cos(playerBearing - outsideFigure.rotation.y)
-    );
-    if (distance < 9 && Math.abs(relativeBearing) <= 1.15) npcLastKnownAt = time;
-    const tracking = getNpcRememberedTrackingPose(
-      trackingDx,
-      trackingDz,
-      distance,
-      outsideFigure.rotation.y,
-      npcLastKnownWorldYaw,
-      time - npcLastKnownAt
-    );
-    npcLastKnownWorldYaw = tracking.memoryYaw;
-    const retreatYaw = proximity.retreating ? 0.24 : 0.08;
-    outsideFigure.rotation.y = THREE.MathUtils.lerp(outsideFigure.rotation.y, tracking.bodyYaw, Math.min(1, dt * 1.15));
-    figureBody.rotation.y = THREE.MathUtils.lerp(figureBody.rotation.y, tracking.torsoYaw, Math.min(1, dt * 1.4));
-    figureArms.rotation.y = THREE.MathUtils.lerp(figureArms.rotation.y, tracking.torsoYaw * 0.55, Math.min(1, dt * 1.2));
-    const trackedHeadYaw = tracking.remembering || tracking.bodyYaw !== 0 ? tracking.headYaw : retreatYaw;
-    figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, trackedHeadYaw, proximityBlend);
-    figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, actionReaction.bodyTilt + (proximity.retreating ? 0.035 : 0), proximityBlend);
-    figureArms.rotation.z = THREE.MathUtils.lerp(figureArms.rotation.z, actionReaction.armTilt, proximityBlend);
-    figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, npcTargetHeadTilt + actionReaction.headTilt, proximityBlend);
-  }
+  npcController.updateMood(
+    dt,
+    time,
+    storyVisible,
+    state.inspected.includes('archive-recorder') || state.inspected.includes('archive-files')
+  );
+  npcController.updatePresence({
+    dt,
+    time,
+    active: gameActive && modal.getActive() === 'none',
+    sprinting: npcIsSprinting,
+    stoppedRecently: time < npcStopReactionUntil,
+    inspectingRecently: time < npcInspectReactionUntil,
+    repeatedInspections: npcRecentInspectCount
+  });
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
   const targetFov = pressureActive ? Math.max(48, gameSettings.fov - 6) : environmentStage >= 2 ? Math.max(50, gameSettings.fov - 3) : gameSettings.fov;
