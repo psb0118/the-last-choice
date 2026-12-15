@@ -91,7 +91,7 @@ test('the pursuer nearly freezes when watched and approaches faster outside the 
   assert.match(main, /camera\.getWorldDirection\(chaseLookDirection\)/);
   assert.match(main, /const facingDot = \(chaseLookDirection\.x \* -dx \+ chaseLookDirection\.z \* -dz\) \/ distance/);
   assert.match(main, /const isObserved = facingDot > 0\.72/);
-  assert.match(main, /const approachSpeed = isObserved \? 0\.16 : 7\.4/);
+  assert.match(main, /const approachSpeed = hidingNow \? 0 : isObserved \? 0\.16 : 7\.4/);
   assert.match(main, /const gaitWeight = isObserved \? 0\.08 : 1/);
   assert.match(main, /const headTarget = isObserved \?/);
 });
@@ -112,6 +112,8 @@ test('the pursuer can be evaded by staying still, switching off the flashlight, 
   assert.match(main, /const approachSpeed = hidingNow \? 0 : isObserved \? 0\.16 : 7\.4/);
   assert.match(main, /time - chaseHideStartedAt >= 1250/);
   assert.match(main, /chaseHideStartedAt === 0/);
-  assert.match(main, /id="glitch"/);
-  assert.match(main, /failure-glitch/);
+  const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
+  assert.match(ui, /id="glitch"/);
+  assert.match(css, /failure-glitch/);
 });
