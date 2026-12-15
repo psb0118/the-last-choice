@@ -101,6 +101,8 @@ let chaseHeadSnapUntil = 0;
 let chaseHeadSnapDirection = 1;
 let chaseLookedAwayAt = 0;
 let chaseBlinkUsed = false;
+let chaseHideStartedAt = 0;
+let flashlightEnabled = true;
 const chaseLookDirection = new THREE.Vector3();
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
@@ -1025,6 +1027,7 @@ function tick(time: number) {
     chaseStartedAt = time;
     chaseLookedAwayAt = 0;
     chaseBlinkUsed = false;
+    chaseHideStartedAt = 0;
     corridorShadow.position.set(camera.position.x, 0, -14.25);
     corridorShadow.rotation.y = Math.PI;
     corridorShadowHead.rotation.y = 0.42;
@@ -1076,7 +1079,8 @@ function tick(time: number) {
       corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
       corridorShadowHead.rotation.set(0, 0, 0);
       audio.playFootstepEcho(-0.65);
-    } else if (distance < 0.92 || time - chaseStartedAt > 9000) {
+    } else if (distance < 0.92 || time - chaseStartedAt > 9000
+      || (time - chaseStartedAt > 3600 && chaseHideStartedAt === 0)) {
       chaseActive = false;
       corridorShadow.visible = false;
       corridorShadow.position.y = 0;
@@ -1094,11 +1098,29 @@ function tick(time: number) {
       hallwayBlackoutPending = true;
       hallwayFlickerStartedAt = time;
       audio.playTone(54, .72, 0, 'triangle', .045);
-      showMessage('기록이 끊겼다. 오늘의 흔적을 다시 확인해야 한다.');
+      ui.glitch.classList.add('active');
+      window.setTimeout(() => ui.glitch.classList.remove('active'), 820);
     } else if (distance > 0.001) {
       camera.getWorldDirection(chaseLookDirection);
       const facingDot = (chaseLookDirection.x * -dx + chaseLookDirection.z * -dz) / distance;
       const isObserved = facingDot > 0.72;
+      const playerTryingToMove = ['KeyW','KeyA','KeyS','KeyD'].some(code => keys.has(code));
+      const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove;
+      if (hidingNow) {
+        if (chaseHideStartedAt === 0) chaseHideStartedAt = time;
+        if (time - chaseHideStartedAt >= 1250) {
+          chaseActive = false;
+          corridorShadow.visible = false;
+          corridorShadow.position.y = 0;
+          corridorShadowArms.children.forEach(pivot => { pivot.rotation.x = 0; });
+          corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
+          corridorShadowHead.rotation.set(0, 0, 0);
+          audio.playFootstepEcho(0.72);
+          audio.playTone(52, .3, -0.55, 'sine', .025);
+        }
+      } else {
+        chaseHideStartedAt = 0;
+      }
       if (!isObserved && chaseLookedAwayAt === 0) chaseLookedAwayAt = time;
       if (isObserved && chaseLookedAwayAt > 0 && !chaseBlinkUsed && time - chaseLookedAwayAt >= 420) {
         const blinkPosition = getGazeBlinkPosition(
@@ -1236,7 +1258,10 @@ function tick(time: number) {
   panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
   const blend = panelLightingBlend;
   playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.58, blend);
-  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 15 - dayPressure * 2, blend);
+  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 15 - dayPressure * 2, blend) * (flashlightEnabled ? 1 : 0);
+  playerLight.visible = flashlightEnabled;
+  ui.flashlightHud.textContent = flashlightEnabled ? 'F · 손전등 ON' : 'F · 손전등 OFF';
+  ui.flashlightHud.classList.toggle('off', !flashlightEnabled);
   lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, 3.8 - dayPressure * 0.6, blend);
   ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 1.35, blend);
   roomFillLight.intensity = 0.08;
@@ -1334,6 +1359,7 @@ window.addEventListener('keydown', (event) => {
     keys.add(event.code);
   }
   if (event.code === 'KeyE' && gameActive && locked && modal.getActive() === 'none' && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
+  if (event.code === 'KeyF' && !event.repeat && gameActive && locked && modal.getActive() === 'none' && !paused) { event.preventDefault(); flashlightEnabled = !flashlightEnabled; audio.playTone(flashlightEnabled ? 740 : 310, .07, 0, 'sine', .018); }
   if (event.code === 'KeyN' && !event.repeat && gameActive && locked) { event.preventDefault(); toggleNotebook(); }
   if (event.code === 'Escape') {
     keys.clear();
