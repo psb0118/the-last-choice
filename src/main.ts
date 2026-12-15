@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -553,6 +553,12 @@ function renderStory() {
   npcTargetArmTilt = memory.pose === 'open' ? 0.18 : memory.pose === 'guarded' ? -0.12 : 0;
   npcTargetHeadYaw = memory.pose === 'open' ? -0.16 : memory.pose === 'guarded' ? 0.42 : 0.08;
   npcTargetHeadTilt = memory.pose === 'guarded' ? -0.12 : 0;
+  const emotionalPose = getNpcEmotionalPose(state.trust, state.doubt, state.dailyChoices, state.inspectionCounts ?? {}, state.inspected);
+  npcTargetBodyTilt += emotionalPose.bodyLean;
+  npcTargetArmTilt += emotionalPose.armAngle;
+  npcTargetHeadTilt += emotionalPose.headTilt;
+  npcTargetHeadYaw += emotionalPose.headYaw;
+  npcTargetZ += emotionalPose.distance;
   ui.storyEyebrow.textContent=`FINAL CONVERSATION · DAY 10 · ${step+1}/3`;
   ui.storyOptions.innerHTML='';
   let speaker='문밖의 사람';

@@ -474,3 +474,31 @@ test('NPC remembers repeatedly inspected objects and carefully qualifies unexami
  assert.match(state,/inspectionCounts\?: Record<string, number>/);
  assert.match(state,/v\.inspectionCounts === undefined/);
 });
+
+
+test('NPC body language reflects trust, doubt, repeated inspection, and skipped clues', async () => {
+ const {getNpcEmotionalPose}=await import('../src/story.ts');
+ const open=getNpcEmotionalPose(6,1,[],{photo:1,clock:1},['photo','clock']);
+ assert.equal(open.expression,'open');
+ assert.ok(open.armAngle>0);
+ assert.ok(open.distance<0);
+ const guarded=getNpcEmotionalPose(0,6,[],{photo:1,clock:1},['photo','clock']);
+ assert.equal(guarded.expression,'guarded');
+ assert.ok(guarded.armAngle<0);
+ assert.ok(guarded.distance>0);
+ const curious=getNpcEmotionalPose(0,0,[],{photo:3,clock:1},['photo','clock']);
+ assert.equal(curious.expression,'curious');
+ assert.ok(curious.headTilt<0);
+ const evasive=getNpcEmotionalPose(0,0,[],{photo:1,clock:1,note:1,mirror:1},['photo','clock','note','mirror']);
+ assert.equal(evasive.expression,'evasive');
+ assert.ok(evasive.headYaw>0);
+ const neutral=getNpcEmotionalPose(0,0,[],{photo:1},['photo']);
+ assert.equal(neutral.expression,'neutral');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcEmotionalPose\(state\.trust, state\.doubt, state\.dailyChoices, state\.inspectionCounts \?\? \{\}, state\.inspected\)/);
+ assert.match(main,/npcTargetBodyTilt \+= emotionalPose\.bodyLean/);
+ assert.match(main,/npcTargetArmTilt \+= emotionalPose\.armAngle/);
+ assert.match(main,/npcTargetHeadTilt \+= emotionalPose\.headTilt/);
+ assert.match(main,/npcTargetHeadYaw \+= emotionalPose\.headYaw/);
+});

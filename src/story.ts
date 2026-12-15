@@ -606,3 +606,47 @@ export function getNpcHabitMemory(
     skippedTarget
   };
 }
+
+
+export type NpcEmotionalPose = {
+  expression: 'open' | 'guarded' | 'curious' | 'evasive' | 'neutral';
+  bodyLean: number;
+  armAngle: number;
+  headTilt: number;
+  headYaw: number;
+  distance: number;
+};
+
+/** Converts the player's accumulated choices and inspection habits into restrained body language. */
+export function getNpcEmotionalPose(
+  trust: number,
+  doubt: number,
+  dailyChoices: readonly string[] = [],
+  inspectionCounts: Readonly<Record<string, number>> = {},
+  inspected: readonly string[] = []
+): NpcEmotionalPose {
+  const trustChoices = dailyChoices.filter(item => item.endsWith(':trust')).length;
+  const doubtChoices = dailyChoices.filter(item => item.endsWith(':doubt')).length;
+  const trustScore = Math.max(Number.isFinite(trust) ? trust : 0, trustChoices);
+  const doubtScore = Math.max(Number.isFinite(doubt) ? doubt : 0, doubtChoices);
+  const repeatedCount = Object.values(inspectionCounts)
+    .reduce((sum,count) => sum + (Number.isFinite(count) ? Math.max(0,count - 1) : 0), 0);
+  const totalInspections = Object.values(inspectionCounts)
+    .reduce((sum,count) => sum + (Number.isFinite(count) ? Math.max(0,count) : 0), 0);
+  const importantIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const skippedImportant = totalInspections >= 4 && importantIds.some(id => !inspected.includes(id));
+
+  if (repeatedCount >= 2) {
+    return { expression:'curious', bodyLean:-0.035, armAngle:0.035, headTilt:-0.15, headYaw:-0.09, distance:-0.06 };
+  }
+  if (skippedImportant) {
+    return { expression:'evasive', bodyLean:0.045, armAngle:-0.045, headTilt:0.085, headYaw:0.18, distance:0.12 };
+  }
+  if (trustScore >= doubtScore + 2) {
+    return { expression:'open', bodyLean:-0.025, armAngle:0.075, headTilt:0.025, headYaw:-0.06, distance:-0.08 };
+  }
+  if (doubtScore >= trustScore + 2) {
+    return { expression:'guarded', bodyLean:0.035, armAngle:-0.065, headTilt:-0.075, headYaw:0.13, distance:0.10 };
+  }
+  return { expression:'neutral', bodyLean:0, armAngle:0, headTilt:0, headYaw:0, distance:0 };
+}
