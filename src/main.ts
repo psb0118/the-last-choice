@@ -1026,7 +1026,7 @@ function tick(time: number) {
     audio.playDoorCreak(-0.35);
     audio.playFootstepEcho(0.65);
   }
-  if (!panelOpen && state.day >= 2 && corridorReactionDay !== state.day && camera.position.z < -5.5 && camera.position.z > -14.8) {
+  if (!panelOpen && !chaseActive && chaseEncounterDay !== state.day && state.day >= 2 && corridorReactionDay !== state.day && camera.position.z < -5.5 && camera.position.z > -14.8) {
     const reaction = getCorridorReaction(
       state.day,
       state.dayInspected.length,
@@ -1190,7 +1190,7 @@ function tick(time: number) {
   lamp.color.setHex(atmosphere.roomLightColor);
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
   roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
-  if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && time >= nextOmenAt) {
+  if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && !chaseActive && time >= nextOmenAt) {
     const omenIndex = Math.floor(Math.random() * 6);
     if (omenIndex === 0) {
       audio.playDoorCreak(-0.6);
