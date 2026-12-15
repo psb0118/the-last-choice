@@ -12,7 +12,8 @@ import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition, getPursuerExitReason, hasPursuerHideSucceeded, getPursuerAnimationPose } from './chase';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
-import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from './horror.ts';
+import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
+import { getAmbientHorrorEvent, getClockTickCue, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
 import { getEnvironmentFrameState } from './environment.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
@@ -1123,7 +1124,7 @@ function tick(time: number) {
     audio.playDoorCreak(-0.35);
     audio.playFootstepEcho(0.65);
   }
-  if (!panelOpen && !chaseActive && chaseEncounterDay !== state.day && state.day >= 2 && corridorReactionDay !== state.day && camera.position.z < -5.5 && camera.position.z > -14.8) {
+  if (canStartCorridorReaction({ panelOpen, chaseActive, chaseEncounterDay, day: state.day, reactionDay: corridorReactionDay, playerZ: camera.position.z })) {
     const reaction = getCorridorReaction(
       state.day,
       state.dayInspected.length,
@@ -1309,9 +1310,7 @@ function tick(time: number) {
     metaTitleUntil = time + 4200;
     document.title = 'THE LAST CHOICE — YOU ARE STILL HERE';
   }
-  if (!panelOpen && !corridorShadow.visible && !chaseActive && state.day >= 5 && falseDoorDay !== state.day
-    && camera.position.z < -7.4 && camera.position.z > -12.2
-    && camera.position.x > -1.25 && camera.position.x < 1.25) {
+  if (canStartFalseDoorEvent({ panelOpen, corridorShadowVisible: corridorShadow.visible, chaseActive, day: state.day, falseDoorDay, playerX: camera.position.x, playerZ: camera.position.z })) {
     falseDoorDay = state.day;
     corridorFalseDoor.visible = true;
     falseDoorUntil = time + 2200;
@@ -1321,7 +1320,7 @@ function tick(time: number) {
     corridorFalseDoor.visible = false;
   }
 
-  if (!panelOpen && !corridorShadow.visible && !chaseActive && !corridorFalseDoor.visible && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
+  if (canStartArchivePresenceEvent({ panelOpen, corridorShadowVisible: corridorShadow.visible, chaseActive, falseDoorVisible: corridorFalseDoor.visible, day: state.day, archiveEventDay, playerX: camera.position.x, playerZ: camera.position.z })) {
     archiveEventDay = state.day;
     archivePresence.visible = true;
     archivePresenceUntil = time + 1450;
@@ -1351,10 +1350,10 @@ function tick(time: number) {
     mirrorXHistory.length = 0;
     if (!mirrorEndTonePlayed) { audio.playTone(46, .32, 0, 'sawtooth'); mirrorEndTonePlayed = true; }
   }
-  if (gameActive && !paused && modal.getActive() === 'none' && time >= nextClockTickAt) {
-    const tickStrength = environmentStage >= 2 ? 1.4 : environmentStage >= 1 ? 1.15 : 0.85;
-    audio.playTick(tickStrength);
-    nextClockTickAt = time + getClockTickDelay(environmentStage, Math.random());
+  const clockCue = getClockTickCue({ gameActive, paused, modalOpen: modal.getActive() !== 'none', time, nextAt: nextClockTickAt, environmentStage, randomValue: Math.random() });
+  if (clockCue) {
+    audio.playTick(clockCue.strength);
+    nextClockTickAt = clockCue.nextAt;
   }
   const atmosphere = getDayAtmosphere(state.day);
   const blackoutElapsed = time - hallwayFlickerStartedAt;
@@ -1390,24 +1389,29 @@ function tick(time: number) {
   lamp.color.setHex(atmosphere.roomLightColor);
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
   roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
-  if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && !chaseActive && !corridorShadow.visible && !archivePresence.visible && !corridorFalseDoor.visible && !mirrorEventTriggered && time >= nextOmenAt) {
-    const omenIndex = getAmbientOmenIndex(Math.random());
-    if (omenIndex === 0) {
+  const ambientEvent = getAmbientHorrorEvent({
+    gameActive, paused, modalOpen: modal.getActive() !== 'none', storyVisible, chaseActive,
+    corridorShadowVisible: corridorShadow.visible, archivePresenceVisible: archivePresence.visible,
+    falseDoorVisible: corridorFalseDoor.visible, mirrorEventActive: mirrorEventTriggered,
+    time, nextAt: nextOmenAt, day: state.day, randomValue: Math.random(), delayRandomValue: Math.random()
+  });
+  if (ambientEvent) {
+    if (ambientEvent.kind === 'corridor-creak') {
       audio.playDoorCreak(-0.6);
       corridorShadow.position.set(camera.position.x + 0.8, 0, -8.8);
       corridorShadow.visible = true;
-      corridorReactionUntil = time + 1050;
-    } else if (omenIndex === 1) {
+      corridorReactionUntil = time + ambientEvent.durationMs;
+    } else if (ambientEvent.kind === 'corridor-footsteps') {
       corridorShadow.position.set(camera.position.x < 0 ? 0.9 : -0.9, 0, -8.7);
       corridorShadow.visible = true;
-      corridorReactionUntil = time + 850;
+      corridorReactionUntil = time + ambientEvent.durationMs;
       audio.playFootstepEcho(camera.position.x < 0 ? 0.75 : -0.75);
-    } else if (omenIndex === 2) {
-      omenLightUntil = time + 1100;
+    } else if (ambientEvent.kind === 'light-shift') {
+      omenLightUntil = time + ambientEvent.durationMs;
     } else {
       audio.playTone(180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
     }
-    nextOmenAt = time + getAmbientOmenDelay(state.day, Math.random());
+    nextOmenAt = ambientEvent.nextAt;
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
     renderer.render(scene, camera);

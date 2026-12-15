@@ -43,18 +43,20 @@ test('first core clue causes an immediate physical corridor shadow event', async
 });
 
 
-test('the first corridor creak omen plays the matching door creak cue', async () => {
+test('ambient omen execution uses the extracted event plan', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);/);
-  assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);\s*corridorShadow\.position\.set/);
-  assert.match(main, /else \{\s*audio\.playTone\(180/);
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
+  assert.match(main, /ambientEvent\.kind === 'corridor-creak'/);
+  assert.match(main, /audio\.playDoorCreak\(-0\.6\)/);
+  assert.match(events, /'corridor-creak','corridor-footsteps','light-shift','distant-tone'/);
 });
 
 
 test('environmental omens use visible or audible events instead of explanatory subtitles', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /getAmbientOmenIndex\(Math\.random\(\)\)/);
-  assert.match(main, /!corridorShadow\.visible && !archivePresence\.visible && !corridorFalseDoor\.visible && !mirrorEventTriggered/);
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
+  assert.match(main, /getAmbientHorrorEvent\(/);
+  assert.match(events, /input\.corridorShadowVisible \|\| input\.archivePresenceVisible/);
   assert.match(main, /audio\.playDoorCreak\(-0\.6\)/);
   assert.match(main, /corridorShadow\.visible = true/);
   assert.doesNotMatch(main, /showMessage\(omens\[omenIndex\]\)/);
