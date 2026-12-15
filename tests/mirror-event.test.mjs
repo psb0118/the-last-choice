@@ -16,9 +16,9 @@ test('mirror visitor follows the recorded player position with the original 350m
 });
 
 test('mirror target position remains within the original wall bounds', () => {
-  const base = { time: 2000, cameraY: 1.65, cameraZ: -1, directionX: 0, directionY: 0, directionZ: -1, history: [] };
+  const base = { time: 2000, cameraY: 1.65, cameraZ: -1, directionX: 0, directionY: 0, directionZ: -1, history: [{ time: 1600, x: 100 }] };
   assert.equal(getMirrorEventFrame({ ...base, cameraX: -100 }).targetX, 2.92);
-  assert.equal(getMirrorEventFrame({ ...base, cameraX: 100 }).targetX, 2.18);
+  assert.equal(getMirrorEventFrame({ ...base, cameraX: 100, history: [{ time: 1600, x: -100 }] }).targetX, 2.18);
 });
 
 test('mirror visitor is visible only within the original distance and facing thresholds', () => {
