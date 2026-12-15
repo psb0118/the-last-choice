@@ -99,6 +99,41 @@ export function createGameAudio() {
     } catch { /* Audio is optional. */ }
   }
 
+  function playFootstepImpact(pan = 0, running = false): void {
+    if (!enabled || !context) return;
+    try {
+      const now = context.currentTime;
+      const length = Math.floor(context.sampleRate * (running ? 0.13 : 0.105));
+      const buffer = context.createBuffer(1, length, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.6) * 0.55;
+      const source = context.createBufferSource(); source.buffer = buffer;
+      const filter = context.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.setValueAtTime(running ? 520 : 390, now);
+      const gain = context.createGain(); gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(running ? 0.018 : 0.013, now + 0.008); gain.gain.exponentialRampToValueAtTime(0.0001, now + (running ? 0.13 : 0.105));
+      const panner = context.createStereoPanner(); panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+      source.connect(filter); filter.connect(gain); gain.connect(panner); panner.connect(context.destination);
+      source.start(now); source.stop(now + (running ? 0.14 : 0.115));
+      source.addEventListener('ended', () => { source.disconnect(); filter.disconnect(); gain.disconnect(); panner.disconnect(); }, { once: true });
+    } catch { /* Audio is optional. */ }
+  }
+
+  function playDynamoCrank(): void {
+    if (!enabled || !context) return;
+    try {
+      const now = context.currentTime;
+      const length = Math.floor(context.sampleRate * 0.19);
+      const buffer = context.createBuffer(1, length, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(Math.max(0, Math.sin((i / length) * Math.PI * 5)), 2) * 0.38;
+      const source = context.createBufferSource(); source.buffer = buffer;
+      const filter = context.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.setValueAtTime(520, now); filter.Q.setValueAtTime(0.8, now);
+      const gain = context.createGain(); gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(0.014, now + 0.012); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+      source.connect(filter); filter.connect(gain); gain.connect(context.destination);
+      source.start(now); source.stop(now + 0.2);
+      source.addEventListener('ended', () => { source.disconnect(); filter.disconnect(); gain.disconnect(); }, { once: true });
+    } catch { /* Audio is optional. */ }
+  }
+
   function playDoorCreak(pan = -0.75): void {
     if (!enabled || !context) return;
     try {
@@ -198,7 +233,7 @@ export function createGameAudio() {
     }
   }
   return {
-    resumeFromGesture, startAmbient, setAmbientEnabled, playFootstepEcho, playDoorCreak, playWhisperCue, playTick, playTone,
+    resumeFromGesture, startAmbient, setAmbientEnabled, playFootstepEcho, playFootstepImpact, playDynamoCrank, playDoorCreak, playWhisperCue, playTick, playTone,
     setEnabled: (value: boolean) => { enabled = value; },
     getEnabled: () => enabled,
     getAmbientEnabled: () => ambientEnabled

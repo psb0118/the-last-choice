@@ -4,6 +4,7 @@ import { loadState, saveState, getCompletedRuns, recordCompletedRun, createIniti
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
+import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition } from './chase';
@@ -23,7 +24,7 @@ const ui = {
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action') as HTMLButtonElement, pause: $('#pause'), resume: $('#resume'),
-  dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), flashlightHud: $('#flashlight-hud'), glitch: $('#glitch'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
+  dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), flashlightHud: $('#flashlight-hud'), batteryFill: $('#battery-fill'), pauseWhisper: $('#pause-whisper'), glitch: $('#glitch'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story });
 modal.setModal('intro');
@@ -103,6 +104,11 @@ let chaseLookedAwayAt = 0;
 let chaseBlinkUsed = false;
 let chaseHideStartedAt = 0;
 let flashlightEnabled = true;
+let flashlightBattery = 100;
+let lastRechargePulseAt = 0;
+let chaseNoiseBoostUntil = 0;
+let corridorLoopUsedDay = 0;
+let metaTitleUntil = 0;
 const chaseLookDirection = new THREE.Vector3();
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
@@ -196,6 +202,8 @@ const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 function save() { saveState(state); }
 function updateCampaignHud() {
   const progress=getMissionProgress(state.day,state.dayInspected);
+  const normalTitle = `THE LAST CHOICE · DAY ${String(state.day).padStart(2, '0')}`;
+  if (performance.now() >= metaTitleUntil && document.title !== normalTitle) document.title = normalTitle;
   ui.dayHud.textContent='DAY '+String(state.day).padStart(2,'0')+' / 10';
   ui.missionHud.textContent='오늘의 임무 '+progress.complete+'/'+progress.required+' · 핵심 흔적 '+['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length+'/8';
 }
@@ -234,6 +242,11 @@ function openPanel(panel: HTMLElement) {
   inspecting = target === 'inspect';
   paused = target === 'pause';
   notebookOpen = target === 'notebook';
+  if (target === 'pause') {
+    ui.pauseWhisper.textContent = state.day >= 7
+      ? '다시 돌아왔네. 이번에는 네가 멈춘 곳까지 기억하고 있어.'
+      : getCompletedRuns() > 0 ? '지난번에도 여기서 멈췄지.' : '잠깐 멈춰도, 복도는 그대로 있다.';
+  }
   if (target === 'dialogue' || target === 'choice') choosing = true;
   if (target === 'story') choosing = false;
   syncPanelAudio();
@@ -373,8 +386,8 @@ function inspect(target: typeof interactables[number]) {
   if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;
   if (target.id === 'mirror') { mirrorRevealPending = true; mirrorSilhouette.visible = false; }
   const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
-  if (foundCount >= 2 && environmentStage < 1) { environmentStage = 1; showMessage('방 안의 공기가 조금 달라진 것 같다.'); }
-  if (foundCount >= 4 && environmentStage < 2) { environmentStage = 2; showMessage('책상 쪽에서 작은 소리가 났다.'); }
+  if (foundCount >= 2 && environmentStage < 1) environmentStage = 1;
+  if (foundCount >= 4 && environmentStage < 2) environmentStage = 2;
   document.exitPointerLock();
 }
 function openPuzzle() {
@@ -484,6 +497,9 @@ function attemptSleep() {
   ui.sleepAction.disabled=false;
   ui.sleepAction.onclick=()=>{
     state.day=Math.min(10,state.day+1);
+    flashlightBattery = 100;
+    flashlightEnabled = true;
+    lastRechargePulseAt = 0;
     applyDailyRoomChanges(scene, state.day);
     state.dayInspected=[];
     state.morningBriefed=false;
@@ -869,6 +885,25 @@ function tick(time: number) {
   requestAnimationFrame(tick);
   const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
   if (gameActive && locked && modal.getActive() === 'none' && !paused && !inspecting && !choosing && time > cinematicUntil) {
+    if (flashlightEnabled) {
+      flashlightBattery = drainFlashlightBattery(flashlightBattery, dt);
+      if (flashlightBattery <= 0) {
+        flashlightEnabled = false;
+        audio.playTone(260, .16, 0, 'sine', .022);
+      }
+    }
+    if (keys.has('KeyR') && flashlightBattery < 100) {
+      flashlightBattery = rechargeFlashlightBattery(flashlightBattery, dt);
+      if (time - lastRechargePulseAt >= 460) {
+        lastRechargePulseAt = time;
+        audio.playDynamoCrank();
+        if (chaseActive && shouldPursuerReactToNoise(Math.random(), 0.28)) {
+          chaseNoiseBoostUntil = time + 1650;
+          corridorShadowHead.rotation.y = -0.42;
+          audio.playFootstepEcho(0.62);
+        }
+      }
+    }
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
     npcIsSprinting = actuallyMoved && keys.has('ShiftLeft');
     if (npcIsSprinting && !npcWasSprinting) npcSprintCount += 1;
@@ -877,7 +912,7 @@ function tick(time: number) {
     if (actuallyMoved) {
       if (footstepEchoTimer) { window.clearTimeout(footstepEchoTimer); footstepEchoTimer = 0; }
       footstepAccumulator += dt;
-      if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; audio.playTone(72 + Math.random()*18, .11, Math.sin(camera.rotation.y), 'triangle'); }
+      if (footstepAccumulator > (keys.has('ShiftLeft') ? .34 : .48)) { footstepAccumulator = 0; audio.playFootstepImpact(Math.sin(camera.rotation.y), keys.has('ShiftLeft')); }
     } else {
       footstepAccumulator = 0;
       if (wasMoving && !footstepEchoTimer) {
@@ -1090,6 +1125,8 @@ function tick(time: number) {
       camera.position.set(-2.25, 1.65, 1.35);
       camera.rotation.set(0, 0, 0);
       flashlightEnabled = true;
+      flashlightBattery = 100;
+      lastRechargePulseAt = 0;
       keys.clear();
       wasMoving = false;
       footstepAccumulator = 0;
@@ -1135,7 +1172,8 @@ function tick(time: number) {
         corridorShadowHead.rotation.y = 0.48;
         audio.playTone(58, .38, 0.72, 'triangle');
       }
-      const approachSpeed = hidingNow ? 0 : isObserved ? 0.16 : 7.4;
+      const noiseBoost = time < chaseNoiseBoostUntil && !isObserved ? 1.65 : 0;
+      const approachSpeed = hidingNow ? 0 : isObserved ? 0.16 : 7.4 + noiseBoost;
       const step = Math.min(distance - 0.72, approachSpeed * dt);
       corridorShadow.position.x += (dx / distance) * step;
       corridorShadow.position.z += (dz / distance) * step;
@@ -1172,6 +1210,22 @@ function tick(time: number) {
   }
   // A brief impossible doorway appears in the corridor from DAY 05 onward.
   // It never blocks the player; looking directly at it does not trigger a forced scare.
+  if (!panelOpen && state.day >= 6 && corridorLoopUsedDay !== state.day
+    && Math.abs(doorPivot.rotation.y) > 1.0 && camera.position.z < -17.25
+    && camera.position.x > -1.35 && camera.position.x < 1.35) {
+    corridorLoopUsedDay = state.day;
+    camera.position.set(-0.55, 1.65, -8.15);
+    camera.rotation.y += Math.PI;
+    camera.rotation.x = 0;
+    corridorShadow.position.set(0.35, 0, -12.6);
+    corridorShadow.rotation.y = Math.PI;
+    corridorShadow.visible = true;
+    corridorReactionUntil = time + 1450;
+    audio.playDoorCreak(0.78);
+    audio.playWhisperCue(-0.72);
+    metaTitleUntil = time + 4200;
+    document.title = 'THE LAST CHOICE — YOU ARE STILL HERE';
+  }
   if (!panelOpen && state.day >= 5 && falseDoorDay !== state.day
     && camera.position.z < -7.4 && camera.position.z > -12.2
     && camera.position.x > -1.25 && camera.position.x < 1.25) {
@@ -1239,7 +1293,7 @@ function tick(time: number) {
   const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
   const stageLightAngle = environmentStage >= 2 ? 0.48 : 0.68;
   const normalPlayerAngle = Math.max(0.34, Math.min(0.56, stageLightAngle - 0.12 - dayPressure * 0.04));
-  const normalPlayerIntensity = (14 - dayPressure * 2.5) * stressFlash * slowPulse;
+  const normalPlayerIntensity = (14 - dayPressure * 2.5) * stressFlash * slowPulse * Math.max(0.22, flashlightBattery / 100);
   const baseLampIntensity = 3.6 - dayPressure * 0.7;
   const normalLampIntensity = baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
   const normalCeilingIntensity = environmentStage === 1
@@ -1249,7 +1303,6 @@ function tick(time: number) {
   if (hallwayBlackoutPending && blackoutElapsed >= 1120) {
     hallwayBlackoutPending = false;
     hallwayBlackout = true;
-    showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.');
     audio.playTone(72, .48, .22, 'sine');
   }
   // Three slow, uneven dips make the failure readable without rapid strobing.
@@ -1262,8 +1315,10 @@ function tick(time: number) {
   playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.58, blend);
   playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 15 - dayPressure * 2, blend) * (flashlightEnabled ? 1 : 0);
   playerLight.visible = flashlightEnabled;
-  ui.flashlightHud.textContent = flashlightEnabled ? 'F · 손전등 ON' : 'F · 손전등 OFF';
+  ui.flashlightHud.textContent = `${flashlightEnabled ? 'F · 손전등 ON' : 'F · 손전등 OFF'} · ${Math.ceil(flashlightBattery)}%${keys.has('KeyR') && flashlightBattery < 100 ? ' · 충전 중' : ''}`;
   ui.flashlightHud.classList.toggle('off', !flashlightEnabled);
+  ui.batteryFill.style.width = `${flashlightBattery}%`;
+  ui.batteryFill.classList.toggle('critical', flashlightBattery <= 20);
   lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, 3.8 - dayPressure * 0.6, blend);
   ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 1.35, blend);
   roomFillLight.intensity = 0.08;
@@ -1361,7 +1416,8 @@ window.addEventListener('keydown', (event) => {
     keys.add(event.code);
   }
   if (event.code === 'KeyE' && gameActive && locked && modal.getActive() === 'none' && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
-  if (event.code === 'KeyF' && !event.repeat && gameActive && locked && modal.getActive() === 'none' && !paused) { event.preventDefault(); flashlightEnabled = !flashlightEnabled; audio.playTone(flashlightEnabled ? 740 : 310, .07, 0, 'sine', .018); }
+  if (event.code === 'KeyF' && !event.repeat && gameActive && locked && modal.getActive() === 'none' && !paused) { event.preventDefault(); if (flashlightBattery > 0) flashlightEnabled = !flashlightEnabled; audio.playTone(flashlightEnabled ? 740 : 310, .07, 0, 'sine', .018); }
+  if (event.code === 'KeyR' && gameActive && locked && modal.getActive() === 'none' && !paused) { event.preventDefault(); keys.add('KeyR'); }
   if (event.code === 'KeyN' && !event.repeat && gameActive && locked) { event.preventDefault(); toggleNotebook(); }
   if (event.code === 'Escape') {
     keys.clear();
