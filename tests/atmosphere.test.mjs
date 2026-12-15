@@ -240,3 +240,26 @@ test('distant footsteps shift away when the player looks toward the last sound a
   assert.match(main, /audio\.playDistantFootsteps\(startPan, endPan\)/);
   assert.match(audio, /panner\.pan\.linearRampToValueAtTime\(Math\.max\(-0\.9, Math\.min\(0\.9, endPan\)\), now \+ 0\.36\)/);
 });
+
+
+test('transient corridor shadow animation eases toward neutral and expires without changing chase logic', async () => {
+  const { getCorridorShadowFrame } = await import('../src/corridor-shadow.ts');
+  const mid = getCorridorShadowFrame({
+    time: 100, reactionUntil: 200, deltaSeconds: 0.1,
+    scale: 0.92, headRotationY: -0.2, headTarget: 0.4
+  });
+  assert.equal(mid.expired, false);
+  assert.ok(Math.abs(mid.scale - (0.92 + (1 - 0.92) * 0.24)) < 1e-12);
+  assert.ok(Math.abs(mid.headRotationY - (-0.2 + (0.4 - (-0.2)) * 0.28)) < 1e-12);
+
+  const expired = getCorridorShadowFrame({
+    time: 200, reactionUntil: 200, deltaSeconds: 0.016,
+    scale: 0.99, headRotationY: 0.1, headTarget: 0.4
+  });
+  assert.equal(expired.expired, true);
+
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /if \(corridorShadow\.visible && !chaseActive\)/);
+  assert.match(main, /getCorridorShadowFrame\(/);
+  assert.match(main, /if \(chaseActive && gameActive && locked/);
+});

@@ -15,6 +15,7 @@ import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, record
 import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
 import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canTriggerAmbientHorrorEvent, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
 import { getMirrorEventFrame } from './mirror-event.ts';
+import { getCorridorShadowFrame } from './corridor-shadow.ts';
 import { getEnvironmentFrameState } from './environment.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
@@ -1153,9 +1154,17 @@ function tick(time: number) {
     }
   }
   if (corridorShadow.visible && !chaseActive) {
-    corridorShadow.scale.setScalar(THREE.MathUtils.lerp(corridorShadow.scale.x, 1, Math.min(1, dt * 2.4)));
-    corridorShadowHead.rotation.y = THREE.MathUtils.lerp(corridorShadowHead.rotation.y, corridorHeadTarget, Math.min(1, dt * 2.8));
-    if (time >= corridorReactionUntil) {
+    const shadowFrame = getCorridorShadowFrame({
+      time,
+      reactionUntil: corridorReactionUntil,
+      deltaSeconds: dt,
+      scale: corridorShadow.scale.x,
+      headRotationY: corridorShadowHead.rotation.y,
+      headTarget: corridorHeadTarget
+    });
+    corridorShadow.scale.setScalar(shadowFrame.scale);
+    corridorShadowHead.rotation.y = shadowFrame.headRotationY;
+    if (shadowFrame.expired) {
       corridorShadow.visible = false;
       corridorShadowHead.rotation.y = 0;
       corridorShadowArms.rotation.z = 0;
