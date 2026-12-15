@@ -353,8 +353,6 @@ function inspect(target: typeof interactables[number]) {
   }
   openPanel(ui.inspect);
   state.inspectionCounts ??= {};
-  const coreEvidenceIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
-  const isFirstCoreInspection = coreEvidenceIds.includes(target.id) && !state.inspected.some(id => coreEvidenceIds.includes(id));
   state.inspectionCounts[target.id] = Math.min(100, (state.inspectionCounts[target.id] ?? 0) + 1);
   state.inspected = [...new Set([...state.inspected, target.id])];
   if (isFirstCoreInspection) firstInspectionOmenPending = true;
