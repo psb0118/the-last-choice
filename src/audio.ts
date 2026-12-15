@@ -9,7 +9,7 @@ export function getDistantFootstepPan(playerX: number, playerZ: number, cameraYa
 
 export function getDistantFootstepDelay(randomValue: number, first = false): number {
   const value = Number.isFinite(randomValue) ? Math.max(0, Math.min(1, randomValue)) : 0.5;
-  return first ? 5200 + value * 4200 : 16000 + value * 10000;
+  return first ? 8000 + value * 5000 : 24000 + value * 12000;
 }
 
 export function getRoomReturnAudioProfile(returnCount: number): { frequencyOffset: number; pan: number } {

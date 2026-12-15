@@ -43,11 +43,11 @@ test('ambient includes a restrained midrange layer for small speakers', async ()
 
 test('distant footsteps use delayed, low-volume paired impacts and bounded timing', async () => {
   const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
-  assert.equal(getDistantFootstepDelay(0, true), 5200);
-  assert.equal(getDistantFootstepDelay(1, true), 9400);
-  assert.equal(getDistantFootstepDelay(0), 16000);
-  assert.equal(getDistantFootstepDelay(1), 26000);
-  assert.equal(getDistantFootstepDelay(Infinity, true), 7300);
+  assert.equal(getDistantFootstepDelay(0, true), 8000);
+  assert.equal(getDistantFootstepDelay(1, true), 13000);
+  assert.equal(getDistantFootstepDelay(0), 24000);
+  assert.equal(getDistantFootstepDelay(1), 36000);
+  assert.equal(getDistantFootstepDelay(Infinity, true), 10500);
   assert.match(audio, /function playDistantFootsteps/);
   assert.match(audio, /exponentialRampToValueAtTime\(0\.0055, now \+ 0\.014\)/);
   assert.match(audio, /filter\.frequency\.setValueAtTime\(310, now\)/);

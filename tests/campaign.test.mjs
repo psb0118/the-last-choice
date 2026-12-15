@@ -3,8 +3,9 @@ import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
 import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getMemoryRoomTraces, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from '../src/campaign.ts';
 
-test('campaign contains ten distinct daily missions',()=>{
+test('campaign contains ten distinct daily missions without an unused duplicate clue count',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
+ assert.ok(DAILY_MISSIONS.every(mission => !('clueGoal' in mission)));
  assert.notEqual(getDailyMission(1).title,getDailyMission(2).title);
  assert.equal(getDailyMission(10).required.length,8);
 });

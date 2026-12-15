@@ -41,7 +41,8 @@ test('NPC connects maintenance records only after the player inspects them', asy
 
   const both = getNpcMaintenanceMemory(['maintenance-log', 'maintenance-breaker']);
   assert.equal(both.discovered, 'both');
-  assert.match(both.line, /전원이 꺼져 있었다고/);\n  assert.match(both.line, /표시등은 계속 켜져 있었지/);
+  assert.match(both.line, /전원이 꺼져 있었다고/);
+  assert.match(both.line, /표시등은 계속 켜져 있었지/);
 
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { getRoomReturnAudioProfile } from '../src/audio.ts';
+import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from '../src/horror.ts';
+import { getAtmosphereFogTarget } from '../src/campaign.ts';
 
 test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
@@ -10,8 +12,11 @@ test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill',
   assert.match(main, /HemisphereLight\([^\n]+0\.22\)/);
   assert.match(main, /roomFillLight = new THREE\.PointLight\([^\n]+0\.08/);
   assert.match(main, /toneMappingExposure = 0\.9/);
-  assert.match(main, /new THREE\.FogExp2\(0x090b10, 0\.045\)/);
-  assert.match(main, /0\.045 \+ dayPressure \* 0\.012/);
+  assert.match(main, /new THREE\.FogExp2\(0x090b10, getDayAtmosphere\(state\.day\)\.fogDensity\)/);
+  assert.match(main, /getAtmosphereFogTarget\(state\.day, environmentStage\)/);
+  assert.equal(getAtmosphereFogTarget(1, 0), 0.018);
+  assert.equal(getAtmosphereFogTarget(4, 1), 0.026);
+  assert.equal(getAtmosphereFogTarget(10, 2), 0.037);
 });
 
 test('selective soft shadows are enabled with a low-cost map and dynamic casters', async () => {
@@ -38,13 +43,13 @@ test('the first corridor creak omen plays the matching door creak cue', async ()
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);/);
   assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);\s*corridorShadow\.position\.set/);
-  assert.match(main, /else if \(omenIndex === 3\) \{\s*audio\.playTone\(180/);
+  assert.match(main, /else \{\s*audio\.playTone\(180/);
 });
 
 
 test('environmental omens use visible or audible events instead of explanatory subtitles', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /const omenIndex = Math\.floor\(Math\.random\(\) \* 6\)/);
+  assert.match(main, /getAmbientOmenIndex\(Math\.random\(\)\)/);
   assert.match(main, /audio\.playDoorCreak\(-0\.6\)/);
   assert.match(main, /corridorShadow\.visible = true/);
   assert.doesNotMatch(main, /showMessage\(omens\[omenIndex\]\)/);

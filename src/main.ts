@@ -10,7 +10,9 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
+import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getAtmosphereFogTarget, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
+import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from './horror.ts';
+import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -39,7 +41,7 @@ if (getCompletedRuns() >= 1) introCopy.textContent = '다시 돌아왔군요. �
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
-scene.fog = new THREE.FogExp2(0x090b10, 0.045);
+scene.fog = new THREE.FogExp2(0x090b10, getDayAtmosphere(state.day).fogDensity);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 80);
 camera.position.set(0, 1.65, 3.35);
 camera.rotation.order = 'YXZ';
@@ -181,7 +183,7 @@ let locked = false, gameActive = false, paused = false, inspecting = false, choo
 let mouseDebug = '마우스: 대기';
 let ignoreNextMouseDelta = true;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
-let nextOmenAt = 8000, omenLightUntil = 0;
+let nextOmenAt = getAmbientOmenDelay(state.day, Math.random(), true), omenLightUntil = 0;
 let hallwayBlackout = false;
 let hallwayBlackoutPending = false;
 let hallwayFlickerStartedAt = Number.NEGATIVE_INFINITY;
@@ -198,7 +200,6 @@ let hasDistantFootstepSource = false;
 let footstepEchoTimer = 0;
 let panelAudioSnapshot: { enabled: boolean; ambientEnabled: boolean } | null = null;
 let nextClockTickAt = 0;
-let clockBeat = 0;
 let lightStressUntil = 0;
 // Smoothly crossfade between gameplay lighting and readable-panel lighting.
 let panelLightingBlend = 0;
@@ -552,7 +553,7 @@ function attemptSleep() {
   }
   const mission=getDailyMission(state.day);
   const progress=getMissionProgress(state.day,state.dayInspected);
-  if(!progress.done){
+  if(!canSleep(state.day,state.dayInspected)){
     const labels:Record<string,string>={photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모','archive-recorder':'오래된 녹음기','archive-files':'기록철'};
     ui.sleepTitle.textContent='오늘의 임무가 끝나지 않았다';
     ui.sleepCopy.textContent=`아직 확인하지 않은 흔적: ${progress.missing.map(id=>labels[id]??id).join(', ')}.\n진행도 ${progress.complete}/${progress.required}. 임무를 마치기 전에는 다음 날로 넘어갈 수 없다.`;
@@ -758,18 +759,18 @@ function renderStory() {
   const claimMemory = getNpcClaimMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const orderMemory = getNpcOrderMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const habitMemory = getNpcHabitMemory(state.inspectionCounts ?? {}, state.inspected);
-  body += `\n\n${dialogueBranch.line}`;
-  if (conversationMemory.line) body += `\n\n${conversationMemory.line}`;
-  if (repetitionMemory.line) body += `\n\n${repetitionMemory.line}`;
-  if (previousRunMemory.line) body += `\n\n${previousRunMemory.line}`;
-  else if (replyMemory.line) body += `\n\n${replyMemory.line}`;
-  if (conversationMemory.patternLine && !repetitionMemory.line) body += `\n${conversationMemory.patternLine}`;
-  if (consistencyMemory.line) body += `\n\n${consistencyMemory.line}`;
-  if (claimMemory.line) body += `\n\n${claimMemory.line}`;
-  if (orderMemory.line) body += `\n\n${orderMemory.line}`;
-  if (step === 1 && habitMemory.line) body += `\n\n${habitMemory.line}`;
-  if (step === 2 && maintenanceMemory.line) body += `\n\n${maintenanceMemory.line}`;
-  options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));
+  body = composeNpcDialogueBody({
+    step, baseBody: body, branchLine: dialogueBranch.line,
+    conversationLine: conversationMemory.line, patternLine: conversationMemory.patternLine,
+    repetitionLine: repetitionMemory.line, previousRunLine: previousRunMemory.line,
+    replyLine: replyMemory.line, consistencyLine: consistencyMemory.line,
+    claimLine: claimMemory.line, orderLine: orderMemory.line, habitLine: habitMemory.line,
+    maintenanceLine: maintenanceMemory.line, openingLine: memory.openingLine,
+    choiceLine: memory.choiceLine, attentionLine: memory.attentionLine,
+    lastChoiceLine: memory.lastChoiceLine, recordLine: memory.recordLine,
+    actionLine: actionMemory.actionLine, finalLine: memory.finalLine
+  });
+  options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));  options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));
   if(step===0){
     body += `\n\n${memory.openingLine}\n${memory.choiceLine}\n${memory.evidenceLine}`;
   } else if(step===1){
@@ -1384,7 +1385,7 @@ function tick(time: number) {
       );
     }
   }
-  // A brief impossible doorway appears in the corridor from DAY 05 onward.
+  // A brief impossible doorway appears in the corridor from DAY 06 onward.
   // It never blocks the player; looking directly at it does not trigger a forced scare.
   if (!panelOpen && state.day >= 6 && corridorLoopUsedDay !== state.day
     && camera.position.z < -13.6 && camera.position.z > -15.3
@@ -1444,25 +1445,15 @@ function tick(time: number) {
     mirrorXHistory.length = 0;
     if (!mirrorEndTonePlayed) { audio.playTone(46, .32, 0, 'sawtooth'); mirrorEndTonePlayed = true; }
   }
-  if (gameActive && !paused && modal.getActive() === 'none') {
-    if (time >= nextClockTickAt) {
-      if (environmentStage >= 2 && Math.random() < 0.45) {
-        audio.playTick(1.4);
-        nextClockTickAt = time + (clockBeat++ % 2 === 0 ? 260 : 1120);
-      } else if (environmentStage >= 1 && Math.random() < 0.3) {
-        audio.playTick(1.15);
-        nextClockTickAt = time + (clockBeat++ % 2 === 0 ? 620 : 1280);
-      } else {
-        audio.playTick(0.85);
-        nextClockTickAt = time + 1000;
-      }
-    }
+  if (gameActive && !paused && modal.getActive() === 'none' && time >= nextClockTickAt) {
+    const tickStrength = environmentStage >= 2 ? 1.4 : environmentStage >= 1 ? 1.15 : 0.85;
+    audio.playTick(tickStrength);
+    nextClockTickAt = time + getClockTickDelay(environmentStage, Math.random());
   }
   const dayPressure = (state.day - 1) / 9;
+  const atmosphere = getDayAtmosphere(state.day);
   if (scene.fog instanceof THREE.FogExp2) {
-    const atmosphere = getDayAtmosphere(state.day);
-    const clueFog = environmentStage >= 1 ? 0.003 : 0;
-    const targetFog = Math.min(0.068, 0.045 + dayPressure * 0.012 + clueFog);
+    const targetFog = getAtmosphereFogTarget(state.day, environmentStage);
     scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, Math.min(1, dt * .65));
   }
   const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
@@ -1502,16 +1493,15 @@ function tick(time: number) {
   hallwayLight.intensity = THREE.MathUtils.lerp(normalHallwayIntensity, readableHallwayIntensity, blend);
 
   // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.
-  const atmosphere = getDayAtmosphere(state.day);
   playerLight.color.setHex(atmosphere.playerLightColor);
   lamp.color.setHex(atmosphere.roomLightColor);
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
   roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
   if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && !chaseActive && time >= nextOmenAt) {
-    const omenIndex = Math.floor(Math.random() * 6);
+    const omenIndex = getAmbientOmenIndex(Math.random());
     if (omenIndex === 0) {
       audio.playDoorCreak(-0.6);
-      corridorShadow.position.set(camera.position.x + 0.8, 0, camera.position.z < -5 ? -8.8 : -8.8);
+      corridorShadow.position.set(camera.position.x + 0.8, 0, -8.8);
       corridorShadow.visible = true;
       corridorReactionUntil = time + 1050;
     } else if (omenIndex === 1) {
@@ -1521,16 +1511,11 @@ function tick(time: number) {
       audio.playFootstepEcho(camera.position.x < 0 ? 0.75 : -0.75);
     } else if (omenIndex === 2) {
       omenLightUntil = time + 1100;
-    } else if (omenIndex === 3) {
-      audio.playTone(180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
-    } else if (omenIndex === 4) {
-      audio.playFootstepEcho(Math.random() < .5 ? -.82 : .82);
     } else {
-      archivePresence.visible = true;
-      archivePresenceUntil = time + 1050;
-      audio.playWhisperCue(Math.random() < .5 ? -.8 : .8);
+      audio.playTone(180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
     }
-    nextOmenAt = time + Math.max(11000, 36000 - state.day * 2300) + Math.random() * 9000;
+    nextOmenAt = time + getAmbientOmenDelay(state.day, Math.random());
+  }    nextOmenAt = time + Math.max(11000, 36000 - state.day * 2300) + Math.random() * 9000;
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
     renderer.render(scene, camera);
