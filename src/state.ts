@@ -82,6 +82,10 @@ export type EndingHistoryRecord = {
   trust: number;
   doubt: number;
   choice: StoryChoice;
+  /** Optional for compatibility with older ending-history records. */
+  firstInspected?: string;
+  /** Optional most-inspected core clue, calculated from this run's actual counts. */
+  mostInspected?: string;
   timestamp: number;
 };
 export const ENDING_HISTORY_KEY = 'the-last-choice-ending-history-v1';
@@ -98,6 +102,8 @@ export function getEndingHistory(): EndingHistoryRecord[] {
       && Number.isInteger(item.run) && Number.isInteger(item.day)
       && Number.isInteger(item.clues) && Number.isFinite(item.trust)
       && Number.isFinite(item.doubt) && Number.isFinite(item.timestamp)
+      && (item.firstInspected === undefined || typeof item.firstInspected === 'string')
+      && (item.mostInspected === undefined || typeof item.mostInspected === 'string')
     );
   } catch { return []; }
 }
@@ -120,6 +126,11 @@ export function recordEndingHistory(state: StoryState): EndingHistoryRecord[] {
   if (!state.ending || state.completedRunRecorded) return getEndingHistory();
   const history = getEndingHistory();
   const clueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const firstInspected = state.inspected.find(id => clueIds.includes(id));
+  const mostInspected = clueIds
+    .filter(id => (state.inspectionCounts?.[id] ?? 0) > 0)
+    .sort((a, b) => (state.inspectionCounts?.[b] ?? 0) - (state.inspectionCounts?.[a] ?? 0)
+      || state.inspected.indexOf(a) - state.inspected.indexOf(b))[0];
   const record: EndingHistoryRecord = {
     ending: state.ending,
     run: getNextEndingRunNumber(history, getCompletedRuns()),
@@ -128,6 +139,8 @@ export function recordEndingHistory(state: StoryState): EndingHistoryRecord[] {
     trust: state.trust,
     doubt: state.doubt,
     choice: state.choice,
+    ...(firstInspected ? { firstInspected } : {}),
+    ...(mostInspected ? { mostInspected } : {}),
     timestamp: Date.now()
   };
   history.push(record);

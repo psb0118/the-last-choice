@@ -151,3 +151,28 @@ test('previous-run memory is shown in the next run DAY 01 briefing', async () =>
   assert.match(main, /getNpcPreviousRunMemory\(getEndingHistory\(\), getCompletedRuns\(\), 0, \[\], 0, 0\)/);
   assert.match(main, /이전 회차의 기억/);
 });
+
+
+test('previous-run memory identifies only recorded first and most-inspected core objects', () => {
+  const memory = getNpcPreviousRunMemory([
+    { ending: 'truth', clues: 6, trust: 2, doubt: 1, choice: 'help', firstInspected: 'mirror', mostInspected: 'archive-recorder' }
+  ], 1, 0, [], 0, 0);
+  assert.match(memory.line, /처음 확인한 건 거울/);
+  assert.match(memory.line, /가장 여러 번 살펴본 건 녹음기/);
+
+  const legacy = getNpcPreviousRunMemory([
+    { ending: 'escape', clues: 2, trust: 0, doubt: 2, choice: 'leave' }
+  ], 1, 0, [], 0, 0);
+  assert.doesNotMatch(legacy.line, /처음 확인한 건/);
+  assert.doesNotMatch(legacy.line, /가장 여러 번 살펴본 건/);
+});
+
+test('ending history records first and most-inspected core clues without guessing', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const state = await readFile(new URL('../src/state.ts', import.meta.url), 'utf8');
+  assert.match(state, /firstInspected = state\.inspected\.find/);
+  assert.match(state, /mostInspected = clueIds/);
+  assert.match(state, /inspectionCounts\?\./);
+  assert.match(state, /firstInspected\?: string/);
+  assert.match(state, /mostInspected\?: string/);
+});
