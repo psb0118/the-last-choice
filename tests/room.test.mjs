@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRoom, applyDailyRoomChanges } from '../src/room.ts';
+import { readFile } from 'node:fs/promises';
 
 function makeRoom() {
   const scene = new THREE.Scene();
@@ -69,9 +70,6 @@ test('maintenance annex includes a targetable breaker switch and day-reactive pr
   assert.notEqual(earlyAngle, laterAngle);
 });
 
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 
 test('corridor false doorway is a real scene object but is non-blocking and day-gated', async () => {
   const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
