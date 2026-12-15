@@ -10,7 +10,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue } from './campaign';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -155,6 +155,7 @@ let activePursuerNoiseMultiplier = 1;
 let activePursuerMemoryStyle: 'standard'|'interceptor'|'sound-hunter'|'patient'|'observer' = 'standard';
 let activePursuerHideDurationMs = 1250;
 let chaseHideRecorded = false;
+let chaseCounterCuePlayed = false;
 let rechargeSessionActive = false;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
@@ -937,7 +938,7 @@ function tick(time: number) {
       if (time - lastRechargePulseAt >= 460) {
         lastRechargePulseAt = time;
         audio.playDynamoCrank();
-        if (chaseActive && shouldPursuerReactToNoise(Math.random(), 0.28)) {
+        if (chaseActive && shouldPursuerReactToNoise(Math.random(), getPursuerNoiseChance(activePursuerNoiseMultiplier))) {
           chaseNoiseBoostUntil = time + 1650;
           corridorShadowHead.rotation.y = -0.42;
           audio.playFootstepEcho(0.62);
@@ -1104,6 +1105,7 @@ function tick(time: number) {
     chaseBlinkUsed = false;
     chaseHideStartedAt = 0;
     chaseHideRecorded = false;
+    chaseCounterCuePlayed = false;
     const rememberedResponse = getPursuerMemoryResponse(state.pursuerMemory ?? {});
     activePursuerSpeedMultiplier = rememberedResponse.speedMultiplier;
     activePursuerNoiseMultiplier = rememberedResponse.noiseMultiplier;
@@ -1201,7 +1203,12 @@ function tick(time: number) {
       const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove && time >= chaseNoiseBoostUntil;
       if (hidingNow) {
         if (chaseHideStartedAt === 0) chaseHideStartedAt = time;
-        if (time - chaseHideStartedAt >= activePursuerHideDurationMs) {
+        const hidingElapsedMs = time - chaseHideStartedAt;
+        if (!chaseCounterCuePlayed && shouldPlayPursuerCounterCue(activePursuerMemoryStyle, hidingElapsedMs)) {
+          chaseCounterCuePlayed = true;
+          audio.playFootstepEcho(-0.68);
+        }
+        if (hidingElapsedMs >= activePursuerHideDurationMs) {
           if (!chaseHideRecorded) { chaseHideRecorded = true; recordPursuerHabit('hideSuccessCount'); }
           chaseActive = false;
           corridorShadow.visible = false;
