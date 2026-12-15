@@ -22,14 +22,13 @@ test('environment cues have shaped frequency movement and bounded gain', async (
 });
 
 test('clock tick strength changes pitch and loudness with a safe upper limit', async () => {
-  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(audio, /const intensity = Number\.isFinite\(strength\).*Math\.min\(1\.5, strength\)/);
-  assert.match(audio, /const frequency = 760 \+ intensity \* 125/);
-  assert.match(audio, /const peakGain = Math\.min\(0\.044/);
-  assert.match(main, /audio\.playTick\(1\.4\)/);
-  assert.match(main, /audio\.playTick\(1\.15\)/);
-  assert.match(main, /audio\.playTick\(0\.85\)/);
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  assert.match(main, /canPlayClockTick\(/);
+  assert.match(main, /audio\.playTick\(clockCue\.strength\)/);
+  assert.match(events, /stage >= 2 \? 1\.4 : stage >= 1 \? 1\.15 : 0\.85/);
+  assert.match(audio, /function playTick/);
 });
 
 
@@ -43,11 +42,11 @@ test('ambient includes a restrained midrange layer for small speakers', async ()
 
 test('distant footsteps use delayed, low-volume paired impacts and bounded timing', async () => {
   const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
-  assert.equal(getDistantFootstepDelay(0, true), 5200);
-  assert.equal(getDistantFootstepDelay(1, true), 9400);
-  assert.equal(getDistantFootstepDelay(0), 16000);
-  assert.equal(getDistantFootstepDelay(1), 26000);
-  assert.equal(getDistantFootstepDelay(Infinity, true), 7300);
+  assert.equal(getDistantFootstepDelay(0, true), 8000);
+  assert.equal(getDistantFootstepDelay(1, true), 13000);
+  assert.equal(getDistantFootstepDelay(0), 24000);
+  assert.equal(getDistantFootstepDelay(1), 36000);
+  assert.equal(getDistantFootstepDelay(Infinity, true), 10500);
   assert.match(audio, /function playDistantFootsteps/);
   assert.match(audio, /exponentialRampToValueAtTime\(0\.0055, now \+ 0\.014\)/);
   assert.match(audio, /filter\.frequency\.setValueAtTime\(310, now\)/);

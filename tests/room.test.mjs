@@ -78,10 +78,12 @@ test('maintenance annex includes a targetable breaker switch and day-reactive pr
 test('corridor false doorway is a real scene object but is non-blocking and day-gated', async () => {
   const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
   assert.match(room, /corridor-false-door/);
   assert.match(room, /corridorFalseDoor\.visible = false/);
   assert.match(room, /corridorFalseDoor\s*\n\s*};/);
-  assert.match(main, /state\.day >= 5 && falseDoorDay !== state\.day/);
+  assert.match(main, /canStartFalseDoorEvent\(/);
+  assert.match(events, /input\.day >= 5 && input\.falseDoorDay !== input\.day/);
   assert.match(main, /falseDoorUntil = time \+ 2200/);
   assert.match(main, /corridorFalseDoor\.visible = false/);
 });
@@ -243,8 +245,10 @@ test('fingerprints are faint by default, vary in size and angle, and sharpen nea
 test('main reapplies room visual state after inspection, morning choice, and day transition', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   const helper = main.slice(main.indexOf('function applyRoomVisualState()'), main.indexOf('\n}', main.indexOf('function applyRoomVisualState()')));
-  assert.match(helper, /applyDailyRoomChanges\(scene, state\.day, state\.inspectionCounts\)/);
-  assert.match(helper, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
+  assert.match(helper, /applyRoomState\(scene, state\)/);
+  const roomState = await readFile(new URL('../src/room-state.ts', import.meta.url), 'utf8');
+  assert.match(roomState, /applyDailyRoomChanges\(scene, state\.day, state\.inspectionCounts \?\? \{\}\)/);
+  assert.match(roomState, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
   assert.doesNotMatch(main, /applyDailyRoomChanges\(scene, state\.day\);/);
 
   const inspectBlock = main.slice(main.indexOf('function inspect('), main.indexOf('function openPuzzle('));
@@ -258,7 +262,9 @@ test('main reapplies room visual state after inspection, morning choice, and day
   assert.ok(briefingBlock.includes('applyRoomVisualState();'), 'morning choice should reapply room visual state');
 
   const sleepBlock = main.slice(main.indexOf('function attemptSleep()'), main.indexOf('function beginDialogue()'));
-  const dayAdvanceAt = sleepBlock.indexOf('state.day=Math.min(10,state.day+1);');
+  const dayAdvanceAt = sleepBlock.indexOf('Object.assign(state, getAdvancedDayState(state.day));');
   const dayApplyAt = sleepBlock.indexOf('applyRoomVisualState();');
   assert.ok(dayAdvanceAt >= 0 && dayApplyAt > dayAdvanceAt, 'day transition should reapply room visual state after advancing');
+  const sleepModule = await readFile(new URL('../src/sleep.ts', import.meta.url), 'utf8');
+  assert.match(sleepModule, /day: Math\.min\(10, safeDay \+ 1\)/);
 });

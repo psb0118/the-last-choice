@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { getAmbientHorrorEvent, getClockTickCue, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from '../src/horror-events.ts';
+
+const base={gameActive:true,locked:true,paused:false,modalOpen:false,storyVisible:false,corridorShadowVisible:false,archivePresenceVisible:false,falseDoorVisible:false,mirrorEventActive:false,time:50000,nextAt:40000,randomValue:0,delayRandomValue:.5};
+
+test('ambient horror events use three restrained cues with fixed durations',()=>{
+ const expected=[['light-dim',900],['low-tone',0],['footstep-echo',0]];
+ for(let i=0;i<3;i++){
+  const event=getAmbientHorrorEvent({...base,randomValue:i/3});
+  assert.equal(event?.kind,expected[i][0]); assert.equal(event?.durationMs,expected[i][1]);
+  assert.equal(event?.nextAt,50000+45000+Math.round(.5*20000));
+ }
+});
+
+test('ambient omens wait until due and never overlap another active horror event',()=>{
+ assert.equal(getAmbientHorrorEvent({...base,time:39999}),null);
+ for(const key of ['paused','modalOpen','storyVisible','corridorShadowVisible','archivePresenceVisible','falseDoorVisible','mirrorEventActive'])
+  assert.equal(getAmbientHorrorEvent({...base,[key]:true}),null,key);
+ assert.equal(getAmbientHorrorEvent({...base,gameActive:false}),null);
+ assert.equal(getAmbientHorrorEvent({...base,locked:false}),null);
+});
+
+test('clock cues preserve original stage strengths and scheduling gates',()=>{
+ assert.equal(getClockTickCue({...base,environmentStage:0})?.strength,.85);
+ assert.equal(getClockTickCue({...base,environmentStage:1})?.strength,1.15);
+ assert.equal(getClockTickCue({...base,environmentStage:2})?.strength,1.4);
+ assert.equal(getClockTickCue({...base,time:39999}),null);
+ assert.equal(getClockTickCue({...base,paused:true}),null);
+});
+
+test('corridor reaction gate retains day and position boundaries plus the shared cooldown',()=>{
+ const b={panelOpen:false,day:4,reactionDay:0,playerZ:-8,time:50000,lastMajorEventAt:0};
+ assert.equal(canStartCorridorReaction(b),true);
+ for(const patch of [{panelOpen:true},{day:1},{reactionDay:4},{playerZ:-5.5},{playerZ:-14.8},{time:19999}])
+  assert.equal(canStartCorridorReaction({...b,...patch}),false);
+});
+
+test('false-door and archive gates retain their original exclusions and bounds',()=>{
+ const d={panelOpen:false,day:5,falseDoorDay:0,playerX:0,playerZ:-9,time:50000,lastMajorEventAt:0};
+ assert.equal(canStartFalseDoorEvent(d),true);
+ for(const patch of [{day:4},{falseDoorDay:5},{playerX:1.25},{playerZ:-7.4},{time:19999}])
+  assert.equal(canStartFalseDoorEvent({...d,...patch}),false);
+ const a={panelOpen:false,day:4,archiveEventDay:0,playerX:3.2,playerZ:-9,time:50000,lastMajorEventAt:0};
+ assert.equal(canStartArchivePresenceEvent(a),true);
+ for(const patch of [{day:10},{archiveEventDay:4},{playerX:3.15},{playerZ:-7},{time:19999}])
+  assert.equal(canStartArchivePresenceEvent({...a,...patch}),false);
+});

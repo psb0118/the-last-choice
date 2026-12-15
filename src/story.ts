@@ -153,13 +153,13 @@ export function getNpcMaintenanceMemory(inspected: readonly string[]): NpcMainte
   if (hasLog && hasBreaker) {
     return {
       discovered: 'both',
-      line: '“작업 일지에는 조명이 고장 난 적이 없다고 적혀 있어. 그런데 분전반의 메모는 전원이 꺼져 있었다고 하지. 두 기록은 같은 순간을 설명하는데, 서로 맞지 않아. 누군가 기록을 바꿨거나… 처음부터 서로 다른 상황을 적은 거겠지.”'
+      line: '“작업 일지에는 전원이 꺼져 있었다고 적혀 있어. 그런데 분전반의 표시등은 계속 켜져 있었지. 두 기록은 같은 순간을 설명하는데, 서로 맞지 않아. 실제 정전이 아니라 누군가 조명만 따로 조작했거나… 기록 중 하나가 바뀐 걸 수도 있어.”'
     };
   }
   if (hasLog) {
     return {
       discovered: 'log',
-      line: '“작업 일지를 읽었구나. 조명은 고장 난 적이 없고, 누군가 지나갈 때만 꺼진다고 적혀 있었지. 그건 전기 문제가 아니라 누군가의 움직임을 감지한다는 뜻일 수도 있어.”'
+      line: '“작업 일지를 읽었구나. 그날 전원은 꺼져 있었다고 적혀 있었지. 그런데 분전반의 표시등 기록과 맞는지는 아직 확인해야 해.”'
     };
   }
   if (hasBreaker) {
@@ -308,29 +308,7 @@ export function getNpcHabitChangeLine(previousFirst: string | undefined, current
   return `\n\n문밖의 사람 · 달라진 행동\n“지난번에는 ${previousName}부터 살폈지. 그런데 이번에는 ${currentName}이 먼저였어. 일부러 순서를 바꾼 건가?”`;
 }
 
-export type NpcBehavior = {
-  avoidGaze: boolean;
-  evidenceCaution: boolean;
-  gazeYawOffset: number;
-  distanceOffset: number;
-};
-
-/** The visitor reacts to sustained attention and to the player's recorded discoveries. */
-export function getNpcBehavior(gazeDurationMs: number, hasArchiveEvidence: boolean): NpcBehavior {
-  const avoidGaze = Number.isFinite(gazeDurationMs) && gazeDurationMs >= 2200;
-  return {
-    avoidGaze,
-    evidenceCaution: hasArchiveEvidence,
-    gazeYawOffset: avoidGaze ? 0.52 : 0,
-    distanceOffset: hasArchiveEvidence ? 0.16 : 0
-  };
-}
-
-/** Keeps the visitor's gaze for a brief beat after the player looks away. */
-export function shouldMaintainNpcGaze(isWatching: boolean, elapsedSinceLookAwayMs: number, holdDurationMs = 1050): boolean {
-  if (isWatching) return true;
-  return Number.isFinite(elapsedSinceLookAwayMs) && elapsedSinceLookAwayMs >= 0 && elapsedSinceLookAwayMs < holdDurationMs;
-}
+export { getNpcBehavior, shouldMaintainNpcGaze, type NpcBehavior } from './npc.ts';
 
 export type NpcDialogueBranch = {
   branch: 'compassionate' | 'guarded' | 'investigator' | 'uncertain';

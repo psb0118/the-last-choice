@@ -2,14 +2,27 @@ import * as THREE from 'three';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
-import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
+import { createRoom, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
+import { applyRoomState } from './room-state.ts';
 import { createGameAudio, getDistantFootstepDelay, getDistantFootstepPan } from './audio';
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getUnobservedPropDriftProgress } from './campaign';
-import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcDialogueBranch, getNpcConsistencyMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
+import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
+import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
+import { getMirrorEventFrame } from './mirror-event.ts';
+import { getCorridorShadowFrame } from './corridor-shadow.ts';
+import { getEnvironmentFrameState } from './environment.ts';
+import { composeNpcDialogueBody } from './dialogue.ts';
+import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcDialogueBranch, getNpcConsistencyMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
+import { createNpcController } from './npc.ts';
+import { registerGameInput } from './input.ts';
+import { getInteractionRoute, isCorrectPuzzleCode } from './interaction.ts';
+import { applyMorningChoice, getMorningChoice, hasMorningChoice } from './morning.ts';
+import { getCoreClueCount, isFirstCoreClueInspection } from './investigation.ts';
+import { getSleepGate, getAdvancedDayState } from './sleep.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -37,7 +50,7 @@ if (getCompletedRuns() >= 1) introCopy.textContent = '다시 돌아왔군요. �
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
-scene.fog = new THREE.FogExp2(0x090b10, 0.045);
+scene.fog = new THREE.FogExp2(0x090b10, getDayAtmosphere(state.day).fogDensity);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 80);
 camera.position.set(0, 1.65, 3.35);
 camera.rotation.order = 'YXZ';
@@ -83,9 +96,7 @@ const room = createRoom(scene, colliders, interactables);
 // Interactable geometry is static after room creation; cache it instead of rebuilding arrays every frame.
 const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
 const centerScreen = new THREE.Vector2(0, 0);
-applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
-applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
-applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
+applyRoomState(scene, state);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorFalseDoor } = room;
 const memoryTraceMarks = ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']
   .map(id => scene.getObjectByName(`memory-trace-${id}`))
@@ -117,6 +128,7 @@ let archivePresenceUntil = 0;
 let corridorReactionDay = 0;
 let corridorReactionUntil = 0;
 let corridorHeadTarget = 0;
+const viewDirection = new THREE.Vector3();
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
 let firstInspectionOmenPending = false;
@@ -127,19 +139,7 @@ let mirrorEndTonePlayed = false;
 const mirrorXHistory: { time: number; x: number }[] = [];
 const outsideFigureStartX = outsideFigure.position.x;
 const outsideFigureStartZ = outsideFigure.position.z;
-const MAJOR_EVENT_COOLDOWN_MS = 20000;
 let lastMajorEventAt = Number.NEGATIVE_INFINITY;
-let npcMoodActive = false;
-let npcTargetX = outsideFigureStartX;
-let npcTargetZ = outsideFigureStartZ;
-let npcTargetBodyTilt = 0;
-let npcTargetArmTilt = 0;
-let npcTargetHeadYaw = 0.08;
-let npcTargetHeadTilt = 0;
-let npcSustainedGazeMs = 0;
-let npcLastSeenAt = Number.NEGATIVE_INFINITY;
-let npcAvoidGazeUntil = 0;
-let npcAvoidGazeOffset = 0.52;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -148,7 +148,7 @@ let locked = false, gameActive = false, paused = false, inspecting = false, choo
 let mouseDebug = '마우스: 대기';
 let ignoreNextMouseDelta = true;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
-let nextOmenAt = 45000, omenLightUntil = 0;
+let nextOmenAt = 0, omenLightUntil = 0;
 let hallwayBlackout = false;
 let hallwayBlackoutPending = false;
 let hallwayFlickerStartedAt = Number.NEGATIVE_INFINITY;
@@ -165,7 +165,6 @@ let hasDistantFootstepSource = false;
 let footstepEchoTimer = 0;
 let panelAudioSnapshot: { enabled: boolean; ambientEnabled: boolean } | null = null;
 let nextClockTickAt = 0;
-let clockBeat = 0;
 let lightStressUntil = 0;
 // Smoothly crossfade between gameplay lighting and readable-panel lighting.
 let panelLightingBlend = 0;
@@ -185,11 +184,7 @@ const dialogueLines = [
 ];
 const TARGET_FRAME_MS = 1000 / 60;
 const velocity = new THREE.Vector3();
-// Reused vectors keep the visitor's gaze check allocation-free in the render loop.
-const npcHeadWorld = new THREE.Vector3();
-const npcToPlayer = new THREE.Vector3();
-const cameraToNpc = new THREE.Vector3();
-const npcGazeDirection = new THREE.Vector3();
+const npcController = createNpcController({ outsideFigure, figureBody, figureArms, figureHead, camera, startX: outsideFigureStartX, startZ: outsideFigureStartZ });
 const raycaster = new THREE.Raycaster();
 raycaster.near = 0.05;
 raycaster.far = 3.2;
@@ -199,9 +194,7 @@ let drawerAnimating = false;
 const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 function applyRoomVisualState() {
-  applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
-  applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
-  applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
+  applyRoomState(scene, state);
   audio.setRoomReturnLevel(state.roomReturnCount ?? 0);
   const drawer = scene.getObjectByName('desk-drawer');
   if (drawer && drawerOpen && !drawerAnimating) drawer.position.z = 0.66;
@@ -307,7 +300,6 @@ function closePanel(panel: HTMLElement) {
     corridorShadowHead.rotation.y = -0.25;
     corridorShadow.visible = true;
     corridorReactionUntil = performance.now() + 1450;
-    lastMajorEventAt = performance.now();
     audio.playDoorCreak(-0.6);
     audio.playTone(66, 0.42, -0.68, 'sine');
   }
@@ -381,13 +373,12 @@ function animateDrawer() {
   requestAnimationFrame(step);
 }
 function inspect(target: typeof interactables[number]) {
-  if (target.action === 'choice') { openChoice(); return; }
-  if (target.action === 'puzzle') { openPuzzle(); return; }
-  if (target.action === 'sleep') { attemptSleep(); return; }
+  const route = getInteractionRoute(target.action);
+  if (route === 'choice') { openChoice(); return; }
+  if (route === 'puzzle') { openPuzzle(); return; }
+  if (route === 'sleep') { attemptSleep(); return; }
   inspecting = true; ui.inspectTitle.textContent = target.title;
-  const coreClueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
-  const firstCoreClueThisRun = state.inspected.find(id => coreClueIds.includes(id));
-  const isFirstCoreInspection = !firstCoreClueThisRun && coreClueIds.includes(target.id);
+  const isFirstCoreInspection = isFirstCoreClueInspection(target.id, state.inspected);
   const previousFirstCoreClue = getEndingHistory().slice(-1)[0]?.firstInspected;
   const dailyEvent = getDailyRoomEvent(state.day, target.id);
   ui.inspectCopy.textContent = dailyEvent ? `${target.copy}\n\n${dailyEvent}` : target.copy;
@@ -406,7 +397,7 @@ function inspect(target: typeof interactables[number]) {
   updateCampaignHud();
   if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;
   if (target.id === 'mirror') { mirrorRevealPending = true; mirrorSilhouette.visible = false; }
-  const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
+  const foundCount = getCoreClueCount(state.inspected, ['photo','clock','note','mirror','boarded-window']);
   if (foundCount >= 2 && environmentStage < 1) environmentStage = 1;
   if (foundCount >= 4 && environmentStage < 2) environmentStage = 2;
   document.exitPointerLock();
@@ -440,8 +431,8 @@ function showDayBriefing() {
   }
   const briefingText = ui.sleepCopy.textContent;
   ui.dayChoices.innerHTML = '';
-  const prior = state.dailyChoices.find(item => item.startsWith(`${state.day}:`));
-  const selectedValue = prior?.split(':')[1] as 'trust'|'doubt'|undefined;
+  const selectedValue = getMorningChoice(state.dailyChoices, state.day);
+  const hasSelectedChoice = hasMorningChoice(state.dailyChoices, state.day);
   const addChoice = (label:string, value:'trust'|'doubt') => {
     const button=document.createElement('button');
     const isSelected = selectedValue === value;
@@ -450,15 +441,11 @@ function showDayBriefing() {
     button.classList.toggle('selected', isSelected);
     button.setAttribute('aria-pressed', String(isSelected));
     button.addEventListener('click',()=>{
-      const currentIndex = state.dailyChoices.findIndex(item=>item.startsWith(`${state.day}:`));
-      const currentValue = currentIndex >= 0 ? state.dailyChoices[currentIndex].split(':')[1] : null;
-      if(currentValue === value) return;
-      if(currentValue === 'trust') state.trust = Math.max(0, state.trust - 1);
-      if(currentValue === 'doubt') state.doubt = Math.max(0, state.doubt - 1);
-      if(value === 'trust') state.trust += 1; else state.doubt += 1;
-      const entry = `${state.day}:${value}`;
-      if(currentIndex >= 0) state.dailyChoices[currentIndex] = entry;
-      else state.dailyChoices.push(entry);
+      const update = applyMorningChoice(state.dailyChoices, state.day, value, state.trust, state.doubt);
+      if (!update.changed) return;
+      state.dailyChoices = update.dailyChoices;
+      state.trust = update.trust;
+      state.doubt = update.doubt;
       save();
       applyRoomVisualState();
       for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) {
@@ -477,7 +464,7 @@ function showDayBriefing() {
   addChoice(mission.choiceA,'trust');
   addChoice(mission.choiceB,'doubt');
   ui.sleepAction.textContent='오늘을 시작한다';
-  ui.sleepAction.disabled=!prior;
+  ui.sleepAction.disabled=!hasSelectedChoice;
   ui.sleepAction.onclick=()=>{
     if(!state.dailyChoices.some(item=>item.startsWith(`${state.day}:`))) return;
     state.morningBriefed=true; save();
@@ -492,7 +479,8 @@ function attemptSleep() {
   document.exitPointerLock();
   openPanel(ui.sleep);
   ui.dayChoices.innerHTML='';
-  if(state.day===10){
+  const sleepGate = getSleepGate(state.day, state.dayInspected);
+  if(sleepGate.kind === 'final-day'){
     ui.sleepTitle.textContent='마지막 날은 잠들 수 없다';
     ui.sleepCopy.textContent='열 번째 아침은 반복되지 않는다. 오늘의 임무와 여덟 가지 핵심 흔적을 모두 확인한 뒤 복도 끝의 문으로 가야 한다.';
     ui.sleepAction.textContent='문으로 향한다';
@@ -501,11 +489,9 @@ function attemptSleep() {
     return;
   }
   const mission=getDailyMission(state.day);
-  const progress=getMissionProgress(state.day,state.dayInspected);
-  if(!progress.done){
-    const labels:Record<string,string>={photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모','archive-recorder':'오래된 녹음기','archive-files':'기록철'};
+  if(sleepGate.kind === 'incomplete'){
     ui.sleepTitle.textContent='오늘의 임무가 끝나지 않았다';
-    ui.sleepCopy.textContent=`아직 확인하지 않은 흔적: ${progress.missing.map(id=>labels[id]??id).join(', ')}.\n진행도 ${progress.complete}/${progress.required}. 임무를 마치기 전에는 다음 날로 넘어갈 수 없다.`;
+    ui.sleepCopy.textContent=sleepGate.message;
     ui.sleepAction.textContent='계속 조사하기';
     ui.sleepAction.disabled=false;
     ui.sleepAction.onclick=()=>{closePanel(ui.sleep);renderer.domElement.requestPointerLock();};
@@ -516,7 +502,7 @@ function attemptSleep() {
   ui.sleepAction.textContent='잠들기';
   ui.sleepAction.disabled=false;
   ui.sleepAction.onclick=()=>{
-    state.day=Math.min(10,state.day+1);
+    Object.assign(state, getAdvancedDayState(state.day));
     state.roomReturnCount = 0;
     hasLeftBedroom = false;
     roomReturnTrackingDay = state.day;
@@ -598,7 +584,7 @@ function revealDoor() {
   requestAnimationFrame(animateDoor);
 }
 function submitPuzzle() {
-  if (ui.puzzleCode.value.trim() === '317') {
+  if (isCorrectPuzzleCode(ui.puzzleCode.value)) {
     closePanel(ui.puzzle);
     revealDoor();
   } else {
@@ -644,19 +630,15 @@ function renderStory() {
   const memory=getNpcMemory(state);
   // The visitor's silhouette quietly reflects the accumulated relationship.
   // The visitor's distance and posture respond to the relationship, with a smooth in-scene transition.
-  npcMoodActive = true;
-  npcTargetX = outsideFigureStartX + (memory.pose === 'open' ? -0.18 : memory.pose === 'guarded' ? 0.22 : 0);
-  npcTargetZ = outsideFigureStartZ + (memory.pose === 'open' ? -0.38 : memory.pose === 'guarded' ? 0.28 : 0);
-  npcTargetBodyTilt = memory.pose === 'open' ? -0.045 : memory.pose === 'guarded' ? 0.065 : 0;
-  npcTargetArmTilt = memory.pose === 'open' ? 0.18 : memory.pose === 'guarded' ? -0.12 : 0;
-  npcTargetHeadYaw = memory.pose === 'open' ? -0.16 : memory.pose === 'guarded' ? 0.42 : 0.08;
-  npcTargetHeadTilt = memory.pose === 'guarded' ? -0.12 : 0;
   const emotionalPose = getNpcEmotionalPose(state.trust, state.doubt, state.dailyChoices, state.inspectionCounts ?? {}, state.inspected);
-  npcTargetBodyTilt += emotionalPose.bodyLean;
-  npcTargetArmTilt += emotionalPose.armAngle;
-  npcTargetHeadTilt += emotionalPose.headTilt;
-  npcTargetHeadYaw += emotionalPose.headYaw;
-  npcTargetZ += emotionalPose.distance;
+  npcController.setMood({
+    x: outsideFigureStartX + (memory.pose === 'open' ? -0.18 : memory.pose === 'guarded' ? 0.22 : 0),
+    z: outsideFigureStartZ + (memory.pose === 'open' ? -0.38 : memory.pose === 'guarded' ? 0.28 : 0) + emotionalPose.distance,
+    bodyTilt: (memory.pose === 'open' ? -0.045 : memory.pose === 'guarded' ? 0.065 : 0) + emotionalPose.bodyLean,
+    armTilt: (memory.pose === 'open' ? 0.18 : memory.pose === 'guarded' ? -0.12 : 0) + emotionalPose.armAngle,
+    headYaw: (memory.pose === 'open' ? -0.16 : memory.pose === 'guarded' ? 0.42 : 0.08) + emotionalPose.headYaw,
+    headTilt: (memory.pose === 'guarded' ? -0.12 : 0) + emotionalPose.headTilt
+  });
   ui.storyEyebrow.textContent=`FINAL CONVERSATION · DAY 10 · ${step+1}/3`;
   ui.storyOptions.innerHTML='';
   let speaker='문밖의 사람';
@@ -710,16 +692,18 @@ function renderStory() {
     || consistencyMemory.line
     || (!claimLine ? replyMemory.line : '');
   const coreMemoryLine = step === 0 ? memory.openingLine : step === 1 ? memory.recordLine : memory.finalLine;
-  body += `\n\n${dialogueBranch.line}`;
-  const memoryLines = [...new Set([coreMemoryLine, claimLine, memoryLine].filter(Boolean))].slice(0, 2);
-  for (const line of memoryLines) body += `\n\n${line}`;
+  body = composeNpcDialogueBody({
+    baseBody: body,
+    branchLine: dialogueBranch.line,
+    memoryLines: [coreMemoryLine, claimLine, memoryLine]
+  });
   options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));
   ui.storyTitle.textContent=speaker;
   ui.storyCopy.textContent=body;
   const finish=(finalChoice:'truth-final'|'trust'|'stay')=>{
     const result=evaluateEnding(state,finalChoice);
     const ending=result.ending;
-    npcMoodActive = false;
+    npcController.clearMood();
     state.ending=ending;
     recordEndingHistory(state);
     recordCompletedRun(state);
@@ -818,9 +802,11 @@ function renderStory() {
       });
       ui.storyCopy.textContent += `\n\n${response.beatLine}`;
       // React physically during the answer pause; the next story step resets this pose.
-      npcTargetHeadYaw += response.headYawOffset;
-      npcTargetHeadTilt += response.headTilt;
-      npcTargetBodyTilt += response.bodyLean;
+      npcController.adjustMood({
+        headYaw: response.headYawOffset,
+        headTilt: response.headTilt,
+        bodyTilt: response.bodyLean
+      });
       npcResponseTimer = window.setTimeout(() => {
         npcResponsePending = false;
         if(option.kind==='trust'){state.trust+=2;}
@@ -1006,50 +992,16 @@ function tick(time: number) {
   }
   // Narrow the field of view during inspection and decisions, then ease back to normal.
   const storyVisible = modal.getActive() === 'story';
-  if (npcMoodActive && storyVisible) {
-    const moodBlend = Math.min(1, dt * 1.8);
-    outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, npcTargetX, moodBlend);
-    outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, npcTargetZ, moodBlend);
-    figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, npcTargetBodyTilt, moodBlend);
-    figureArms.rotation.z = THREE.MathUtils.lerp(figureArms.rotation.z, npcTargetArmTilt, moodBlend);
-
-    // If the camera is aimed at the visitor, let the head quietly meet the player's gaze.
-    // Looking elsewhere smoothly returns it to its story pose.
-    figureHead.getWorldPosition(npcHeadWorld);
-    npcGazeDirection.copy(camera.getWorldDirection(npcGazeDirection)).normalize();
-    cameraToNpc.subVectors(npcHeadWorld, camera.position).normalize();
-    const gazeAlignment = npcGazeDirection.dot(cameraToNpc);
-    const isWatchingNpc = gazeAlignment > 0.78;
-    if (isWatchingNpc) {
-      npcSustainedGazeMs += dt * 1000;
-      npcLastSeenAt = time;
-    } else {
-      npcSustainedGazeMs = Math.max(0, npcSustainedGazeMs - dt * 1800);
-    }
-    const maintainingGaze = shouldMaintainNpcGaze(isWatchingNpc, time - npcLastSeenAt);
-    const behavior = getNpcBehavior(npcSustainedGazeMs, state.inspected.includes('archive-recorder') || state.inspected.includes('archive-files'));
-    if (behavior.avoidGaze && npcAvoidGazeUntil < time) {
-      npcAvoidGazeUntil = time + 1350;
-      npcAvoidGazeOffset = behavior.gazeYawOffset;
-      npcSustainedGazeMs = 0;
-    }
-    const avoidingGaze = time < npcAvoidGazeUntil;
-    const playerDirection = npcToPlayer.subVectors(camera.position, outsideFigure.position).normalize();
-    const naturalHeadYaw = maintainingGaze && !avoidingGaze
-      ? THREE.MathUtils.clamp(Math.atan2(playerDirection.x, playerDirection.z) * 0.55, -0.32, 0.32)
-      : npcTargetHeadYaw;
-    const gazeHeadYaw = avoidingGaze ? npcTargetHeadYaw + npcAvoidGazeOffset : naturalHeadYaw;
-    const evidenceHeadTilt = behavior.evidenceCaution ? -0.055 : 0;
-    const gazeHeadTilt = npcTargetHeadTilt + evidenceHeadTilt + (maintainingGaze && !avoidingGaze ? -0.025 : 0);
-    const evidenceDistance = behavior.distanceOffset;
-    const evidenceTargetZ = npcTargetZ + (behavior.evidenceCaution ? evidenceDistance : 0);
-    outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, evidenceTargetZ, moodBlend);
-    figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend);
-    figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, gazeHeadTilt, moodBlend);
-  }
+  npcController.updateMood(
+    dt,
+    time,
+    storyVisible,
+    state.inspected.includes('archive-recorder') || state.inspected.includes('archive-files')
+  );
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
-  const targetFov = pressureActive ? Math.max(48, gameSettings.fov - 6) : environmentStage >= 2 ? Math.max(50, gameSettings.fov - 3) : gameSettings.fov;
+  const roomReturnLevel = Math.max(0, Math.min(8, Math.floor(state.roomReturnCount ?? 0)));
+  const targetFov = getEnvironmentFrameState({ day: state.day, environmentStage, time, lightStressUntil, hallwayFlickerStartedAt, hallwayBlackoutPending, hallwayBlackout, choiceDarkness, omenLightUntil, panelBlend: panelLightingBlend, pressureActive, baseFov: gameSettings.fov, roomReturnLevel }).targetFov;
   const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
   if (Math.abs(nextFov - camera.fov) > 0.01) {
     camera.fov = nextFov;
@@ -1072,9 +1024,7 @@ function tick(time: number) {
   }
 
   // The corridor presence watches and reacts to the player's choices, but never chases.
-  if (!panelOpen && state.day >= 2 && corridorReactionDay !== state.day
-    && camera.position.z < -5.5 && camera.position.z > -14.8
-    && time - lastMajorEventAt >= MAJOR_EVENT_COOLDOWN_MS) {
+  if (canStartCorridorReaction({ panelOpen, day: state.day, reactionDay: corridorReactionDay, playerZ: camera.position.z, time, lastMajorEventAt })) {
     const inspectionCounts = state.inspectionCounts ?? {};
     const repeatedInspectionCount = Object.values(inspectionCounts).reduce((sum, count) => sum + Math.max(0, count - 1), 0);
     const repeatedInspectionTarget = Object.entries(inspectionCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -1101,9 +1051,17 @@ function tick(time: number) {
     }
   }
   if (corridorShadow.visible) {
-    corridorShadow.scale.setScalar(THREE.MathUtils.lerp(corridorShadow.scale.x, 1, Math.min(1, dt * 2.4)));
-    corridorShadowHead.rotation.y = THREE.MathUtils.lerp(corridorShadowHead.rotation.y, corridorHeadTarget, Math.min(1, dt * 2.8));
-    if (time >= corridorReactionUntil) {
+    const shadowFrame = getCorridorShadowFrame({
+      time,
+      reactionUntil: corridorReactionUntil,
+      deltaSeconds: dt,
+      scale: corridorShadow.scale.x,
+      headRotationY: corridorShadowHead.rotation.y,
+      headTarget: corridorHeadTarget
+    });
+    corridorShadow.scale.setScalar(shadowFrame.scale);
+    corridorShadowHead.rotation.y = shadowFrame.headRotationY;
+    if (shadowFrame.expired) {
       corridorShadow.visible = false;
       corridorShadowHead.rotation.y = 0;
       corridorShadowArms.rotation.z = 0;
@@ -1113,10 +1071,7 @@ function tick(time: number) {
 
   // A brief impossible doorway appears in the corridor from DAY 05 onward.
   // It never blocks the player; looking directly at it does not trigger a forced scare.
-  if (!panelOpen && state.day >= 5 && falseDoorDay !== state.day
-    && camera.position.z < -7.4 && camera.position.z > -12.2
-    && camera.position.x > -1.25 && camera.position.x < 1.25
-    && time - lastMajorEventAt >= MAJOR_EVENT_COOLDOWN_MS) {
+  if (canStartFalseDoorEvent({ panelOpen, day: state.day, falseDoorDay, playerX: camera.position.x, playerZ: camera.position.z, time, lastMajorEventAt })) {
     falseDoorDay = state.day;
     lastMajorEventAt = time;
     corridorFalseDoor.visible = true;
@@ -1127,7 +1082,7 @@ function tick(time: number) {
     corridorFalseDoor.visible = false;
   }
 
-  if (!panelOpen && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2 && time - lastMajorEventAt >= MAJOR_EVENT_COOLDOWN_MS) {
+  if (canStartArchivePresenceEvent({ panelOpen, day: state.day, archiveEventDay, playerX: camera.position.x, playerZ: camera.position.z, time, lastMajorEventAt })) {
     archiveEventDay = state.day;
     lastMajorEventAt = time;
     archivePresence.visible = true;
@@ -1141,16 +1096,14 @@ function tick(time: number) {
   if (!panelOpen && mirrorEventTriggered && time < mirrorRevealAt) {
     mirrorXHistory.push({ time, x: camera.position.x });
     while (mirrorXHistory.length > 0 && mirrorXHistory[0].time < time - 1100) mirrorXHistory.shift();
-    const delayedTime = time - 350;
-    let delayedX = camera.position.x;
-    for (let i = mirrorXHistory.length - 1; i >= 0; i--) {
-      if (mirrorXHistory[i].time <= delayedTime) { delayedX = mirrorXHistory[i].x; break; }
-    }
-    const mirrorTargetX = THREE.MathUtils.clamp(2.55 + (delayedX - camera.position.x) * .5, 2.18, 2.92);
-    mirrorSilhouette.position.x = THREE.MathUtils.lerp(mirrorSilhouette.position.x, mirrorTargetX, Math.min(1, dt * 7));
-    const toMirror = new THREE.Vector3(2.55, 1.55, -3.75).sub(camera.position);
-    const facing = new THREE.Vector3(); camera.getWorldDirection(facing);
-    mirrorSilhouette.visible = toMirror.length() < 4.5 && facing.dot(toMirror.normalize()) > .94;
+    camera.getWorldDirection(viewDirection);
+    const mirrorFrame = getMirrorEventFrame({
+      time, cameraX: camera.position.x, cameraY: camera.position.y, cameraZ: camera.position.z,
+      directionX: viewDirection.x, directionY: viewDirection.y, directionZ: viewDirection.z,
+      history: mirrorXHistory
+    });
+    mirrorSilhouette.position.x = THREE.MathUtils.lerp(mirrorSilhouette.position.x, mirrorFrame.targetX, Math.min(1, dt * 7));
+    mirrorSilhouette.visible = mirrorFrame.visible;
   } else if (!panelOpen && mirrorEventTriggered && time >= mirrorRevealAt) {
     mirrorSilhouette.visible = false;
     mirrorEventTriggered = false;
@@ -1158,76 +1111,57 @@ function tick(time: number) {
     mirrorXHistory.length = 0;
     if (!mirrorEndTonePlayed) { audio.playTone(46, .32, 0, 'sawtooth'); mirrorEndTonePlayed = true; }
   }
-  if (gameActive && !paused && modal.getActive() === 'none') {
-    if (time >= nextClockTickAt) {
-      if (environmentStage >= 2 && Math.random() < 0.45) {
-        audio.playTick(1.4);
-        nextClockTickAt = time + (clockBeat++ % 2 === 0 ? 260 : 1120);
-      } else if (environmentStage >= 1 && Math.random() < 0.3) {
-        audio.playTick(1.15);
-        nextClockTickAt = time + (clockBeat++ % 2 === 0 ? 620 : 1280);
-      } else {
-        audio.playTick(0.85);
-        nextClockTickAt = time + 1000;
-      }
+  if (canPlayClockTick({ gameActive, paused, modalOpen: modal.getActive() !== 'none', time, nextAt: nextClockTickAt })) {
+    const clockCue = getClockTickCue({ gameActive, paused, modalOpen: false, time, nextAt: nextClockTickAt, environmentStage, randomValue: Math.random() });
+    if (clockCue) {
+      audio.playTick(clockCue.strength);
+      nextClockTickAt = clockCue.nextAt;
     }
   }
-  const dayPressure = (state.day - 1) / 9;
-  if (scene.fog instanceof THREE.FogExp2) {
-    const atmosphere = getDayAtmosphere(state.day);
-    const clueFog = environmentStage >= 1 ? 0.003 : 0;
-    const targetFog = Math.min(0.068, 0.045 + dayPressure * 0.012 + clueFog);
-    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, Math.min(1, dt * .65));
-  }
-  const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
-  const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
-  const stageLightAngle = environmentStage >= 2 ? 0.48 : 0.68;
-  const normalPlayerAngle = Math.max(0.34, Math.min(0.56, stageLightAngle - 0.12 - dayPressure * 0.04));
-  const normalPlayerIntensity = (14 - dayPressure * 2.5) * stressFlash * slowPulse;
-  const baseLampIntensity = 3.6 - dayPressure * 0.7;
-  const normalLampIntensity = baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  const roomReturnLevel = Math.max(0, Math.min(8, Math.floor(state.roomReturnCount ?? 0)));
-  const normalCeilingIntensity = (environmentStage === 1
-    ? 1.15 + Math.sin(time * .013) * .06 + Math.sin(time * .037) * .025
-    : environmentStage >= 2 ? 0.82 + Math.sin(time * .009) * .12 + Math.sin(time * .031) * .04 : 1.25) - roomReturnLevel * 0.045;
+  const atmosphere = getDayAtmosphere(state.day);
   const blackoutElapsed = time - hallwayFlickerStartedAt;
   if (hallwayBlackoutPending && blackoutElapsed >= 1120) {
     hallwayBlackoutPending = false;
     hallwayBlackout = true;
     audio.playTone(72, .48, .22, 'sine');
   }
-  // Three slow, uneven dips make the failure readable without rapid strobing.
-  const flickerPulse = 0.22 + 0.78 * Math.abs(Math.sin(blackoutElapsed * 0.0085));
-  const normalHallwayIntensity = choiceDarkness || hallwayBlackout ? 0
-    : hallwayBlackoutPending ? (blackoutElapsed < 1120 ? (3.0 - dayPressure * 1.2) * flickerPulse : 0)
-    : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18 - roomReturnLevel * 0.025;
   panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
-  const blend = panelLightingBlend;
-  playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.58, blend);
-  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 15 - dayPressure * 2, blend);
+  const environment = getEnvironmentFrameState({
+    day: state.day, environmentStage, time, lightStressUntil,
+    hallwayFlickerStartedAt, hallwayBlackoutPending, hallwayBlackout, choiceDarkness,
+    omenLightUntil, panelBlend: panelLightingBlend, pressureActive,
+    baseFov: gameSettings.fov, roomReturnLevel
+  });
+  if (scene.fog instanceof THREE.FogExp2) {
+    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, environment.targetFog, Math.min(1, dt * .65));
+  }
+  playerLight.angle = environment.playerLightAngle;
+  playerLight.intensity = environment.playerLightIntensity;
   playerLight.visible = true;
-  lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, 3.8 - dayPressure * 0.6, blend);
-  ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 1.35, blend);
+  lamp.intensity = environment.lampIntensity;
+  ceilingLamp.intensity = environment.ceilingLampIntensity;
   roomFillLight.intensity = 0.08;
-  const readableHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : 0.85 - dayPressure * 0.25;
-  hallwayLight.intensity = THREE.MathUtils.lerp(normalHallwayIntensity, readableHallwayIntensity, blend);
+  hallwayLight.intensity = environment.hallwayLightIntensity;
 
   // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.
-  const atmosphere = getDayAtmosphere(state.day);
   playerLight.color.setHex(atmosphere.playerLightColor);
   lamp.color.setHex(atmosphere.roomLightColor);
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
   roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
-  if (gameActive && locked && !paused && modal.getActive() === 'none' && !storyVisible && time >= nextOmenAt) {
-    const omenIndex = Math.floor(Math.random() * 3);
-    if (omenIndex === 0) {
-      omenLightUntil = time + 900;
-    } else if (omenIndex === 1) {
+  const ambientGate = { gameActive, locked, paused, modalOpen: modal.getActive() !== 'none', storyVisible,
+    corridorShadowVisible: corridorShadow.visible, archivePresenceVisible: archivePresence.visible,
+    falseDoorVisible: corridorFalseDoor.visible, mirrorEventActive: mirrorEventTriggered,
+    time, nextAt: nextOmenAt };
+  const ambientEvent = getAmbientHorrorEvent({ ...ambientGate, randomValue: Math.random(), delayRandomValue: Math.random() });
+  if (ambientEvent) {
+    if (ambientEvent.kind === 'light-dim') {
+      omenLightUntil = time + ambientEvent.durationMs;
+    } else if (ambientEvent.kind === 'low-tone') {
       audio.playTone(180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
     } else {
       audio.playFootstepEcho(Math.random() < .5 ? -.82 : .82);
     }
-    nextOmenAt = time + 45000 + Math.random() * 20000;
+    nextOmenAt = ambientEvent.nextAt;
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
     renderer.render(scene, camera);
@@ -1242,7 +1176,8 @@ ui.start.addEventListener('click', () => {
   closePanel(ui.intro);
   audio.resumeFromGesture();
   audio.startAmbient();
-  nextClockTickAt = performance.now() + 1100;
+  nextClockTickAt = performance.now() + getClockTickDelay(environmentStage, Math.random());
+  nextOmenAt = performance.now() + getAmbientOmenDelay(Math.random());
   if (state.ending !== null) {
     state = createInitialState();
     save();
@@ -1268,74 +1203,30 @@ ui.settingsSensitivity.addEventListener('input', () => commitGameSettings({ mous
 ui.settingsFov.addEventListener('input', () => commitGameSettings({ fov: Number(ui.settingsFov.value) }));
 syncSettingsUI();
 applyGameSettings();
-function hasBlockingPanelOpen() { return modal.getActive() !== 'none'; }
-document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === renderer.domElement;
-  if (locked) {
-    paused = false;
-    closePanel(ui.pause);
-    ignoreNextMouseDelta = true;
-    lastTime = performance.now();
-    keys.clear();
-    return;
-  }
-
-  // Ctrl+Tab, browser focus changes, and manual pointer-lock release all stop
-  // gameplay until the player explicitly chooses Continue.
-  keys.clear();
-  lastTime = performance.now();
-  ignoreNextMouseDelta = true;
-  if (gameActive && !paused && !hasBlockingPanelOpen()) {
-    paused = true;
-    openPanel(ui.pause);
-  }
-});
-window.addEventListener('keydown', (event) => {
-  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft'].includes(event.code)) {
-    event.preventDefault();
-    keys.add(event.code);
-  }
-  if (event.code === 'KeyE' && gameActive && locked && modal.getActive() === 'none' && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
-  if (event.code === 'KeyN' && !event.repeat && gameActive && locked) { event.preventDefault(); toggleNotebook(); }
-  if (event.code === 'Escape') {
-    keys.clear();
-    if (modal.getActive() === 'notebook') { notebookOpen = false; closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); return; }
-    if (gameActive && modal.getActive() === 'none' && !inspecting && !choosing) { paused = true; openPanel(ui.pause); document.exitPointerLock(); }
-  }
-});
-window.addEventListener('keyup', event => keys.delete(event.code));
-// Capture mouse movement at document level while the renderer canvas owns pointer lock.
-document.addEventListener('mousemove', (event) => {
-  const hasLock = document.pointerLockElement === renderer.domElement;
-  const dx = event.movementX ?? 0;
-  const dy = event.movementY ?? 0;
-  mouseDebug = `마우스: 잠금=${hasLock ? '예' : '아니오'} dx=${dx} dy=${dy}`;
-  if (!hasLock || !gameActive || paused || inspecting || choosing) return;
-  if (ignoreNextMouseDelta) { ignoreNextMouseDelta = false; return; }
-  camera.rotation.y -= dx * mouseSensitivity;
-  camera.rotation.x -= dy * mouseSensitivity;
-  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -PITCH_LIMIT, PITCH_LIMIT);
-}, true);
-function resetInputAfterFocusChange() {
-  keys.clear();
-  lastTime = performance.now();
-  ignoreNextMouseDelta = true;
-}
-function handleFocusLoss() {
-  resetInputAfterFocusChange();
-  if (gameActive && !hasBlockingPanelOpen()) {
-    paused = true;
-    openPanel(ui.pause);
-  }
-}
-window.addEventListener('blur', handleFocusLoss);
-window.addEventListener('focus', resetInputAfterFocusChange);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) handleFocusLoss();
-  else resetInputAfterFocusChange();
-});
-renderer.domElement.addEventListener('click', () => {
-  if (gameActive && !locked && !paused && !inspecting && !choosing) renderer.domElement.requestPointerLock();
+registerGameInput({
+  canvas: renderer.domElement,
+  camera,
+  keys,
+  pitchLimit: PITCH_LIMIT,
+  getState: () => ({ locked, gameActive, paused, inspecting, choosing }),
+  setLocked: value => { locked = value; },
+  getCurrentTarget: () => currentTarget,
+  getMouseSensitivity: () => mouseSensitivity,
+  getActiveModal: () => modal.getActive(),
+  hasBlockingPanelOpen: () => modal.getActive() !== 'none',
+  consumeIgnoreNextMouseDelta: () => {
+    if (!ignoreNextMouseDelta) return false;
+    ignoreNextMouseDelta = false;
+    return true;
+  },
+  setIgnoreNextMouseDelta: value => { ignoreNextMouseDelta = value; },
+  onInspect: inspect,
+  onToggleNotebook: toggleNotebook,
+  onPause: () => { paused = true; openPanel(ui.pause); },
+  onResumeFromPointerLock: () => { paused = false; closePanel(ui.pause); },
+  onCloseNotebook: () => { notebookOpen = false; closePanel(ui.notebook); },
+  onResetClock: () => { lastTime = performance.now(); },
+  onMouseDebug: value => { mouseDebug = value; }
 });
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();

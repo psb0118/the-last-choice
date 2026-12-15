@@ -5,13 +5,14 @@ import { getRoomReturnAudioProfile } from '../src/audio.ts';
 
 test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const campaign = await readFile(new URL('../src/campaign.ts', import.meta.url), 'utf8');
   assert.match(main, /PerspectiveCamera\(58,/);
   assert.match(main, /SpotLight\(0xffdfb5, 14, 9, 0\.52/);
   assert.match(main, /HemisphereLight\([^\n]+0\.22\)/);
   assert.match(main, /roomFillLight = new THREE\.PointLight\([^\n]+0\.08/);
   assert.match(main, /toneMappingExposure = 0\.9/);
-  assert.match(main, /new THREE\.FogExp2\(0x090b10, 0\.045\)/);
-  assert.match(main, /0\.045 \+ dayPressure \* 0\.012/);
+  assert.match(main, /new THREE\.FogExp2\(0x090b10, getDayAtmosphere\(state\.day\)\.fogDensity\)/);
+  assert.match(campaign, /Math\.min\(0\.04,getDayAtmosphere\(day\)\.fogDensity \+ stage\*0\.002\)/);
 });
 
 test('selective soft shadows are enabled with a low-cost map and dynamic casters', async () => {
@@ -25,7 +26,7 @@ test('selective soft shadows are enabled with a low-cost map and dynamic casters
 
 test('first core clue causes an immediate physical corridor shadow event', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /let nextOmenAt = 45000/);
+  assert.match(main, /nextOmenAt = performance\.now\(\) \+ getAmbientOmenDelay\(Math\.random\(\)\)/);
   assert.match(main, /isFirstCoreInspection/);
   assert.match(main, /firstInspectionOmenPending = true/);
   assert.match(main, /corridorShadow\.position\.set\(-0\.35, 0, -8\.8\)/);
@@ -35,12 +36,18 @@ test('first core clue causes an immediate physical corridor shadow event', async
 
 test('ambient omens use only three restrained cues at a long interval', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /const omenIndex = Math\.floor\(Math\.random\(\) \* 3\)/);
-  assert.match(main, /omenLightUntil = time \+ 900/);
+  const horror = await readFile(new URL('../src/horror.ts', import.meta.url), 'utf8');
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
+  assert.match(horror, /Math\.floor\(unit\(randomValue\) \* 3\)/);
+  assert.match(horror, /45000 \+ unit\(randomValue\) \* 20000/);
+  assert.match(events, /\['light-dim', 'low-tone', 'footstep-echo'\]/);
+  assert.match(events, /const durations = \[900, 0, 0\]/);
+  assert.match(main, /ambientEvent\.kind === 'light-dim'/);
+  assert.match(main, /omenLightUntil = time \+ ambientEvent\.durationMs/);
   assert.match(main, /audio\.playTone\(180, \.58, Math\.random\(\) < \.5 \? -\.8 : \.8, 'sine'\)/);
   assert.match(main, /audio\.playFootstepEcho\(Math\.random\(\) < \.5 \? -\.82 : \.82\)/);
-  assert.match(main, /nextOmenAt = time \+ 45000 \+ Math\.random\(\) \* 20000/);
-  assert.doesNotMatch(main, /omenIndex === 3|omenIndex === 4|omenIndex === 5/);
+  assert.match(main, /nextOmenAt = ambientEvent\.nextAt/);
+  assert.doesNotMatch(main + events, /corridor-creak|corridor-footsteps|light-shift|distant-tone/);
   assert.doesNotMatch(main, /showMessage\(omens\[omenIndex\]\)/);
   assert.doesNotMatch(main, /corridorShadow\.position\.set\(camera\.position\.x/);
   assert.doesNotMatch(main, /archivePresenceUntil = time \+ 1050/);
@@ -48,10 +55,12 @@ test('ambient omens use only three restrained cues at a long interval', async ()
 
 test('corridor presence reacts once per day without chasing, and later major events share a cooldown', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /const MAJOR_EVENT_COOLDOWN_MS = 20000/);
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
+  assert.match(events, /const MAJOR_EVENT_COOLDOWN_MS = 20000/);
+  assert.match(events, /input\.reactionDay !== input\.day/);
+  assert.ok((events.match(/input\.time - input\.lastMajorEventAt >= cooldown/g) ?? []).length >= 3);
   assert.match(main, /getCorridorReaction\(/);
-  assert.match(main, /corridorReactionDay !== state\.day/);
-  assert.ok((main.match(/time - lastMajorEventAt >= MAJOR_EVENT_COOLDOWN_MS/g) ?? []).length >= 3);
+  assert.ok((main.match(/lastMajorEventAt = time/g) ?? []).length >= 3);
   assert.doesNotMatch(main, /chaseActive|getPursuerDecision|getPursuerMemoryResponse|recordPursuerHabit/);
   assert.doesNotMatch(main, /chasePhase|corridorShadowLegs\.children\.forEach/);
   assert.doesNotMatch(main, /ui\.glitch/);
@@ -69,7 +78,8 @@ test('corridor and outside figures use irregular human silhouettes rather than c
 
 test('corridor false doorway is the only remaining impossible-corridor event', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /state\.day >= 5 && falseDoorDay !== state\.day/);
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
+  assert.match(events, /input\.day >= 5 && input\.falseDoorDay !== input\.day/);
   assert.match(main, /corridorFalseDoor\.visible = true/);
   assert.match(main, /falseDoorUntil = time \+ 2200/);
   assert.match(main, /corridorFalseDoor\.visible = false/);
@@ -82,10 +92,13 @@ test('corridor false doorway is the only remaining impossible-corridor event', a
 
 test('the flashlight stays on without battery, toggle, HUD, or glitch overlays', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
   assert.match(main, /playerLight\.visible = true/);
-  assert.match(main, /playerLight\.intensity = THREE\.MathUtils\.lerp\(normalPlayerIntensity, 15 - dayPressure \* 2, blend\)/);
+  assert.match(main, /playerLight\.intensity = environment\.playerLightIntensity/);
+  assert.match(environment, /const panelPlayerIntensity = 15 - dayPressure \* 2/);
+  assert.match(environment, /playerLightIntensity: lerp\(normalPlayerIntensity, panelPlayerIntensity, panelBlend\)/);
   assert.doesNotMatch(main, /flashlightEnabled|flashlightBattery|drainFlashlightBattery|rechargeFlashlightBattery/);
   assert.doesNotMatch(main, /KeyF|KeyR/);
   assert.doesNotMatch(ui, /flashlight-hud|battery-meter|battery-fill|id="glitch"/);
@@ -112,9 +125,11 @@ test('procedural foley is used for footsteps without manual dynamo charging', as
 
 test('player settings are persistent and control graphics, sensitivity, and field of view', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const input = await readFile(new URL('../src/input.ts', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   assert.match(main, /saveGameSettings\(gameSettings\)/);
-  assert.match(main, /camera\.rotation\.y -= dx \* mouseSensitivity/);
+  assert.match(input, /rotation\.y -= dx \* sensitivity/);
+  assert.match(input, /applyMouseLook\(camera\.rotation, dx, dy, getMouseSensitivity\(\), pitchLimit\)/);
   assert.match(main, /camera\.fov = gameSettings\.fov/);
   assert.match(main, /renderer\.setPixelRatio\(Math\.min\(devicePixelRatio, performanceMode \? 0\.7 : 0\.9\)\)/);
   assert.match(ui, /id="settings-quality"/);
@@ -131,10 +146,11 @@ test('pursuer memory is gone from saved state and gameplay code', async () => {
 
 test('room-return lighting fade is computed in one place and room geometry keeps only positional drift', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
   const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
   assert.match(main, /const roomReturnLevel = Math\.max\(0, Math\.min\(8, Math\.floor\(state\.roomReturnCount \?\? 0\)\)\)/);
-  assert.match(main, /roomReturnLevel \* 0\.045/);
-  assert.match(main, /roomReturnLevel \* 0\.025/);
+  assert.match(environment, /returnLevel \* 0\.045/);
+  assert.match(environment, /returnLevel \* 0\.025/);
   assert.doesNotMatch(room, /ceilingLight\.intensity/);
   assert.doesNotMatch(room, /hallwayLight\.intensity/);
   assert.match(room, /ceilingLight\.position\.x = -2\.5 \+ count \* 0\.018/);

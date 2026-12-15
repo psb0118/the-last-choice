@@ -132,20 +132,22 @@ test('render loop reuses cached interactable raycast objects and center pointer'
 test('room lighting keeps the flashlight dominant with a restrained ambient fill',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
- assert.match(source, /new THREE\.HemisphereLight\([^;]+0\.22\)/);
+ const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
+ assert.match(source, /new THREE\.HemisphereLight\([^;]+\.22\)/);
  assert.match(source, /const roomFillLight = new THREE\.PointLight\(0xc3c9d2, 0\.08, 4\.5, 2\)/);
  assert.match(source, /roomFillLight\.intensity = 0\.08/);
- assert.match(source, /ceilingLamp\.intensity = THREE\.MathUtils\.lerp\(normalCeilingIntensity, 1\.35, blend\)/);
+ assert.match(environment, /ceilingLampIntensity: lerp\(normalCeilingIntensity, 1\.35, panelBlend\)/);
 });
 
 
 test('corridor blackout has a readable slow flicker before the permanent light-off state',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
  assert.match(source, /let hallwayBlackoutPending = false/);
  assert.match(source, /hallwayFlickerStartedAt = time/);
  assert.match(source, /blackoutElapsed >= 1120/);
- assert.match(source, /0\.22 \+ 0\.78 \* Math\.abs\(Math\.sin\(blackoutElapsed \* 0\.0085\)\)/);
+ assert.match(environment, /\.22 \+ \.78 \* Math\.abs\(Math\.sin\(blackoutElapsed \* \.0085\)\)/);
  assert.match(source, /audio\.playTone\(72, \.48, \.22, 'sine'\)/);
  assert.equal(source.includes("showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.'"), false);
 });
@@ -180,11 +182,13 @@ test('room surfaces use lightweight procedural plaster, wood, and fabric texture
 test('camera composition uses a slightly narrower default view while preserving close inspection focus',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
+ const npc = await readFile(new URL('../src/npc.ts', import.meta.url), 'utf8');
  assert.match(source, /new THREE\.PerspectiveCamera\(58, innerWidth \/ innerHeight, 0\.1, 80\)/);
- assert.match(source, /const targetFov = pressureActive \? Math\.max\(48, gameSettings\.fov - 6\) : environmentStage >= 2 \? Math\.max\(50, gameSettings\.fov - 3\) : gameSettings\.fov/);
- assert.match(source, /npcTargetZ = outsideFigureStartZ \+ \(memory\.pose === 'open' \? -0\.38 : memory\.pose === 'guarded' \? 0\.28 : 0\)/);
- assert.match(source, /if \(npcMoodActive && storyVisible\)/);
- assert.match(source, /figureHead\.rotation\.y = THREE\.MathUtils\.lerp/);
+ assert.match(environment, /const targetFov = input\.pressureActive \? Math\.max\(48, input\.baseFov - 6\) : stage >= 2 \? Math\.max\(50, input\.baseFov - 3\) : input\.baseFov/);
+ assert.match(source, /z: outsideFigureStartZ \+ \(memory\.pose === 'open' \? -0\.38 : memory\.pose === 'guarded' \? 0\.28 : 0\) \+ emotionalPose\.distance/);
+ assert.match(npc, /if \(!moodActive \|\| !storyVisible\) return/);
+ assert.match(npc, /figureHead\.rotation\.y = THREE\.MathUtils\.lerp/);
 });
 
 
@@ -203,27 +207,31 @@ test('room includes subtle lived-in environmental details without adding collide
 test('choice-driven room details are deterministic and based on accumulated daily choices',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+ const roomState = await readFile(new URL('../src/room-state.ts', import.meta.url), 'utf8');
  const mainSource = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
  assert.match(source, /export function applyChoiceRoomChanges\(scene: THREE\.Scene, day: number, dailyChoices: readonly string\[\]\)/);
  assert.match(source, /choice\.endsWith\(':trust'\)/);
  assert.match(source, /choice\.endsWith\(':doubt'\)/);
  assert.match(source, /paper-scrap-a/);
  assert.match(source, /bedside-cable-loop/);
- assert.match(mainSource, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
+ assert.match(roomState, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
+ assert.match(mainSource, /applyRoomState\(scene, state\)/);
 });
 
 
 test('NPC gaze response is camera-aligned, smooth, and allocation-free in the render loop',async()=>{
  const { readFile } = await import('node:fs/promises');
- const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const source = await readFile(new URL('../src/npc.ts', import.meta.url), 'utf8');
+ const memory = await readFile(new URL('../src/npc-memory.ts', import.meta.url), 'utf8');
  assert.ok(source.includes('const npcHeadWorld = new THREE.Vector3()'));
  assert.ok(source.includes('const gazeAlignment = npcGazeDirection.dot(cameraToNpc)'));
  assert.ok(source.includes('gazeAlignment > 0.78'));
  assert.ok(source.includes('Math.atan2(playerDirection.x, playerDirection.z)'));
  assert.ok(source.includes('figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend)'));
- assert.ok(source.includes('const gazeHeadTilt = npcTargetHeadTilt + evidenceHeadTilt'));
- assert.ok(source.includes('npcAvoidGazeUntil = time + 1350'));
- assert.ok(source.includes('const gazeHeadYaw = avoidingGaze ? npcTargetHeadYaw + npcAvoidGazeOffset : naturalHeadYaw'));
+ assert.ok(source.includes('const evidenceHeadTilt = behavior.evidenceCaution ? -0.055 : 0'));
+ assert.ok(memory.includes('avoidGazeUntil = time + 1350'));
+ assert.ok(source.includes('const gazeHeadYaw = avoidingGaze ? moodTarget.headYaw + behavior.gazeYawOffset : naturalHeadYaw'));
+ assert.ok(source.includes('let moodActive = false'));
 });
 
 
@@ -383,10 +391,10 @@ test('NPC body language reflects trust, doubt, repeated inspection, and skipped 
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcEmotionalPose\(state\.trust, state\.doubt, state\.dailyChoices, state\.inspectionCounts \?\? \{\}, state\.inspected\)/);
- assert.match(main,/npcTargetBodyTilt \+= emotionalPose\.bodyLean/);
- assert.match(main,/npcTargetArmTilt \+= emotionalPose\.armAngle/);
- assert.match(main,/npcTargetHeadTilt \+= emotionalPose\.headTilt/);
- assert.match(main,/npcTargetHeadYaw \+= emotionalPose\.headYaw/);
+ assert.match(main,/bodyTilt: \(memory\.pose === 'open' \? -0\.045 : memory\.pose === 'guarded' \? 0\.065 : 0\) \+ emotionalPose\.bodyLean/);
+ assert.match(main,/armTilt: \(memory\.pose === 'open' \? 0\.18 : memory\.pose === 'guarded' \? -0\.12 : 0\) \+ emotionalPose\.armAngle/);
+ assert.match(main,/headTilt: \(memory\.pose === 'guarded' \? -0\.12 : 0\) \+ emotionalPose\.headTilt/);
+ assert.match(main,/headYaw: \(memory\.pose === 'open' \? -0\.16 : memory\.pose === 'guarded' \? 0\.42 : 0\.08\) \+ emotionalPose\.headYaw/);
 });
 
 
@@ -539,7 +547,8 @@ test('daily mission briefings name every required investigation target and use m
   const { readFile } = await import('node:fs/promises');
   const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
   for (const [index, mission] of DAILY_MISSIONS.entries()) {
-    assert.equal(mission.clueGoal, mission.required.length, `DAY ${index + 1} clueGoal mismatch`);
+    assert.ok(mission.required.length > 0, `DAY ${index + 1} has no required targets`);
+    assert.equal(new Set(mission.required).size, mission.required.length, `DAY ${index + 1} repeats a target`);
     for (const id of mission.required) {
       assert.ok(room.includes(`'${id}'`), `DAY ${index + 1} references missing interactable ${id}`);
     }
@@ -621,9 +630,12 @@ test('room return state is saved, bounded, and reset for a new day', async()=>{
  const roomSource=await readFile(new URL('../src/room.ts',import.meta.url),'utf8');
  assert.match(stateSource,/roomReturnCount\?: number/);
  assert.match(stateSource,/Number\(v\.roomReturnCount\) <= 8/);
+ const roomStateSource=await readFile(new URL('../src/room-state.ts',import.meta.url),'utf8');
+ const environmentSource=await readFile(new URL('../src/environment.ts',import.meta.url),'utf8');
  assert.match(mainSource,/state\.roomReturnCount = Math\.min\(8, \(state\.roomReturnCount \?\? 0\) \+ 1\)/);
  assert.match(mainSource,/state\.roomReturnCount = 0/);
- assert.match(mainSource,/applyRoomReturnChanges\(scene, state\.roomReturnCount \?\? 0, state\.dailyChoices\)/);
+ assert.match(mainSource,/applyRoomReturnChanges\(scene, state\.roomReturnCount, state\.dailyChoices\)/);
+ assert.match(roomStateSource,/applyRoomReturnChanges\(scene, state\.roomReturnCount \?\? 0, state\.dailyChoices\)/);
  assert.match(roomSource,/export function applyRoomReturnChanges/);
  assert.match(roomSource,/paper\.position\.z = 0\.72 - leaning \* 0\.1 \+ count \* 0\.015/);
  assert.match(roomSource,/adapter\.position\.x = -2\.98 \+ count \* 0\.012/);
@@ -631,8 +643,8 @@ test('room return state is saved, bounded, and reset for a new day', async()=>{
  assert.doesNotMatch(roomSource,/ceilingLight\.intensity/);
  assert.doesNotMatch(roomSource,/hallwayLight\.intensity/);
  assert.match(mainSource,/const roomReturnLevel = Math\.max\(0, Math\.min\(8, Math\.floor\(state\.roomReturnCount \?\? 0\)\)\)/);
- assert.match(mainSource,/roomReturnLevel \* 0\.045/);
- assert.match(mainSource,/roomReturnLevel \* 0\.025/);
+ assert.match(environmentSource,/returnLevel \* 0\.045/);
+ assert.match(environmentSource,/returnLevel \* 0\.025/);
  assert.match(roomSource,/chair\.rotation\.y = count \* 0\.012/);
  assert.match(roomSource,/desk-chair-memory-group/);
  assert.match(roomSource,/desk-chair-side-brace-b/);
@@ -642,10 +654,12 @@ test('final conversation shows one branch and at most two deduplicated memory li
  const { readFile } = await import('node:fs/promises');
  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
  const story = await readFile(new URL('../src/story.ts', import.meta.url), 'utf8');
+ const dialogue = await readFile(new URL('../src/dialogue.ts', import.meta.url), 'utf8');
  const campaignSource = await readFile(new URL('../src/campaign.ts', import.meta.url), 'utf8');
- assert.match(main, /body \+= `\\n\\n\$\{dialogueBranch\.line\}`/);
- assert.match(main, /const memoryLines = \[\.\.\.new Set\(\[coreMemoryLine, claimLine, memoryLine\]\.filter\(Boolean\)\)\]\.slice\(0, 2\)/);
- assert.match(main, /for \(const line of memoryLines\) body \+=/);
+ assert.match(main, /body = composeNpcDialogueBody\(\{/);
+ assert.match(main, /branchLine: dialogueBranch\.line/);
+ assert.match(main, /memoryLines: \[coreMemoryLine, claimLine, memoryLine\]/);
+ assert.match(dialogue, /if \(memoryCount >= 2\) break/);
  assert.doesNotMatch(main, /getNpcClaimMemory|getNpcOrderMemory|getNpcConversationMemory|getNpcActionMemory/);
  for (const name of ['getNpcProximityBehavior', 'getNpcTrackingPose', 'getNpcRememberedTrackingPose', 'getNpcActionReaction', 'getNpcActionMemory', 'getNpcConversationMemory', 'getNpcClaimMemory', 'getNpcOrderMemory']) {
   assert.doesNotMatch(story, new RegExp(`export function ${name}`), `${name} should be removed`);

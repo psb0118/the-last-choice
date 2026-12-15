@@ -33,7 +33,8 @@ test('NPC connects maintenance records only after the player inspects them', asy
 
   const log = getNpcMaintenanceMemory(['maintenance-log']);
   assert.equal(log.discovered, 'log');
-  assert.match(log.line, /조명은 고장 난 적이 없고/);
+  assert.match(log.line, /작업 일지를 읽었구나/);
+  assert.match(log.line, /전원은 꺼져 있었다고/);
 
   const breaker = getNpcMaintenanceMemory(['maintenance-breaker']);
   assert.equal(breaker.discovered, 'breaker');
@@ -200,8 +201,10 @@ test('NPC notices whether the player changes the first clue inspected on a new r
 test('first-clue comparison is triggered only on the first core clue inspection', async () => {
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /firstCoreClueThisRun = state\.inspected\.find/);
-  assert.match(main, /isFirstCoreInspection = !firstCoreClueThisRun/);
+  const investigation = await readFile(new URL('../src/investigation.ts', import.meta.url), 'utf8');
+  assert.match(investigation, /export function isFirstCoreClueInspection/);
+  assert.match(investigation, /!inspectedIds\.some/);
+  assert.match(main, /const isFirstCoreInspection = isFirstCoreClueInspection\(target\.id, state\.inspected\)/);
   assert.match(main, /previousFirstCoreClue = getEndingHistory\(\)\.slice\(-1\)\[0\]\?\.firstInspected/);
   assert.match(main, /if \(isFirstCoreInspection && previousFirstCoreClue\)/);
   assert.match(main, /getNpcHabitChangeLine\(previousFirstCoreClue, target\.id\)/);
