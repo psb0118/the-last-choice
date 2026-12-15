@@ -36,7 +36,8 @@ test('first core clue causes an immediate physical corridor shadow event', async
 test('the first corridor creak omen plays the matching door creak cue', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);/);
-  assert.match(main, /else if \(omenIndex === 3 \|\| omenIndex >= 4\)/);
+  assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);\s*corridorShadow\.position\.set/);
+  assert.match(main, /else if \(omenIndex === 3\) \{\s*audio\.playTone\(180/);
 });
 
 
