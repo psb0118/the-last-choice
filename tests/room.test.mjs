@@ -238,7 +238,9 @@ test('main reapplies room visual state after inspection, morning choice, and day
   assert.ok(briefingBlock.includes('applyRoomVisualState();'), 'morning choice should reapply room visual state');
 
   const sleepBlock = main.slice(main.indexOf('function attemptSleep()'), main.indexOf('function beginDialogue()'));
-  const dayAdvanceAt = sleepBlock.indexOf('state.day=Math.min(10,state.day+1);');
+  const dayAdvanceAt = sleepBlock.indexOf('Object.assign(state, getAdvancedDayState(state.day));');
   const dayApplyAt = sleepBlock.indexOf('applyRoomVisualState();');
   assert.ok(dayAdvanceAt >= 0 && dayApplyAt > dayAdvanceAt, 'day transition should reapply room visual state after advancing');
+  const sleepModule = await readFile(new URL('../src/sleep.ts', import.meta.url), 'utf8');
+  assert.match(sleepModule, /day: Math\.min\(10, safeDay \+ 1\)/);
 });
