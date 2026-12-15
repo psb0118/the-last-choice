@@ -1087,7 +1087,9 @@ function tick(time: number) {
       corridorShadowArms.children.forEach(pivot => { pivot.rotation.x = 0; });
       corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
       corridorShadowHead.rotation.set(0, 0, 0);
-      camera.position.set(0, 1.65, -4.2);
+      camera.position.set(-2.25, 1.65, 1.35);
+      camera.rotation.set(0, 0, 0);
+      flashlightEnabled = true;
       keys.clear();
       wasMoving = false;
       footstepAccumulator = 0;
