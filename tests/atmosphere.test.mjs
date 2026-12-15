@@ -170,5 +170,7 @@ test('pursuer stores player habits and applies the remembered response on later 
  assert.match(main,/getPursuerMemoryResponse\(state\.pursuerMemory/);
  assert.match(main,/rememberedResponse\.spawnZ/);
  assert.match(main,/activePursuerHideDurationMs/);
+ assert.match(main,/npcInspectionHistory\.clear\(\)/);
+ assert.match(main,/npcSprintCount = 0/);
  assert.match(state,/pursuerMemory\?: PursuerMemory/);
 });
