@@ -161,6 +161,25 @@ addInteractable(maintenanceLog, 'maintenance-log', '관리실 작업 일지', '�
 const breakerPanel = box('maintenance-breaker-panel', [.035, .82, .68], [12.67, 1.62, -11.1], materials.metal, false);
 const breakerSwitch = box('maintenance-breaker-switch', [.045, .22, .11], [12.625, 1.62, -11.1], materials.dark, false);
 addInteractable(breakerPanel, 'maintenance-breaker', '낡은 분전반', '분전반의 스위치는 모두 켜져 있다. 그런데 복도 조명 회로 옆에는 작은 메모가 붙어 있다. “불을 끄는 건 전기가 아니다.”', undefined, [breakerSwitch]);
+
+// Optional investigation props: these add narrative texture but never count as
+// mandatory campaign clues, so existing day objectives and ending requirements stay intact.
+const archiveCabinet = box('archive-cabinet', [.72, 1.28, .52], [2.45, .66, -8.25], materials.wood);
+box('archive-cabinet-top', [.78, .07, .57], [2.45, 1.335, -8.25], materials.woodEdge, false);
+const archiveCabinetDrawer = box('archive-cabinet-drawer', [.58, .24, .035], [2.45, .98, -7.975], materials.metal, false);
+const archiveCabinetHandle = box('archive-cabinet-handle', [.16, .035, .035], [2.45, .99, -7.94], materials.brass, false);
+addInteractable(archiveCabinet, 'archive-cabinet', '기록실의 잠긴 서랍장', '서랍장에는 오래된 분류표가 붙어 있다. 가장 위 칸만 잠겨 있고, 손잡이에는 최근에 만진 듯한 온기가 남아 있다.', undefined, [archiveCabinetDrawer, archiveCabinetHandle]);
+
+const archiveIntercom = box('archive-intercom', [.09, .42, .34], [7.58, 1.62, -12.15], materials.metal, false);
+const intercomSpeaker = box('archive-intercom-speaker', [.018, .2, .2], [7.525, 1.64, -12.15], materials.dark, false);
+const intercomButton = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), materials.brass);
+intercomButton.position.set(7.51, 1.43, -12.02);
+scene.add(intercomButton);
+addInteractable(archiveIntercom, 'archive-intercom', '기록실 내부 호출기', '호출기에는 수신 기록이 없다. 그런데 스피커 구멍 안쪽에서 방금 네가 이곳에 들어올 때 냈던 발소리가 아주 작게 반복된다.', undefined, [intercomSpeaker, intercomButton]);
+
+const maintenanceCassette = box('maintenance-cassette', [.34, .055, .24], [9.55, .94, -13.55], materials.dark, false);
+const cassetteLabel = box('maintenance-cassette-label', [.19, .008, .08], [9.55, .972, -13.55], materials.paperLight, false);
+addInteractable(maintenanceCassette, 'maintenance-cassette', '점검용 카세트테이프', '카세트 라벨에는 날짜 대신 “재생하지 말 것”이라고 적혀 있다. 테이프 릴은 멈춰 있는데, 케이스 안쪽에서는 재생이 끝난 듯한 따뜻한 열기가 느껴진다.', undefined, [cassetteLabel]);
 box('maintenance-pipe', [3.6, .075, .075], [10.4, 3.02, -14.42], materials.metal, false);
 box('maintenance-cable-tray', [2.8, .045, .12], [11.35, 2.78, -10.05], materials.dark, false);
 box('archive-back-wall', [6.2, 3.5, .2], [4.85, 1.65, -13.1], materials.wall);

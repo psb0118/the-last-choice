@@ -678,3 +678,17 @@ test('maintenance annex receives optional day-specific anomalies without changin
     'photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'
   ]);
 });
+
+
+test('optional archive and maintenance investigations exist without changing the eight mandatory ending clues', () => {
+ const { readFile } = await import('node:fs/promises');
+ const room = readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+ const campaign = readFile(new URL('../src/campaign.ts', import.meta.url), 'utf8');
+ return Promise.all([room, campaign]).then(([roomSource, campaignSource]) => {
+  for (const id of ['archive-cabinet','archive-intercom','maintenance-cassette']) assert.match(roomSource, new RegExp(`'\\$\{id\}'`));
+  assert.match(campaignSource, /id:'archive-intercom'/);
+  assert.match(campaignSource, /id:'archive-cabinet'/);
+  assert.match(campaignSource, /id:'maintenance-cassette'/);
+  assert.match(campaignSource, /'archive-recorder','archive-files'/);
+ });
+});

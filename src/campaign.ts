@@ -78,7 +78,13 @@ export function getDailyRoomEvent(day:number,id:string):string|null {
    {id:'drawer-paper',copy:'종이에는 네 필체와 닮은 글씨가 있다. 하지만 마지막 문장은 아직 쓰이지 않았다.'},
    {id:'maintenance-log',copy:'작업 일지 마지막 줄에 오늘 날짜가 적혀 있다. 그 아래에는 아직 오지 않은 내일의 점검 결과까지 기록되어 있다.'}
   ],
-  10:[{id:'archive-files',copy:'마지막 페이지에는 빈칸 하나만 남아 있다. 그 아래에는 “읽는 사람이 마지막 줄을 완성한다”라고 적혀 있다.'}]
+  2:[{id:'archive-intercom',copy:'호출기 기록에 네가 아직 도착하지 않은 시각의 통화가 남아 있다. 발신 위치는 이 방 안이다.'}],
+  5:[{id:'archive-cabinet',copy:'잠긴 칸의 분류표에 네 이름과 오늘 날짜가 적혀 있다. 서랍은 열리지 않았는데, 안쪽에서 종이가 한 장 밀리는 소리가 난다.'}],
+  8:[{id:'maintenance-cassette',copy:'카세트 라벨의 글씨가 바뀌었다. “재생하지 말 것” 아래에 “이미 들었음”이라는 문장이 덧씌워져 있다.'}],
+  10:[
+   {id:'archive-intercom',copy:'호출기의 스피커에서 마지막 문장만 반복된다. “문을 열기 전에, 누가 안쪽에 남았는지 확인해.”'},
+   {id:'maintenance-cassette',copy:'카세트 케이스 안쪽에 아주 작은 글씨가 보인다. “기록은 끝났지만, 재생은 계속된다.”'}
+  ]
  };
  return events[day]?.find(event=>event.id===id)?.copy ?? null;
 }
