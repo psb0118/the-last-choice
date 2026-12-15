@@ -3,7 +3,7 @@ import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
-import { createGameAudio } from './audio';
+import { createGameAudio, getDistantFootstepDelay } from './audio';
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
 import { createCollisionSystem } from './collision';
@@ -190,6 +190,7 @@ let dialogueTimer = 0;
 let notebookOpen = false;
 let footstepAccumulator = 0;
 let wasMoving = false;
+let nextDistantFootstepAt = 0;
 let footstepEchoTimer = 0;
 let panelAudioSnapshot: { enabled: boolean; ambientEnabled: boolean } | null = null;
 let nextClockTickAt = 0;
@@ -1027,11 +1028,21 @@ function tick(time: number) {
       }
     }
     wasMoving = actuallyMoved;
+    // A quiet pair of distant steps may answer prolonged stillness inside the bedroom.
+    if (actuallyMoved || chaseActive || camera.position.z <= -4.8) {
+      nextDistantFootstepAt = 0;
+    } else if (nextDistantFootstepAt === 0) {
+      nextDistantFootstepAt = time + getDistantFootstepDelay(Math.random(), true);
+    } else if (time >= nextDistantFootstepAt) {
+      audio.playDistantFootsteps(Math.random() < 0.5 ? -0.82 : 0.82);
+      nextDistantFootstepAt = time + getDistantFootstepDelay(Math.random());
+    }
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     if (import.meta.env.DEV) { ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`; ui.debug.textContent += ` | ${mouseDebug}`; }
     camera.position.y = 1.65 + Math.sin(time * .008) * (actuallyMoved ? .018 : .004);
     updateTarget();
   } else {
+    nextDistantFootstepAt = 0;
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     if (import.meta.env.DEV) ui.debug.textContent = `입력: ${pressed || '없음'} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : inspecting ? '조사 중' : choosing ? '선택 중' : '이동 대기'}`;
   }

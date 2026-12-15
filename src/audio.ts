@@ -1,3 +1,8 @@
+export function getDistantFootstepDelay(randomValue: number, first = false): number {
+  const value = Number.isFinite(randomValue) ? Math.max(0, Math.min(1, randomValue)) : 0.5;
+  return first ? 5200 + value * 4200 : 16000 + value * 10000;
+}
+
 export function getRoomReturnAudioProfile(returnCount: number): { frequencyOffset: number; pan: number } {
   const count = Number.isFinite(returnCount) ? Math.max(0, Math.min(8, Math.floor(returnCount))) : 0;
   return { frequencyOffset: count * 0.22, pan: count * 0.0225 };
@@ -123,6 +128,44 @@ export function createGameAudio() {
       oscillator.connect(filter); filter.connect(gain); gain.connect(panner); panner.connect(context.destination);
       oscillator.start(now); oscillator.stop(now + 0.22);
       oscillator.addEventListener('ended', () => { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); panner.disconnect(); }, { once: true });
+    } catch { /* Audio is optional. */ }
+  }
+
+  function playDistantFootsteps(pan = 0): void {
+    if (!enabled || !context) return;
+    try {
+      const now = context.currentTime;
+      const length = Math.floor(context.sampleRate * 0.38);
+      const buffer = context.createBuffer(1, length, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        const fade = Math.pow(Math.max(0, 1 - i / length), 2.8);
+        data[i] = (Math.random() * 2 - 1) * fade * 0.24;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(310, now);
+      filter.Q.setValueAtTime(0.7, now);
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.0055, now + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.105);
+      gain.gain.setValueAtTime(0.0001, now + 0.19);
+      gain.gain.exponentialRampToValueAtTime(0.0042, now + 0.21);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+      const panner = context.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.9, Math.min(0.9, pan)), now);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(panner);
+      panner.connect(context.destination);
+      source.start(now);
+      source.stop(now + 0.38);
+      source.addEventListener('ended', () => {
+        source.disconnect(); filter.disconnect(); gain.disconnect(); panner.disconnect();
+      }, { once: true });
     } catch { /* Audio is optional. */ }
   }
 
@@ -260,7 +303,7 @@ export function createGameAudio() {
     }
   }
   return {
-    resumeFromGesture, startAmbient, setAmbientEnabled, setRoomReturnLevel, playFootstepEcho, playFootstepImpact, playDynamoCrank, playDoorCreak, playWhisperCue, playTick, playTone,
+    resumeFromGesture, startAmbient, setAmbientEnabled, setRoomReturnLevel, playFootstepEcho, playDistantFootsteps, playFootstepImpact, playDynamoCrank, playDoorCreak, playWhisperCue, playTick, playTone,
     setEnabled: (value: boolean) => { enabled = value; },
     getEnabled: () => enabled,
     getAmbientEnabled: () => ambientEnabled

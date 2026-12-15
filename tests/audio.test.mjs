@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { getDistantFootstepDelay } from '../src/audio.ts';
 
 test('ambient drone uses a softly detuned second tone and slow pitch modulation', async () => {
   const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
@@ -37,4 +38,18 @@ test('ambient includes a restrained midrange layer for small speakers', async ()
   assert.match(audio, /ambientPresenceOscillator\.frequency\.setValueAtTime\(147, now\)/);
   assert.match(audio, /presenceGain\.gain\.setValueAtTime\(0\.22, now\)/);
   assert.match(audio, /exponentialRampToValueAtTime\(0\.018, now \+ 1\.1\)/);
+});
+
+
+test('distant footsteps use delayed, low-volume paired impacts and bounded timing', async () => {
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  assert.equal(getDistantFootstepDelay(0, true), 5200);
+  assert.equal(getDistantFootstepDelay(1, true), 9400);
+  assert.equal(getDistantFootstepDelay(0), 16000);
+  assert.equal(getDistantFootstepDelay(1), 26000);
+  assert.equal(getDistantFootstepDelay(Infinity, true), 7300);
+  assert.match(audio, /function playDistantFootsteps/);
+  assert.match(audio, /exponentialRampToValueAtTime\(0\.0055, now \+ 0\.014\)/);
+  assert.match(audio, /filter\.frequency\.setValueAtTime\(310, now\)/);
+  assert.match(audio, /playDistantFootsteps/);
 });

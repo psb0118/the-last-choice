@@ -195,3 +195,13 @@ test('room-return ambience shifts gradually in pitch and stereo position with sa
   assert.match(main, /audio\.setRoomReturnLevel\(state\.roomReturnCount\)/);
   assert.match(main, /audio\.setRoomReturnLevel\(0\)/);
 });
+
+
+test('distant footsteps only occur after stillness in the bedroom and stop during movement or chase', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /let nextDistantFootstepAt = 0/);
+  assert.match(main, /if \(actuallyMoved \|\| chaseActive \|\| camera\.position\.z <= -4\.8\)/);
+  assert.match(main, /nextDistantFootstepAt = time \+ getDistantFootstepDelay\(Math\.random\(\), true\)/);
+  assert.match(main, /audio\.playDistantFootsteps\(Math\.random\(\) < 0\.5 \? -0\.82 : 0\.82\)/);
+  assert.match(main, /nextDistantFootstepAt = 0/);
+});
