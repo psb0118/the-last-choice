@@ -16,6 +16,7 @@ import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 import { createNpcController } from './npc.ts';
 import { registerGameInput } from './input.ts';
+import { getInteractionRoute, isCorrectPuzzleCode, updateDailyChoice } from './interaction.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -417,9 +418,10 @@ function inspect(target: typeof interactables[number]) {
   npcRecentInspectCount = inspectNow - npcLastInspectAt < 12000 ? Math.min(5, npcRecentInspectCount + 1) : 1;
   npcLastInspectAt = inspectNow;
   npcInspectReactionUntil = inspectNow + 1800;
-  if (target.action === 'choice') { openChoice(); return; }
-  if (target.action === 'puzzle') { openPuzzle(); return; }
-  if (target.action === 'sleep') { attemptSleep(); return; }
+  const route = getInteractionRoute(target.action);
+  if (route === 'choice') { openChoice(); return; }
+  if (route === 'puzzle') { openPuzzle(); return; }
+  if (route === 'sleep') { attemptSleep(); return; }
   inspecting = true; ui.inspectTitle.textContent = target.title;
   const coreClueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
   const firstCoreClueThisRun = state.inspected.find(id => coreClueIds.includes(id));
@@ -486,15 +488,11 @@ function showDayBriefing() {
     button.classList.toggle('selected', isSelected);
     button.setAttribute('aria-pressed', String(isSelected));
     button.addEventListener('click',()=>{
-      const currentIndex = state.dailyChoices.findIndex(item=>item.startsWith(`${state.day}:`));
-      const currentValue = currentIndex >= 0 ? state.dailyChoices[currentIndex].split(':')[1] : null;
-      if(currentValue === value) return;
-      if(currentValue === 'trust') state.trust = Math.max(0, state.trust - 1);
-      if(currentValue === 'doubt') state.doubt = Math.max(0, state.doubt - 1);
-      if(value === 'trust') state.trust += 1; else state.doubt += 1;
-      const entry = `${state.day}:${value}`;
-      if(currentIndex >= 0) state.dailyChoices[currentIndex] = entry;
-      else state.dailyChoices.push(entry);
+      const update = updateDailyChoice(state.dailyChoices, state.day, value, state.trust, state.doubt);
+      if (!update.changed) return;
+      state.dailyChoices = update.dailyChoices;
+      state.trust = update.trust;
+      state.doubt = update.doubt;
       save();
       applyRoomVisualState();
       for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) {
@@ -637,7 +635,7 @@ function revealDoor() {
   requestAnimationFrame(animateDoor);
 }
 function submitPuzzle() {
-  if (ui.puzzleCode.value.trim() === '317') {
+  if (isCorrectPuzzleCode(ui.puzzleCode.value)) {
     closePanel(ui.puzzle);
     revealDoor();
   } else {
