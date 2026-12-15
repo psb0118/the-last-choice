@@ -512,7 +512,7 @@ function showDayBriefing() {
   addChoice(mission.choiceA,'trust');
   addChoice(mission.choiceB,'doubt');
   ui.sleepAction.textContent='오늘을 시작한다';
-  ui.sleepAction.disabled=!prior;
+  ui.sleepAction.disabled=!hasSelectedChoice;
   ui.sleepAction.onclick=()=>{
     if(!state.dailyChoices.some(item=>item.startsWith(`${state.day}:`))) return;
     state.morningBriefed=true; save();
