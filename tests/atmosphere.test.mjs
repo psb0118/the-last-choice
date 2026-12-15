@@ -54,7 +54,7 @@ test('selected campaign days activate a sprint-escapable corridor pursuit with a
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /\[4, 7, 9\]\.includes\(state\.day\)/);
   assert.match(main, /chaseActive = true/);
-  assert.match(main, /const approachSpeed = hidingNow \? 0 : isObserved \? 0\.16 : 7\.4/);
+  assert.match(main, /const approachSpeed = hidingNow \? 0 : isObserved \? 0\.16 : 7\.4 \+ noiseBoost/);
   assert.match(main, /approachSpeed \* dt/);
   assert.match(main, /camera\.position\.z > -4\.65/);
   assert.match(main, /state\.dayInspected = \[\]/);
@@ -116,4 +116,29 @@ test('the pursuer can be evaded by staying still, switching off the flashlight, 
   const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
   assert.match(ui, /id="glitch"/);
   assert.match(css, /failure-glitch/);
+});
+
+
+test('the corridor folds back on itself after the exit threshold on later days', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /corridorLoopUsedDay !== state\.day/);
+  assert.match(main, /camera\.position\.set\(-0\.55, 1\.65, -8\.15\)/);
+  assert.match(main, /YOU ARE STILL HERE/);
+});
+
+test('pause screen and browser title carry fourth-wall details', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
+  assert.match(main, /ui\.pauseWhisper\.textContent/);
+  assert.match(ui, /id="pause-whisper"/);
+  assert.match(main, /document\.title = 'THE LAST CHOICE — YOU ARE STILL HERE'/);
+});
+
+test('procedural foley is used for footsteps and manual dynamo charging', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  assert.match(main, /audio\.playFootstepImpact/);
+  assert.match(main, /audio\.playDynamoCrank/);
+  assert.match(audio, /function playFootstepImpact/);
+  assert.match(audio, /function playDynamoCrank/);
 });

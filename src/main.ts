@@ -1144,7 +1144,7 @@ function tick(time: number) {
       const facingDot = (chaseLookDirection.x * -dx + chaseLookDirection.z * -dz) / distance;
       const isObserved = facingDot > 0.72;
       const playerTryingToMove = ['KeyW','KeyA','KeyS','KeyD'].some(code => keys.has(code));
-      const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove;
+      const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove && time >= chaseNoiseBoostUntil;
       if (hidingNow) {
         if (chaseHideStartedAt === 0) chaseHideStartedAt = time;
         if (time - chaseHideStartedAt >= 1250) {
