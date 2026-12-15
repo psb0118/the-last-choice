@@ -146,7 +146,8 @@ test('corridor blackout has a readable slow flicker before the permanent light-o
  assert.match(source, /hallwayFlickerStartedAt = time/);
  assert.match(source, /blackoutElapsed >= 1120/);
  assert.match(source, /0\.22 \+ 0\.78 \* Math\.abs\(Math\.sin\(blackoutElapsed \* 0\.0085\)\)/);
- assert.match(source, /showMessage\('뒤돌아본 순간, 복도 조명이 꺼졌다\.'/);
+ assert.match(source, /audio\.playTone\(72, \.48, \.22, 'sine'\)/);
+ assert.doesNotMatch(source, /showMessage/);
 });
 
 
