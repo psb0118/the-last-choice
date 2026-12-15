@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import { createCollisionSystem } from '../src/collision.ts';
+import { createRoom } from '../src/room.ts';
 
 test('collision system blocks wall overlap but permits open space', () => {
   const wall = new Box3(new Vector3(-1, 0, -1), new Vector3(1, 3, 1));
@@ -15,4 +16,35 @@ test('collision system respects room bounds and rejects invalid coordinates', ()
   assert.equal(collision.canOccupy(-3.1, 0), false);
   assert.equal(collision.canOccupy(0, 4.1), false);
   assert.equal(collision.canOccupy(Number.NaN, 0), false);
+});
+
+
+test('collision uses a circular player footprint around box corners', () => {
+  const obstacle = new Box3(new Vector3(0, 0, 0), new Vector3(1, 2, 1));
+  const collision = createCollisionSystem([obstacle], { minX: -2, maxX: 3, minZ: -2, maxZ: 3 }, 0.28);
+
+  // The corner is inside the old expanded square, but outside the player's circle.
+  assert.equal(collision.canOccupy(-0.2, -0.2), true);
+  // Moving slightly closer puts the player's circular footprint into the corner.
+  assert.equal(collision.canOccupy(-0.19, -0.19), false);
+  assert.equal(collision.canOccupy(-0.28, 0.5), true);
+  assert.equal(collision.canOccupy(-0.279, 0.5), false);
+});
+
+test('room collision layout leaves a continuous route from bedroom to archive', () => {
+  const scene = new (await import('three')).Scene();
+  const colliders = [];
+  const interactables = [];
+  createRoom(scene, colliders, interactables);
+  const collision = createCollisionSystem(
+    colliders,
+    { minX: -3.55, maxX: 7.55, minZ: -20.5, maxZ: 3.55 },
+    0.28
+  );
+
+  for (const [x, z] of [[0, 0], [0, -3], [0, -5], [0, -8], [0, -10], [1.5, -10], [2.4, -10], [4, -10], [6, -10]]) {
+    assert.equal(collision.canOccupy(x, z), true, `expected open route at ${x}, ${z}`);
+  }
+  assert.equal(collision.canOccupy(-3.8, 0), false, 'left bedroom wall remains solid');
+  assert.equal(collision.canOccupy(0, -4), false, 'bedroom rear wall remains solid outside the doorway');
 });
