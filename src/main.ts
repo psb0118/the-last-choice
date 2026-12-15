@@ -1515,7 +1515,6 @@ function tick(time: number) {
       audio.playTone(180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
     }
     nextOmenAt = time + getAmbientOmenDelay(state.day, Math.random());
-  }    nextOmenAt = time + Math.max(11000, 36000 - state.day * 2300) + Math.random() * 9000;
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
     renderer.render(scene, camera);
