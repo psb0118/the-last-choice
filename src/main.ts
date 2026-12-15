@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
-import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
+import { createRoom, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
+import { applyRoomState } from './room-state.ts';
 import { createGameAudio, getDistantFootstepDelay, getDistantFootstepPan } from './audio';
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
@@ -93,9 +94,7 @@ const room = createRoom(scene, colliders, interactables);
 // Interactable geometry is static after room creation; cache it instead of rebuilding arrays every frame.
 const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
 const centerScreen = new THREE.Vector2(0, 0);
-applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
-applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
-applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
+applyRoomState(scene, state);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorShadowLegs, corridorFalseDoor } = room;
 // Decorative props drift only while outside the player's view.
 type DriftingProp = { object: THREE.Object3D; baseZ: number; maxZ: number; maxRotationZ: number; awaySince: number; progress: number };
@@ -223,9 +222,7 @@ let drawerAnimating = false;
 const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 function applyRoomVisualState() {
-  applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
-  applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
-  applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
+  applyRoomState(scene, state);
   audio.setRoomReturnLevel(state.roomReturnCount ?? 0);
   const drawer = scene.getObjectByName('desk-drawer');
   if (drawer && drawerOpen && !drawerAnimating) drawer.position.z = 0.66;
