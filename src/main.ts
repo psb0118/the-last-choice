@@ -1151,7 +1151,11 @@ function tick(time: number) {
       '녹음기에서 방금 당신이 했던 말이 아주 작게 재생됐다.'
     ];    const omenIndex = Math.floor(Math.random() * omens.length);
     showMessage(omens[omenIndex]);
-    if (omenIndex === 3 || omenIndex >= 4) audio.playTone(omenIndex >= 4 ? 92 : 180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
+    if (omenIndex === 0) {
+      audio.playDoorCreak(-0.6);
+    } else if (omenIndex === 3 || omenIndex >= 4) {
+      audio.playTone(omenIndex >= 4 ? 92 : 180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
+    }
     omenLightUntil = time + 1100;
     nextOmenAt = time + Math.max(11000, 36000 - state.day * 2300) + Math.random() * 9000;
   }
