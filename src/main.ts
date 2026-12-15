@@ -1336,8 +1336,8 @@ function tick(time: number) {
     while (mirrorXHistory.length > 0 && mirrorXHistory[0].time < time - 1100) mirrorXHistory.shift();
     camera.getWorldDirection(chaseLookDirection);
     const mirrorFrame = getMirrorEventFrame({
-      time, cameraX: camera.position.x, cameraZ: camera.position.z,
-      directionX: chaseLookDirection.x, directionZ: chaseLookDirection.z,
+      time, cameraX: camera.position.x, cameraY: camera.position.y, cameraZ: camera.position.z,
+      directionX: chaseLookDirection.x, directionY: chaseLookDirection.y, directionZ: chaseLookDirection.z,
       history: mirrorXHistory
     });
     mirrorSilhouette.position.x = THREE.MathUtils.lerp(mirrorSilhouette.position.x, mirrorFrame.targetX, Math.min(1, dt * 7));
