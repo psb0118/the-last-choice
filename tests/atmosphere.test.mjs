@@ -202,7 +202,8 @@ test('distant footsteps only occur after stillness in the bedroom and stop durin
   assert.match(main, /let nextDistantFootstepAt = 0/);
   assert.match(main, /if \(actuallyMoved \|\| chaseActive \|\| camera\.position\.z <= -4\.8\)/);
   assert.match(main, /nextDistantFootstepAt = time \+ getDistantFootstepDelay\(Math\.random\(\), true\)/);
-  assert.match(main, /audio\.playDistantFootsteps\(Math\.random\(\) < 0\.5 \? -0\.82 : 0\.82\)/);
+  assert.match(main, /audio\.playDistantFootsteps\(startPan, endPan\)/);
+  assert.match(main, /getDistantFootstepPan\(camera\.position\.x, camera\.position\.z, camera\.rotation\.y, startX, startZ\)/);
   assert.match(main, /nextDistantFootstepAt = 0/);
 });
 
