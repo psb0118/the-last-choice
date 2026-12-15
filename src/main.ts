@@ -1436,6 +1436,13 @@ ui.start.addEventListener('click', () => {
   nextClockTickAt = performance.now() + 1100;
   if (state.ending !== null) {
     state = createInitialState();
+    npcSprintCount = 0;
+    npcStopCount = 0;
+    npcInspectionCount = 0;
+    npcRepeatedInspectionCount = 0;
+    npcInspectionHistory.clear();
+    npcWasSprinting = false;
+    rechargeSessionActive = false;
     flashlightBattery = 100;
     flashlightEnabled = true;
     lastRechargePulseAt = 0;
