@@ -198,6 +198,7 @@ let lightStressUntil = 0;
 // Smoothly crossfade between gameplay lighting and readable-panel lighting.
 let panelLightingBlend = 0;
 const audio = createGameAudio();
+audio.setRoomReturnLevel(state.roomReturnCount ?? 0);
 const initialClueCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
 let environmentStage = initialClueCount >= 4 ? 2 : initialClueCount >= 2 ? 1 : 0;
 let dialogueLineIndex = 0;
@@ -230,6 +231,7 @@ function applyRoomVisualState() {
   applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
   applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
   applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
+  audio.setRoomReturnLevel(state.roomReturnCount ?? 0);
   const drawer = scene.getObjectByName('desk-drawer');
   if (drawer && drawerOpen && !drawerAnimating) drawer.position.z = 0.66;
 }
@@ -977,12 +979,14 @@ function tick(time: number) {
       hasLeftBedroom = false;
       state.roomReturnCount = 0;
       applyRoomReturnChanges(scene, 0, state.dailyChoices);
+      audio.setRoomReturnLevel(0);
     }
     if (camera.position.z < -5.0) hasLeftBedroom = true;
     else if (hasLeftBedroom && camera.position.z > -3.4) {
       hasLeftBedroom = false;
       state.roomReturnCount = Math.min(8, (state.roomReturnCount ?? 0) + 1);
       applyRoomReturnChanges(scene, state.roomReturnCount, state.dailyChoices);
+      audio.setRoomReturnLevel(state.roomReturnCount);
       save();
     }
     // Check at 10 Hz; a generous view cone freezes movement as soon as the player looks back.

@@ -1,3 +1,8 @@
+export function getRoomReturnAudioProfile(returnCount: number): { frequencyOffset: number; pan: number } {
+  const count = Number.isFinite(returnCount) ? Math.max(0, Math.min(8, Math.floor(returnCount))) : 0;
+  return { frequencyOffset: count * 0.22, pan: count * 0.0225 };
+}
+
 export function createGameAudio() {
   let context: AudioContext | null = null;
   let enabled = true;
@@ -6,6 +11,8 @@ export function createGameAudio() {
   let ambientSecondOscillator: OscillatorNode | null = null;
   let ambientPresenceOscillator: OscillatorNode | null = null;
   let ambientLfo: OscillatorNode | null = null;
+  let ambientPanner: StereoPannerNode | null = null;
+  let roomReturnLevel = 0;
   let ambientEnabled = true;
 
   function resumeFromGesture(): void {
@@ -30,16 +37,18 @@ export function createGameAudio() {
       ambientPresenceOscillator = context.createOscillator();
       ambientLfo = context.createOscillator();
       ambientGain = context.createGain();
+      ambientPanner = context.createStereoPanner();
+      const returnProfile = getRoomReturnAudioProfile(roomReturnLevel);
       const lowpass = context.createBiquadFilter();
       const secondGain = context.createGain();
       const presenceGain = context.createGain();
       const lfoDepth = context.createGain();
       ambientOscillator.type = 'sine';
-      ambientOscillator.frequency.setValueAtTime(72, now);
+      ambientOscillator.frequency.setValueAtTime(72 + returnProfile.frequencyOffset, now);
       ambientSecondOscillator.type = 'triangle';
-      ambientSecondOscillator.frequency.setValueAtTime(73.5, now);
+      ambientSecondOscillator.frequency.setValueAtTime(73.5 + returnProfile.frequencyOffset * 1.08, now);
       ambientPresenceOscillator.type = 'sine';
-      ambientPresenceOscillator.frequency.setValueAtTime(147, now);
+      ambientPresenceOscillator.frequency.setValueAtTime(147 + returnProfile.frequencyOffset * 1.6, now);
       ambientLfo.type = 'sine';
       ambientLfo.frequency.setValueAtTime(0.11, now);
       lfoDepth.gain.setValueAtTime(0.42, now);
@@ -56,7 +65,9 @@ export function createGameAudio() {
       ambientPresenceOscillator.connect(presenceGain);
       presenceGain.connect(lowpass);
       secondGain.connect(lowpass);
-      lowpass.connect(ambientGain);
+      lowpass.connect(ambientPanner);
+      ambientPanner.pan.setValueAtTime(returnProfile.pan, now);
+      ambientPanner.connect(ambientGain);
       ambientGain.connect(context.destination);
       ambientOscillator.start(now);
       ambientSecondOscillator.start(now);
@@ -67,6 +78,17 @@ export function createGameAudio() {
       ambientOscillator = null;
       ambientGain = null;
     }
+  }
+
+  function setRoomReturnLevel(returnCount: number): void {
+    const profile = getRoomReturnAudioProfile(returnCount);
+    roomReturnLevel = Number.isFinite(returnCount) ? Math.max(0, Math.min(8, Math.floor(returnCount))) : 0;
+    if (!context || !ambientOscillator || !ambientSecondOscillator || !ambientPresenceOscillator || !ambientPanner) return;
+    const now = context.currentTime;
+    ambientOscillator.frequency.setTargetAtTime(72 + profile.frequencyOffset, now, 1.4);
+    ambientSecondOscillator.frequency.setTargetAtTime(73.5 + profile.frequencyOffset * 1.08, now, 1.6);
+    ambientPresenceOscillator.frequency.setTargetAtTime(147 + profile.frequencyOffset * 1.6, now, 1.8);
+    ambientPanner.pan.setTargetAtTime(profile.pan, now, 1.8);
   }
 
   function setAmbientEnabled(value: boolean): void {
@@ -233,7 +255,7 @@ export function createGameAudio() {
     }
   }
   return {
-    resumeFromGesture, startAmbient, setAmbientEnabled, playFootstepEcho, playFootstepImpact, playDynamoCrank, playDoorCreak, playWhisperCue, playTick, playTone,
+    resumeFromGesture, startAmbient, setAmbientEnabled, setRoomReturnLevel, playFootstepEcho, playFootstepImpact, playDynamoCrank, playDoorCreak, playWhisperCue, playTick, playTone,
     setEnabled: (value: boolean) => { enabled = value; },
     getEnabled: () => enabled,
     getAmbientEnabled: () => ambientEnabled

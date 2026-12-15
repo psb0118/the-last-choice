@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { getRoomReturnAudioProfile } from '../src/audio.ts';
 
 test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
@@ -173,4 +174,24 @@ test('pursuer stores player habits and applies the remembered response on later 
  assert.match(main,/npcInspectionHistory\.clear\(\)/);
  assert.match(main,/npcSprintCount = 0/);
  assert.match(state,/pursuerMemory\?: PursuerMemory/);
+});
+
+
+test('room-return ambience shifts gradually in pitch and stereo position with safe bounds', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  const initial = getRoomReturnAudioProfile(0);
+  const middle = getRoomReturnAudioProfile(4);
+  const maximum = getRoomReturnAudioProfile(8);
+  const malformed = getRoomReturnAudioProfile(Infinity);
+  assert.deepEqual(initial, { frequencyOffset: 0, pan: 0 });
+  assert.equal(middle.frequencyOffset, 0.88);
+  assert.equal(middle.pan, 0.09);
+  assert.equal(maximum.frequencyOffset, 1.76);
+  assert.equal(maximum.pan, 0.18);
+  assert.deepEqual(malformed, initial);
+  assert.match(audio, /ambientPanner\.pan\.setTargetAtTime\(profile\.pan, now, 1\.8\)/);
+  assert.match(audio, /ambientOscillator\.frequency\.setTargetAtTime/);
+  assert.match(main, /audio\.setRoomReturnLevel\(state\.roomReturnCount\)/);
+  assert.match(main, /audio\.setRoomReturnLevel\(0\)/);
 });
