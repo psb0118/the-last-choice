@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
-import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from '../src/campaign.ts';
+import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision } from '../src/campaign.ts';
 
 test('campaign contains ten distinct daily missions',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
@@ -706,4 +706,32 @@ test('corridor NPC changes its position and posture to match observed player hab
  assert.ok(stopping.z<base.z);
  assert.ok(stopping.durationMs>base.durationMs);
  assert.notEqual(stopping.armSpread,base.armSpread);
+});
+
+
+test('pursuer chooses between watching, hiding response, noise investigation, and pursuit',()=>{
+ const watch=getPursuerDecision({observed:true,distance:5});
+ const hide=getPursuerDecision({hiding:true,distance:1});
+ const noise=getPursuerDecision({noise:true,distance:5});
+ const rush=getPursuerDecision({moving:true,sprintCount:3,distance:5});
+ const hesitate=getPursuerDecision({moving:false,stopCount:3,distance:5,elapsedMs:2000});
+ const pursue=getPursuerDecision({distance:5});
+ assert.equal(watch.mode,'watch');
+ assert.equal(watch.approachSpeed,0.16);
+ assert.equal(hide.mode,'hide');
+ assert.equal(hide.approachSpeed,0);
+ assert.equal(noise.mode,'investigate');
+ assert.ok(noise.approachSpeed>pursue.approachSpeed);
+ assert.equal(rush.mode,'rush');
+ assert.ok(rush.approachSpeed>pursue.approachSpeed);
+ assert.equal(hesitate.mode,'hesitate');
+ assert.ok(hesitate.approachSpeed<pursue.approachSpeed);
+ assert.equal(pursue.mode,'pursue');
+ assert.equal(pursue.approachSpeed,7.4);
+});
+
+test('pursuer decision safely clamps invalid and extreme player habit values',()=>{
+ const safe=getPursuerDecision({distance:NaN,sprintCount:Infinity,stopCount:-8,elapsedMs:NaN});
+ assert.equal(safe.mode,'pursue');
+ assert.equal(safe.approachSpeed,7.4);
 });

@@ -102,6 +102,41 @@ export type NpcHabitProfile = {
   repeatedInspectionCount?: number;
   repeatedInspectionTarget?: string;
 };
+export type PursuerDecisionInput = {
+  observed?: boolean;
+  hiding?: boolean;
+  moving?: boolean;
+  noise?: boolean;
+  distance?: number;
+  sprintCount?: number;
+  stopCount?: number;
+  elapsedMs?: number;
+};
+export type PursuerDecision = {
+  mode:'hide'|'watch'|'investigate'|'rush'|'hesitate'|'pursue';
+  approachSpeed:number;
+  gaitWeight:number;
+  headIntensity:number;
+};
+
+/** Selects one readable pursuit behavior from the player's current actions. */
+export function getPursuerDecision(input:PursuerDecisionInput={}):PursuerDecision {
+  const finite=(value:number|undefined,fallback=0)=>Number.isFinite(value) ? value! : fallback;
+  const distance=Math.max(0,finite(input.distance,10));
+  const sprints=Math.max(0,Math.min(20,Math.floor(finite(input.sprintCount))));
+  const stops=Math.max(0,Math.min(20,Math.floor(finite(input.stopCount))));
+  const elapsed=Math.max(0,finite(input.elapsedMs));
+  if(input.hiding) return {mode:'hide',approachSpeed:0,gaitWeight:0,headIntensity:0.18};
+  if(input.observed) return {mode:'watch',approachSpeed:0.16,gaitWeight:0.08,headIntensity:0.12};
+  if(input.noise) return {mode:'investigate',approachSpeed:8.6,gaitWeight:1.12,headIntensity:1.2};
+  if(distance<2.15) return {mode:'rush',approachSpeed:8.2,gaitWeight:1.18,headIntensity:1.25};
+  if(sprints>=2 && input.moving) return {mode:'rush',approachSpeed:8.0,gaitWeight:1.1,headIntensity:1.12};
+  if(stops>=2 && !input.moving && elapsed<5200) {
+    return {mode:'hesitate',approachSpeed:5.6,gaitWeight:0.72,headIntensity:0.78};
+  }
+  return {mode:'pursue',approachSpeed:7.4,gaitWeight:1,headIntensity:1};
+}
+
 export type CorridorReaction = {
   x:number;
   z:number;

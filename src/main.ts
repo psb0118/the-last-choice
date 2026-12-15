@@ -10,7 +10,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision } from './campaign';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -1208,8 +1208,17 @@ function tick(time: number) {
         corridorShadowHead.rotation.y = 0.48;
         audio.playTone(58, .38, 0.72, 'triangle');
       }
-      const noiseBoost = time < chaseNoiseBoostUntil && !isObserved ? 1.65 : 0;
-      const approachSpeed = hidingNow ? 0 : isObserved ? 0.16 : 7.4 + noiseBoost;
+      const decision = getPursuerDecision({
+        observed: isObserved,
+        hiding: hidingNow,
+        moving: playerTryingToMove,
+        noise: time < chaseNoiseBoostUntil,
+        distance,
+        sprintCount: npcSprintCount,
+        stopCount: npcStopCount,
+        elapsedMs: time - chaseStartedAt
+      });
+      const approachSpeed = decision.approachSpeed;
       const step = Math.min(distance - 0.72, approachSpeed * dt);
       corridorShadow.position.x += (dx / distance) * step;
       corridorShadow.position.z += (dz / distance) * step;
@@ -1217,7 +1226,7 @@ function tick(time: number) {
       const chasePhase = (time - chaseStartedAt) / 1000;
       const gait = Math.sin(chasePhase * 9.2);
       const oppositeGait = Math.sin(chasePhase * 9.2 + Math.PI);
-      const gaitWeight = isObserved ? 0.08 : 1;
+      const gaitWeight = decision.gaitWeight;
       corridorShadow.position.y = Math.abs(gait) * 0.045 * gaitWeight;
       corridorShadowArms.children.forEach((pivot, index) => {
         pivot.rotation.x = (index === 0 ? gait : oppositeGait) * 0.38 * gaitWeight;
@@ -1229,8 +1238,8 @@ function tick(time: number) {
         chaseHeadSnapDirection *= -1;
         chaseHeadSnapUntil = time + 720 + Math.random() * 680;
       }
-      const headDrift = Math.sin(chasePhase * 2.1) * 0.16;
-      const headSnap = chaseHeadSnapDirection * 0.34;
+      const headDrift = Math.sin(chasePhase * 2.1) * 0.16 * decision.headIntensity;
+      const headSnap = chaseHeadSnapDirection * 0.34 * decision.headIntensity;
       const headTarget = isObserved ? Math.sin(chasePhase * 1.3) * 0.035 : headDrift + headSnap;
       corridorShadowHead.rotation.y = THREE.MathUtils.lerp(
         corridorShadowHead.rotation.y,
