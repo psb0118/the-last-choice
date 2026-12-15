@@ -8,7 +8,7 @@ import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSett
 import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
-import { getGazeBlinkPosition } from './chase';
+import { getGazeBlinkPosition, getPursuerExitReason, hasPursuerHideSucceeded, getPursuerAnimationPose } from './chase';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getAtmosphereFogTarget, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
 import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from './horror.ts';
@@ -1265,7 +1265,13 @@ function tick(time: number) {
     const dx = camera.position.x - corridorShadow.position.x;
     const dz = camera.position.z - corridorShadow.position.z;
     const distance = Math.hypot(dx, dz);
-    if (camera.position.z > -4.65) {
+    const exitReason = getPursuerExitReason({
+      returnedToBedroom: camera.position.z > -4.65,
+      distance,
+      elapsedMs: time - chaseStartedAt,
+      hideStartedAt: chaseHideStartedAt
+    });
+    if (exitReason === 'escaped') {
       chaseActive = false;
       corridorShadow.visible = false;
       corridorShadow.position.y = 0;
@@ -1273,8 +1279,7 @@ function tick(time: number) {
       corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
       corridorShadowHead.rotation.set(0, 0, 0);
       audio.playFootstepEcho(-0.65);
-    } else if (distance < 0.92 || time - chaseStartedAt > 9000
-      || (time - chaseStartedAt > 3600 && chaseHideStartedAt === 0)) {
+    } else if (exitReason === 'caught') {
       chaseActive = false;
       corridorShadow.visible = false;
       corridorShadow.position.y = 0;
@@ -1311,7 +1316,7 @@ function tick(time: number) {
           chaseCounterCuePlayed = true;
           audio.playFootstepEcho(-0.68);
         }
-        if (hidingElapsedMs >= activePursuerHideDurationMs) {
+        if (hasPursuerHideSucceeded(hidingNow, hidingElapsedMs, activePursuerHideDurationMs)) {
           if (!chaseHideRecorded) { chaseHideRecorded = true; recordPursuerHabit('hideSuccessCount'); }
           chaseActive = false;
           corridorShadow.visible = false;
@@ -1355,24 +1360,25 @@ function tick(time: number) {
       corridorShadow.position.x += (dx / distance) * step;
       corridorShadow.position.z += (dz / distance) * step;
       corridorShadow.rotation.y = Math.atan2(dx, dz);
-      const chasePhase = (time - chaseStartedAt) / 1000;
-      const gait = Math.sin(chasePhase * 9.2);
-      const oppositeGait = Math.sin(chasePhase * 9.2 + Math.PI);
-      const gaitWeight = decision.gaitWeight;
-      corridorShadow.position.y = Math.abs(gait) * 0.045 * gaitWeight;
+      const pose = getPursuerAnimationPose(
+        time - chaseStartedAt,
+        decision.gaitWeight,
+        decision.headIntensity,
+        isObserved,
+        chaseHeadSnapDirection
+      );
+      corridorShadow.position.y = pose.bodyBounce;
       corridorShadowArms.children.forEach((pivot, index) => {
-        pivot.rotation.x = (index === 0 ? gait : oppositeGait) * 0.38 * gaitWeight;
+        pivot.rotation.x = pose.armSwing[index];
       });
       corridorShadowLegs.children.forEach((pivot, index) => {
-        pivot.rotation.x = (index === 0 ? oppositeGait : gait) * 0.27 * gaitWeight;
+        pivot.rotation.x = pose.legSwing[index];
       });
       if (time >= chaseHeadSnapUntil) {
         chaseHeadSnapDirection *= -1;
         chaseHeadSnapUntil = time + 720 + Math.random() * 680;
       }
-      const headDrift = Math.sin(chasePhase * 2.1) * 0.16 * decision.headIntensity;
-      const headSnap = chaseHeadSnapDirection * 0.34 * decision.headIntensity;
-      const headTarget = isObserved ? Math.sin(chasePhase * 1.3) * 0.035 : headDrift + headSnap;
+      const headTarget = pose.headTarget;
       corridorShadowHead.rotation.y = THREE.MathUtils.lerp(
         corridorShadowHead.rotation.y,
         headTarget,
@@ -1380,7 +1386,7 @@ function tick(time: number) {
       );
       corridorShadowHead.rotation.z = THREE.MathUtils.lerp(
         corridorShadowHead.rotation.z,
-        isObserved ? 0.025 : Math.sin(chasePhase * 1.7) * 0.13,
+        pose.headTilt,
         Math.min(1, dt * 2.8)
       );
     }
