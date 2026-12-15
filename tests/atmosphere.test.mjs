@@ -25,7 +25,7 @@ test('selective soft shadows are enabled with a low-cost map and dynamic casters
 
 test('first core clue causes an immediate physical corridor shadow event', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /let nextOmenAt = 8000/);
+  assert.match(main, /let nextOmenAt = 45000/);
   assert.match(main, /isFirstCoreInspection/);
   assert.match(main, /firstInspectionOmenPending = true/);
   assert.match(main, /corridorShadow\.position\.set\(-0\.35, 0, -8\.8\)/);
@@ -33,36 +33,29 @@ test('first core clue causes an immediate physical corridor shadow event', async
   assert.match(main, /corridorShadow\.visible = true/);
 });
 
-
-test('the first corridor creak omen plays the matching door creak cue', async () => {
+test('ambient omens use only three restrained cues at a long interval', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);/);
-  assert.match(main, /if \(omenIndex === 0\) \{\s*audio\.playDoorCreak\(-0\.6\);\s*corridorShadow\.position\.set/);
-  assert.match(main, /else if \(omenIndex === 3\) \{\s*audio\.playTone\(180/);
-});
-
-
-test('environmental omens use visible or audible events instead of explanatory subtitles', async () => {
-  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /const omenIndex = Math\.floor\(Math\.random\(\) \* 6\)/);
-  assert.match(main, /audio\.playDoorCreak\(-0\.6\)/);
-  assert.match(main, /corridorShadow\.visible = true/);
+  assert.match(main, /const omenIndex = Math\.floor\(Math\.random\(\) \* 3\)/);
+  assert.match(main, /omenLightUntil = time \+ 900/);
+  assert.match(main, /audio\.playTone\(180, \.58, Math\.random\(\) < \.5 \? -\.8 : \.8, 'sine'\)/);
+  assert.match(main, /audio\.playFootstepEcho\(Math\.random\(\) < \.5 \? -\.82 : \.82\)/);
+  assert.match(main, /nextOmenAt = time \+ 45000 \+ Math\.random\(\) \* 20000/);
+  assert.doesNotMatch(main, /omenIndex === 3|omenIndex === 4|omenIndex === 5/);
   assert.doesNotMatch(main, /showMessage\(omens\[omenIndex\]\)/);
-  assert.doesNotMatch(main, /복도 끝의 그림자가, 네가 움직이기 전에 먼저 움직였다/);
+  assert.doesNotMatch(main, /corridorShadow\.position\.set\(camera\.position\.x/);
+  assert.doesNotMatch(main, /archivePresenceUntil = time \+ 1050/);
 });
 
-test('selected campaign days activate a sprint-escapable corridor pursuit with a daily-progress penalty', async () => {
+test('corridor presence reacts once per day without chasing, and later major events share a cooldown', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /\[4, 7, 9\]\.includes\(state\.day\)/);
-  assert.match(main, /chaseActive = true/);
-  assert.match(main, /const decision = getPursuerDecision\(/);
-  assert.match(main, /const approachSpeed = decision\.approachSpeed/);
-  assert.match(main, /approachSpeed \* dt/);
-  assert.match(main, /camera\.position\.z > -4\.65/);
-  assert.match(main, /state\.dayInspected = \[\]/);
-  assert.match(main, /ui\.glitch\.classList\.add\('active'\)/);
+  assert.match(main, /const MAJOR_EVENT_COOLDOWN_MS = 20000/);
+  assert.match(main, /getCorridorReaction\(/);
+  assert.match(main, /corridorReactionDay !== state\.day/);
+  assert.ok((main.match(/time - lastMajorEventAt >= MAJOR_EVENT_COOLDOWN_MS/g) ?? []).length >= 3);
+  assert.doesNotMatch(main, /chaseActive|getPursuerDecision|getPursuerMemoryResponse|recordPursuerHabit/);
+  assert.doesNotMatch(main, /chasePhase|corridorShadowLegs\.children\.forEach/);
+  assert.doesNotMatch(main, /ui\.glitch/);
 });
-
 
 test('corridor and outside figures use irregular human silhouettes rather than capsule mannequins', async () => {
   const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
@@ -74,79 +67,48 @@ test('corridor and outside figures use irregular human silhouettes rather than c
   assert.match(room, /new THREE\.CylinderGeometry\(\.045, \.078, \.86, 7\)/);
 });
 
-
-test('corridor pursuer has articulated arm and leg gait plus independent irregular head motion', async () => {
-  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+test('corridor false doorway is the only remaining impossible-corridor event', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(room, /corridor-shadow-arms/);
-  assert.match(room, /corridor-shadow-legs/);
-  assert.match(main, /const gait = Math\.sin\(chasePhase \* 9\.2\)/);
-  assert.match(main, /corridorShadowArms\.children\.forEach/);
-  assert.match(main, /corridorShadowLegs\.children\.forEach/);
-  assert.match(main, /const headSnap = chaseHeadSnapDirection \* 0\.34/);
-  assert.match(main, /corridorShadowHead\.rotation\.z = THREE\.MathUtils\.lerp/);
+  assert.match(main, /state\.day >= 5 && falseDoorDay !== state\.day/);
+  assert.match(main, /corridorFalseDoor\.visible = true/);
+  assert.match(main, /falseDoorUntil = time \+ 2200/);
+  assert.match(main, /corridorFalseDoor\.visible = false/);
+  assert.doesNotMatch(main, /corridorLoopUsedDay/);
+  assert.doesNotMatch(main, /camera\.position\.set\(-0\.55, 1\.65, -8\.15\)/);
+  assert.doesNotMatch(main, /camera\.rotation\.y \+= Math\.PI/);
+  assert.doesNotMatch(main, /YOU ARE STILL HERE/);
+  assert.doesNotMatch(main, /document\.title\s*=/);
 });
 
-
-test('the pursuer nearly freezes when watched and approaches faster outside the players view', async () => {
+test('the flashlight stays on without battery, toggle, HUD, or glitch overlays', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /camera\.getWorldDirection\(chaseLookDirection\)/);
-  assert.match(main, /const facingDot = \(chaseLookDirection\.x \* -dx \+ chaseLookDirection\.z \* -dz\) \/ distance/);
-  assert.match(main, /const isObserved = facingDot > 0\.72/);
-  assert.match(main, /const decision = getPursuerDecision\(/);
-  assert.match(main, /const approachSpeed = decision\.approachSpeed/);
-  assert.match(main, /const gaitWeight = decision\.gaitWeight/);
-  assert.match(main, /const headTarget = isObserved \?/);
-});
-
-
-test('flashlight can be toggled with F and its light output follows the toggle state', async () => {
-  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
-  assert.match(main, /event\.code === 'KeyF'/);
-  assert.match(main, /playerLight\.visible = flashlightEnabled/);
-  assert.match(main, /flashlightEnabled \? 1 : 0/);
-  assert.match(ui, /id="flashlight-hud"/);
-});
-
-test('the pursuer can be evaded by staying still, switching off the flashlight, and looking away', async () => {
-  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove/);
-  assert.match(main, /const decision = getPursuerDecision\(/);
-  assert.match(main, /const approachSpeed = decision\.approachSpeed/);
-  assert.match(main, /hidingElapsedMs >= activePursuerHideDurationMs/);
-  assert.match(main, /chaseHideStartedAt === 0/);
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
-  assert.match(ui, /id="glitch"/);
-  assert.match(css, /failure-glitch/);
+  assert.match(main, /playerLight\.visible = true/);
+  assert.match(main, /playerLight\.intensity = THREE\.MathUtils\.lerp\(normalPlayerIntensity, 15 - dayPressure \* 2, blend\)/);
+  assert.doesNotMatch(main, /flashlightEnabled|flashlightBattery|drainFlashlightBattery|rechargeFlashlightBattery/);
+  assert.doesNotMatch(main, /KeyF|KeyR/);
+  assert.doesNotMatch(ui, /flashlight-hud|battery-meter|battery-fill|id="glitch"/);
+  assert.doesNotMatch(css, /flashlight-hud|battery-meter|battery-fill|failure-glitch|#glitch/);
 });
 
-
-test('the corridor folds back on itself after the exit threshold on later days', async () => {
-  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /corridorLoopUsedDay !== state\.day/);
-  assert.match(main, /camera\.position\.set\(-0\.55, 1\.65, -8\.15\)/);
-  assert.match(main, /YOU ARE STILL HERE/);
-});
-
-test('pause screen and browser title carry fourth-wall details', async () => {
+test('pause screen keeps its whisper but the browser tab title is never rewritten', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   assert.match(main, /ui\.pauseWhisper\.textContent/);
   assert.match(ui, /id="pause-whisper"/);
-  assert.match(main, /document\.title = 'THE LAST CHOICE — YOU ARE STILL HERE'/);
+  assert.doesNotMatch(main, /document\.title\s*=/);
+  assert.doesNotMatch(main, /metaTitleUntil/);
 });
 
-test('procedural foley is used for footsteps and manual dynamo charging', async () => {
+test('procedural foley is used for footsteps without manual dynamo charging', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
   assert.match(main, /audio\.playFootstepImpact/);
-  assert.match(main, /audio\.playDynamoCrank/);
+  assert.doesNotMatch(main, /audio\.playDynamoCrank/);
   assert.match(audio, /function playFootstepImpact/);
-  assert.match(audio, /function playDynamoCrank/);
+  assert.doesNotMatch(audio, /function playDynamoCrank/);
 });
-
 
 test('player settings are persistent and control graphics, sensitivity, and field of view', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
@@ -160,22 +122,23 @@ test('player settings are persistent and control graphics, sensitivity, and fiel
   assert.match(ui, /id="settings-fov"/);
 });
 
-
-test('pursuer stores player habits and applies the remembered response on later encounters', async () => {
- const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
- const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
- assert.match(main,/recordPursuerHabit\('sprintCount'\)/);
- assert.match(main,/recordPursuerHabit\('stopCount'\)/);
- assert.match(main,/recordPursuerHabit\('noiseCount'\)/);
- assert.match(main,/recordPursuerHabit\('hideSuccessCount'\)/);
- assert.match(main,/getPursuerMemoryResponse\(state\.pursuerMemory/);
- assert.match(main,/rememberedResponse\.spawnZ/);
- assert.match(main,/activePursuerHideDurationMs/);
- assert.match(main,/npcInspectionHistory\.clear\(\)/);
- assert.match(main,/npcSprintCount = 0/);
- assert.match(state,/pursuerMemory\?: PursuerMemory/);
+test('pursuer memory is gone from saved state and gameplay code', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const state = await readFile(new URL('../src/state.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(main, /pursuerMemory|PursuerMemory|npcSprintCount|npcStopCount|npcInspectionCount|npcInspectionHistory/);
+  assert.doesNotMatch(state, /pursuerMemory|PursuerMemory/);
 });
 
+test('room-return lighting fade is computed in one place and room geometry keeps only positional drift', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  assert.match(main, /const roomReturnLevel = Math\.max\(0, Math\.min\(8, Math\.floor\(state\.roomReturnCount \?\? 0\)\)\)/);
+  assert.match(main, /roomReturnLevel \* 0\.045/);
+  assert.match(main, /roomReturnLevel \* 0\.025/);
+  assert.doesNotMatch(room, /ceilingLight\.intensity/);
+  assert.doesNotMatch(room, /hallwayLight\.intensity/);
+  assert.match(room, /ceilingLight\.position\.x = -2\.5 \+ count \* 0\.018/);
+});
 
 test('room-return ambience shifts gradually in pitch and stereo position with safe bounds', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
@@ -196,17 +159,15 @@ test('room-return ambience shifts gradually in pitch and stereo position with sa
   assert.match(main, /audio\.setRoomReturnLevel\(0\)/);
 });
 
-
-test('distant footsteps only occur after stillness in the bedroom and stop during movement or chase', async () => {
+test('distant footsteps only occur after stillness in the bedroom and stop during movement', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /let nextDistantFootstepAt = 0/);
-  assert.match(main, /if \(actuallyMoved \|\| chaseActive \|\| camera\.position\.z <= -4\.8\)/);
+  assert.match(main, /if \(actuallyMoved \|\| camera\.position\.z <= -4\.8\)/);
   assert.match(main, /nextDistantFootstepAt = time \+ getDistantFootstepDelay\(Math\.random\(\), true\)/);
   assert.match(main, /audio\.playDistantFootsteps\(startPan, endPan\)/);
   assert.match(main, /getDistantFootstepPan\(camera\.position\.x, camera\.position\.z, camera\.rotation\.y, startX, startZ\)/);
   assert.match(main, /nextDistantFootstepAt = 0/);
 });
-
 
 test('distant footsteps shift away when the player looks toward the last sound and pan along a short path', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');

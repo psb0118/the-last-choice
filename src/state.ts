@@ -1,12 +1,6 @@
 export type StoryChoice = 'help' | 'leave' | null;
 export type StoryDecision = 'truth' | 'hide';
 export type StoryEnding = 'truth' | 'escape' | 'stay' | null;
-export type PursuerMemory = {
-  sprintCount: number;
-  stopCount: number;
-  noiseCount: number;
-  hideSuccessCount: number;
-};
 export type StoryState = {
   version: 4;
   choice: StoryChoice;
@@ -20,8 +14,6 @@ export type StoryState = {
   inspectionCounts?: Record<string, number>;
   /** Number of corridor departures followed by returns during the current day. */
   roomReturnCount?: number;
-  /** Long-term behavior profile used by the pursuer on later days. */
-  pursuerMemory?: PursuerMemory;
   truth: boolean;
   ending: StoryEnding;
   day: number;
@@ -36,8 +28,7 @@ export const COMPLETED_RUNS_KEY = 'the-last-choice-completed-runs-v1';
 export const createInitialState = (): StoryState => ({
   version: 4, choice: null, inspected: [], completedRunRecorded: false,
   storyStep: 0, storyChoices: [], storyDialogueHistory: [], truth: false, ending: null,
-  day: 1, dayInspected: [], dailyChoices: [], trust: 0, doubt: 0, morningBriefed: false, roomReturnCount: 0,
-  pursuerMemory: { sprintCount: 0, stopCount: 0, noiseCount: 0, hideSuccessCount: 0 }
+  day: 1, dayInspected: [], dailyChoices: [], trust: 0, doubt: 0, morningBriefed: false, roomReturnCount: 0
 });
 function isValidState(value: unknown): value is StoryState {
   if (!value || typeof value !== 'object') return false;
@@ -50,7 +41,6 @@ function isValidState(value: unknown): value is StoryState {
     && Array.isArray(v.storyChoices) && v.storyChoices.every(item => item === 'truth' || item === 'hide')
     && (v.storyDialogueHistory === undefined || (Array.isArray(v.storyDialogueHistory) && v.storyDialogueHistory.every(item => typeof item === 'string' && /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo|confront-maintenance)$/.test(item))))
     && (v.inspectionCounts === undefined || (!!v.inspectionCounts && typeof v.inspectionCounts === 'object' && !Array.isArray(v.inspectionCounts) && Object.entries(v.inspectionCounts as Record<string, unknown>).every(([key,count]) => key.length > 0 && Number.isInteger(count) && Number(count) >= 0 && Number(count) <= 100)))
-    && (v.pursuerMemory === undefined || (!!v.pursuerMemory && typeof v.pursuerMemory === 'object' && !Array.isArray(v.pursuerMemory) && ['sprintCount','stopCount','noiseCount','hideSuccessCount'].every(key => Number.isInteger((v.pursuerMemory as Record<string, unknown>)[key]) && Number((v.pursuerMemory as Record<string, unknown>)[key]) >= 0 && Number((v.pursuerMemory as Record<string, unknown>)[key]) <= 100)))
     && (v.roomReturnCount === undefined || (Number.isInteger(v.roomReturnCount) && Number(v.roomReturnCount) >= 0 && Number(v.roomReturnCount) <= 8))
     && typeof v.truth === 'boolean'
     && (v.ending === null || v.ending === 'truth' || v.ending === 'escape' || v.ending === 'stay')

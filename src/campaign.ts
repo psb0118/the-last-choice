@@ -97,8 +97,6 @@ export function getDailyRoomEvent(day:number,id:string):string|null {
 }
 
 export type NpcHabitProfile = {
-  sprintCount?: number;
-  stopCount?: number;
   repeatedInspectionCount?: number;
   repeatedInspectionTarget?: string;
 };
@@ -111,97 +109,6 @@ export function getMemoryRoomTraces(counts:Record<string,number>={}):MemoryRoomT
     const safe=Number.isFinite(value) ? Math.max(0,Math.min(100,Math.floor(value))) : 0;
     return safe>=2 ? [{target:id,repetitions:safe}] : [];
   });
-}
-
-export type PursuerMemoryProfile = {
-  sprintCount?:number;
-  stopCount?:number;
-  noiseCount?:number;
-  hideSuccessCount?:number;
-};
-export type PursuerMemoryResponse = {
-  style:'standard'|'interceptor'|'sound-hunter'|'patient'|'observer';
-  spawnZ:number;
-  speedMultiplier:number;
-  noiseMultiplier:number;
-  hideDurationMs:number;
-};
-
-/** Converts saved habits into a visible change in the next encounter. */
-export function getPursuerMemoryResponse(memory:PursuerMemoryProfile={}):PursuerMemoryResponse {
-  const safe=(value:number|undefined)=>Number.isFinite(value) ? Math.max(0,Math.min(100,Math.floor(value!))) : 0;
-  const sprint=safe(memory.sprintCount);
-  const stops=safe(memory.stopCount);
-  const noise=safe(memory.noiseCount);
-  const hides=safe(memory.hideSuccessCount);
-  if(sprint>=2 && sprint>=noise && sprint>=hides) {
-    return {style:'interceptor',spawnZ:-13.15,speedMultiplier:1.08,noiseMultiplier:1,hideDurationMs:1250};
-  }
-  if(noise>=2 && noise>=hides) {
-    return {style:'sound-hunter',spawnZ:-13.75,speedMultiplier:1,noiseMultiplier:1.2,hideDurationMs:1250};
-  }
-  if(hides>=1) {
-    return {style:'patient',spawnZ:-15.0,speedMultiplier:1.04,noiseMultiplier:1,hideDurationMs:1550};
-  }
-  if(stops>=3) {
-    return {style:'observer',spawnZ:-14.7,speedMultiplier:0.98,noiseMultiplier:1,hideDurationMs:1250};
-  }
-  return {style:'standard',spawnZ:-14.25,speedMultiplier:1,noiseMultiplier:1,hideDurationMs:1250};
-}
-
-/** Noise sensitivity scales the chance that a recharge sound attracts attention. */
-export function getPursuerNoiseChance(noiseMultiplier:number=1):number {
-  const safe=Number.isFinite(noiseMultiplier) ? Math.max(0.75,Math.min(1.5,noiseMultiplier)) : 1;
-  return Math.max(0.1,Math.min(0.75,0.28*safe));
-}
-
-/** The patient profile creates one distant sound after the player commits to hiding. */
-export function shouldPlayPursuerCounterCue(style:string,hidingElapsedMs:number):boolean {
-  return style==='patient' && Number.isFinite(hidingElapsedMs) && hidingElapsedMs>=650;
-}
-
-export type PursuerDecisionInput = {
-  observed?: boolean;
-  hiding?: boolean;
-  moving?: boolean;
-  noise?: boolean;
-  distance?: number;
-  sprintCount?: number;
-  stopCount?: number;
-  elapsedMs?: number;
-  speedMultiplier?: number;
-  noiseMultiplier?: number;
-  memoryStyle?: 'standard'|'interceptor'|'sound-hunter'|'patient'|'observer';
-};
-export type PursuerDecision = {
-  mode:'hide'|'watch'|'investigate'|'rush'|'hesitate'|'pursue';
-  approachSpeed:number;
-  gaitWeight:number;
-  headIntensity:number;
-};
-
-/** Selects one readable pursuit behavior from the player's current actions. */
-export function getPursuerDecision(input:PursuerDecisionInput={}):PursuerDecision {
-  const finite=(value:number|undefined,fallback=0)=>Number.isFinite(value) ? value! : fallback;
-  const distance=Math.max(0,finite(input.distance,10));
-  const sprints=Math.max(0,Math.min(20,Math.floor(finite(input.sprintCount))));
-  const stops=Math.max(0,Math.min(20,Math.floor(finite(input.stopCount))));
-  const elapsed=Math.max(0,finite(input.elapsedMs));
-  const speedMultiplier=Math.max(0.75,Math.min(1.3,finite(input.speedMultiplier,1)));
-  const noiseMultiplier=Math.max(0.75,Math.min(1.5,finite(input.noiseMultiplier,1)));
-  if(input.hiding) return {mode:'hide',approachSpeed:0,gaitWeight:0,headIntensity:0.18};
-  if(input.observed) return {mode:'watch',approachSpeed:0.16,gaitWeight:0.08,headIntensity:0.12};
-  if(input.noise) return {mode:'investigate',approachSpeed:8.6*speedMultiplier*noiseMultiplier,gaitWeight:1.12,headIntensity:1.2};
-  // The interceptor profile commits to a rush from farther away; the observer
-  // profile advances slowly while the player is still, keeping its gaze fixed.
-  if(input.memoryStyle==='interceptor' && distance<3.4) return {mode:'rush',approachSpeed:8.5*speedMultiplier,gaitWeight:1.2,headIntensity:1.3};
-  if(input.memoryStyle==='observer' && !input.moving) return {mode:'hesitate',approachSpeed:4.5*speedMultiplier,gaitWeight:0.42,headIntensity:1.3};
-  if(distance<2.15) return {mode:'rush',approachSpeed:8.2*speedMultiplier,gaitWeight:1.18,headIntensity:1.25};
-  if(sprints>=2 && input.moving) return {mode:'rush',approachSpeed:8.0*speedMultiplier,gaitWeight:1.1,headIntensity:1.12};
-  if(stops>=2 && !input.moving && elapsed<5200) {
-    return {mode:'hesitate',approachSpeed:5.6*speedMultiplier,gaitWeight:0.72,headIntensity:0.78};
-  }
-  return {mode:'pursue',approachSpeed:7.4*speedMultiplier,gaitWeight:1,headIntensity:1};
 }
 
 export type CorridorReaction = {
@@ -224,8 +131,6 @@ export function getCorridorReaction(
 ):CorridorReaction|null {
   if(day<2 || day>10) return null;
   const safeCount=(value:number|undefined)=>Number.isFinite(value) ? Math.max(0,Math.min(20,Math.floor(value!))) : 0;
-  const sprints=safeCount(habits.sprintCount);
-  const stops=safeCount(habits.stopCount);
   const repeats=safeCount(habits.repeatedInspectionCount);
   const rushed=dayInspectedCount<2;
   const trusting=trust>doubt;
@@ -249,18 +154,6 @@ export function getCorridorReaction(
     armSpread=0.14;
     durationMs+=450;
     habitLine='같은 흔적을 반복해서 살피는 습관을 기억한 듯, 인물이 그 물건이 있는 쪽으로 몸을 기울였다.';
-  } else if(sprints>=2) {
-    // Frequent sprinting makes the silhouette wait closer to the player's approach.
-    xBase=-0.48; zBase=-8.15; rotationY=0.74; headTurn=-0.54;
-    armSpread=0.22;
-    durationMs+=250;
-    habitLine='서둘러 지나가는 움직임을 기억한 듯, 인물이 복도 가까운 쪽에 서 있었다.';
-  } else if(stops>=2) {
-    // Frequent pauses make the visitor keep its distance and hold a longer stare.
-    xBase=1.42; zBase=-10.55; rotationY=-0.28; headTurn=0.72;
-    armSpread=-0.12;
-    durationMs+=550;
-    habitLine='걸음을 멈추던 순간들을 기억한 듯, 인물이 멀리서 움직이지 않고 서 있었다.';
   }
   const x=xBase+(trusting ? 0.12 : doubtful ? -0.16 : 0);
   const z=zBase+(trusting ? -0.28 : doubtful ? 0.24 : 0);

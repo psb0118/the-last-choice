@@ -16,7 +16,10 @@ function createMemoryFingerprint(scene: THREE.Scene, id: string, position: [numb
   group.name = `memory-trace-${id}`;
   group.position.set(...position);
   group.rotation.set(...rotation);
-  const printMaterial = new THREE.MeshStandardMaterial({ color: 0x514a40, metalness: 0.22, roughness: 0.38, emissive: 0x090806 });
+  const seed = [...id].reduce((sum, character) => sum + character.charCodeAt(0), 0);
+  group.scale.setScalar(0.78 + (seed % 5) * 0.05);
+  group.rotation.z += ((seed % 7) - 3) * 0.12;
+  const printMaterial = new THREE.MeshStandardMaterial({ color: 0x514a40, metalness: 0.22, roughness: 0.38, emissive: 0x090806, transparent: true, opacity: 0.16, depthWrite: false });
   for (const [x,y,radius,angle] of [[0,0,.026,0], [.034,.012,.019,.45], [-.026,.024,.014,-.35]] as const) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(radius,.0028,4,16), printMaterial);
     ring.position.set(x,y,0);
@@ -31,6 +34,8 @@ function getTraceStrength(repetitions: number): number {
   return Math.min(1, 0.45 + (repetitions - 2) * 0.12);
 }
 
+const TRACE_OFFSET_SCALE = 0.7;
+
 function getTraceMap(inspectionCounts: Record<string, number>): Record<string, number> {
   const map: Record<string, number> = {};
   for (const trace of getMemoryRoomTraces(inspectionCounts)) map[trace.target] = trace.repetitions;
@@ -42,7 +47,7 @@ function getDrawerRepetitions(traceMap: Record<string, number>): number {
 }
 
 function getDrawerRestZ(drawerRepetitions: number): number {
-  return drawerRepetitions ? 0.35 - 0.075 * getTraceStrength(drawerRepetitions) : 0.35;
+  return drawerRepetitions ? 0.35 - 0.075 * TRACE_OFFSET_SCALE * getTraceStrength(drawerRepetitions) : 0.35;
 }
 
 /** Closed resting position of the desk drawer, including repeated-inspection traces. */
@@ -71,14 +76,14 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
   if (note) {
     const noteStrength = traceStrength('note');
     note.rotation.z = day >= 7 ? 0.055 : day >= 4 ? 0.025 : 0;
-    note.rotation.x = 0.055*noteStrength;
-    note.position.x = 2.55 + 0.045*noteStrength;
+    note.rotation.x = 0.055*TRACE_OFFSET_SCALE*noteStrength;
+    note.position.x = 2.55 + 0.045*TRACE_OFFSET_SCALE*noteStrength;
   }
   if (archiveFile) {
     const archiveStrength = traceStrength('archive-files');
-    archiveFile.rotation.y = (day >= 6 ? 0.045 : 0) - 0.075*archiveStrength;
-    archiveFile.rotation.z = (day >= 10 ? -0.035 : 0) - 0.03*archiveStrength;
-    archiveFile.position.x = 6.95 + 0.04*archiveStrength;
+    archiveFile.rotation.y = (day >= 6 ? 0.045 : 0) - 0.075*TRACE_OFFSET_SCALE*archiveStrength;
+    archiveFile.rotation.z = (day >= 10 ? -0.035 : 0) - 0.03*TRACE_OFFSET_SCALE*archiveStrength;
+    archiveFile.position.x = 6.95 + 0.04*TRACE_OFFSET_SCALE*archiveStrength;
   }
   if (maintenanceLog) {
     maintenanceLog.rotation.z = day >= 9 ? -0.065 : day >= 4 ? 0.035 : 0;
@@ -92,17 +97,17 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
     if (mark) mark.visible = Boolean(traceMap[id]);
   }
   const mirrorStrength = traceStrength('mirror');
-  if (mirrorFrame) { mirrorFrame.rotation.y = -0.018*mirrorStrength; mirrorFrame.position.x = 2.55 + 0.035*mirrorStrength; }
-  if (mirror) { mirror.rotation.y = -0.012*mirrorStrength; mirror.position.x = 2.55 + 0.035*mirrorStrength; }
+  if (mirrorFrame) { mirrorFrame.rotation.y = -0.018*TRACE_OFFSET_SCALE*mirrorStrength; mirrorFrame.position.x = 2.55 + 0.035*TRACE_OFFSET_SCALE*mirrorStrength; }
+  if (mirror) { mirror.rotation.y = -0.012*TRACE_OFFSET_SCALE*mirrorStrength; mirror.position.x = 2.55 + 0.035*TRACE_OFFSET_SCALE*mirrorStrength; }
   if (deskDrawer) {
     const drawerRepetitions = getDrawerRepetitions(traceMap);
     deskDrawer.position.z = getDrawerRestZ(drawerRepetitions);
-    deskDrawer.rotation.x = drawerRepetitions ? 0.018 * getTraceStrength(drawerRepetitions) : 0;
+    deskDrawer.rotation.x = drawerRepetitions ? 0.018 * TRACE_OFFSET_SCALE * getTraceStrength(drawerRepetitions) : 0;
   }
   // The photo also receives a choice-driven tilt in applyChoiceRoomChanges, so keep both offsets.
-  if (photoFrame) photoFrame.rotation.z = (day >= 8 ? -0.035 : 0) - 0.022 * traceStrength('photo');
+  if (photoFrame) photoFrame.rotation.z = (day >= 8 ? -0.035 : 0) - 0.022 * TRACE_OFFSET_SCALE * traceStrength('photo');
   const clock = scene.getObjectByName('clock');
-  if (clock) clock.rotation.z = 0.012 * traceStrength('clock');
+  if (clock) clock.rotation.z = 0.012 * TRACE_OFFSET_SCALE * traceStrength('clock');
 }
 
 
@@ -119,7 +124,7 @@ export function applyChoiceRoomChanges(scene: THREE.Scene, day: number, dailyCho
   const archiveFile = scene.getObjectByName('archive-files');
   const inspectionCounts = (scene.userData.inspectionCounts ?? {}) as Record<string, number>;
   const photoRepetitions = getTraceMap(inspectionCounts).photo ?? 0;
-  const photoTraceTilt = photoRepetitions ? -0.022 * getTraceStrength(photoRepetitions) : 0;
+  const photoTraceTilt = photoRepetitions ? -0.022 * TRACE_OFFSET_SCALE * getTraceStrength(photoRepetitions) : 0;
   if (photo) photo.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018 + photoTraceTilt;
   if (photoImage) photoImage.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018;
   if (paperA) paperA.position.x = 1.25 + leaning * 0.12;
@@ -152,10 +157,7 @@ export function applyRoomReturnChanges(scene: THREE.Scene, returnCount: number, 
   if (ceilingLight) {
     ceilingLight.position.x = -2.5 + count * 0.018;
     ceilingLight.position.z = -1.1 - count * 0.012;
-    ceilingLight.intensity = 4.0 - count * 0.045;
   }
-  const hallwayLight = scene.getObjectByName('hallway-light') as THREE.PointLight | null;
-  if (hallwayLight) hallwayLight.intensity = 3.2 - count * 0.025;
 
   const chair = scene.getObjectByName('desk-chair-memory-group');
   if (chair) chair.rotation.y = count * 0.012;
@@ -620,7 +622,7 @@ pointLight(0x8791a8, 1.45, [4.9, 2.5, -10], 6.5);
 pointLight(0xa5b3c8, 1.25, [10.4, 2.65, -11.8], 5.2);
 void knob;
 
-// Barely visible skin-oil marks are revealed by the player's flashlight on close inspection.
+// Faint oil marks on repeatedly inspected items become clearer under the player's flashlight.
 createMemoryFingerprint(scene, 'mirror', [2.55, 1.62, -3.724]);
 createMemoryFingerprint(scene, 'desk-drawer', [2.55, .68, .054]);
 createMemoryFingerprint(scene, 'drawer-paper', [2.55, .817, .34], [-Math.PI/2, 0, 0]);

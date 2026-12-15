@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
-import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getMemoryRoomTraces, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from '../src/campaign.ts';
+import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getMemoryRoomTraces, getUnobservedPropDriftProgress } from '../src/campaign.ts';
 
 test('campaign contains ten distinct daily missions',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
@@ -243,101 +243,8 @@ test('NPC behavior changes after sustained gaze and recorded archive discoveries
  assert.equal(shouldMaintainNpcGaze(false,700),true);
  assert.equal(shouldMaintainNpcGaze(false,1050),false);
  assert.equal(shouldMaintainNpcGaze(false,-1),false);
- const {getNpcProximityBehavior}=await import('../src/story.ts');
- assert.deepEqual(getNpcProximityBehavior(2.8,false),{retreating:true,retreatDistance:0.78});
- assert.deepEqual(getNpcProximityBehavior(3.7,true),{retreating:true,retreatDistance:0.78});
- assert.deepEqual(getNpcProximityBehavior(4.2,true),{retreating:false,retreatDistance:0});
-});
+ });
 
-test('NPC proximity reaction uses hysteresis and eases back after the player leaves', async () => {
- const {getNpcProximityBehavior}=await import('../src/story.ts');
- assert.equal(getNpcProximityBehavior(3.1,false).retreating,true);
- assert.equal(getNpcProximityBehavior(3.7,true).retreating,true);
- assert.equal(getNpcProximityBehavior(4.2,true).retreating,false);
- assert.equal(getNpcProximityBehavior(Number.NaN,false).retreating,false);
-});
-
-
-test('NPC tracking turns body, torso, and head toward a nearby player with distance falloff', async () => {
- const {getNpcTrackingPose}=await import('../src/story.ts');
- const centered=getNpcTrackingPose(0,4,4);
- assert.ok(Math.abs(centered.bodyYaw) < 0.001);
- assert.ok(centered.influence > 0);
- const left=getNpcTrackingPose(-3,3,4.24);
- const right=getNpcTrackingPose(3,3,4.24);
- assert.ok(left.bodyYaw < 0);
- assert.ok(right.bodyYaw > 0);
- assert.ok(Math.abs(left.bodyYaw) <= 0.82);
- assert.ok(Math.abs(left.torsoYaw) < Math.abs(left.bodyYaw));
- assert.ok(Math.abs(left.headYaw) < 0.32);
- const far=getNpcTrackingPose(3,10,10.44);
- assert.equal(far.influence,0);
- assert.equal(far.bodyYaw,0);
- const invalid=getNpcTrackingPose(Number.NaN,0,2);
- assert.equal(invalid.influence,0);
- const {readFile}=await import('node:fs/promises');
- const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
- assert.match(source,/outsideFigure\.rotation\.y = THREE\.MathUtils\.lerp/);
- assert.match(source,/figureBody\.rotation\.y = THREE\.MathUtils\.lerp/);
- assert.match(source,/figureArms\.rotation\.y = THREE\.MathUtils\.lerp/);
-});
-
-
-test('NPC briefly remembers the last visible bearing when the player circles behind', async () => {
- const {getNpcRememberedTrackingPose}=await import('../src/story.ts');
- const visible=getNpcRememberedTrackingPose(2,4,4.47,0,0,0);
- assert.equal(visible.remembering,false);
- assert.ok(visible.memoryYaw>0);
- const behind=getNpcRememberedTrackingPose(0,-4,4,0,visible.memoryYaw,500);
- assert.equal(behind.remembering,true);
- assert.equal(behind.memoryYaw,visible.memoryYaw);
- assert.ok(behind.bodyYaw>0);
- const expired=getNpcRememberedTrackingPose(0,-4,4,0,visible.memoryYaw,1600);
- assert.equal(expired.remembering,false);
- assert.equal(expired.bodyYaw,0);
- const far=getNpcRememberedTrackingPose(0,-12,12,0,visible.memoryYaw,500);
- assert.equal(far.remembering,false);
- assert.equal(far.bodyYaw,0);
- const {readFile}=await import('node:fs/promises');
- const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
- assert.match(source,/npcLastKnownWorldYaw/);
- assert.match(source,/time - npcLastKnownAt/);
-});
-
-
-test('NPC reacts differently to sprinting, sudden stops, and repeated inspection', async () => {
- const {getNpcActionReaction}=await import('../src/story.ts');
- const sprint=getNpcActionReaction(true,false,false,0);
- assert.ok(sprint.bodyTilt>0);
- assert.ok(sprint.distanceOffset>0);
- const stop=getNpcActionReaction(false,true,false,0);
- assert.ok(stop.headTilt>0);
- assert.equal(stop.distanceOffset,0);
- const inspect=getNpcActionReaction(false,false,true,1);
- const repeated=getNpcActionReaction(false,false,true,4);
- assert.ok(inspect.headTilt<0);
- assert.ok(repeated.distanceOffset>inspect.distanceOffset);
- assert.ok(Math.abs(repeated.armTilt)>Math.abs(inspect.armTilt));
- const neutral=getNpcActionReaction(false,false,false,0);
- assert.deepEqual(neutral,{bodyTilt:0,armTilt:0,headTilt:0,distanceOffset:0});
-});
-
-
-test('NPC final conversation recalls the player\'s observed movement and inspection habits', async () => {
-  const {getNpcActionMemory}=await import('../src/story.ts');
-  assert.match(getNpcActionMemory(3,0,0).actionLine,/서둘러 지나갈/);
-  assert.match(getNpcActionMemory(0,3,0).actionLine,/갑자기 멈추곤/);
-  assert.match(getNpcActionMemory(0,0,8).actionLine,/빠짐없이 살폈어/);
-  assert.match(getNpcActionMemory(0,0,3,3).actionLine,/몇 번이고 다시 확인/);
-  assert.match(getNpcActionMemory(0,0,3).actionLine,/꼼꼼히 살폈어/);
-  assert.match(getNpcActionMemory(0,0,0).actionLine,/천천히 주변/);
-  const {readFile}=await import('node:fs/promises');
-  const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
-  assert.match(source,/npcSprintCount \+= 1/);
-  assert.match(source,/npcStopCount \+= 1/);
-  assert.match(source,/npcInspectionCount \+= 1/);
-  assert.match(source,/actionMemory\.actionLine/);
-});
 
 
 test('final NPC dialogue and option labels branch from earlier player choices and collected evidence', async () => {
@@ -362,26 +269,6 @@ test('final NPC dialogue and option labels branch from earlier player choices an
 });
 
 
-test('NPC conversation remembers the previous answer and recognizes repeated choice patterns', async () => {
- const {getNpcConversationMemory}=await import('../src/story.ts');
- assert.match(getNpcConversationMemory(['0:truth'],1).line,/누구인지부터/);
- assert.match(getNpcConversationMemory(['0:trust'],1).line,/믿어도 되냐고/);
- assert.match(getNpcConversationMemory(['0:doubt'],1).line,/거울 속의 나냐고/);
- assert.match(getNpcConversationMemory(['0:truth','1:truth'],2).line,/기록을 직접 확인/);
- assert.match(getNpcConversationMemory(['0:truth','1:truth'],2).patternLine,/두 번 모두 사실/);
- assert.match(getNpcConversationMemory(['0:trust','1:trust'],2).patternLine,/두 번 모두 내게 답/);
- assert.match(getNpcConversationMemory(['0:doubt','1:doubt'],2).patternLine,/두 번 모두 한 걸음/);
- assert.equal(getNpcConversationMemory([],0).line,'');
- const {readFile}=await import('node:fs/promises');
- const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
- const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
- assert.match(main,/getNpcConversationMemory\(state\.storyDialogueHistory \?\? \[\], step\)/);
- assert.match(main,/state\.storyDialogueHistory\.push/);
- assert.match(main,/state\.storyDialogueHistory = \[\]/);
- assert.match(state,/storyDialogueHistory\?: string\[\]/);
- assert.match(state,/v\.storyDialogueHistory === undefined/);
-});
-
 
 test('NPC notices consistency or contradiction between daily choices and dialogue', async () => {
  const {getNpcConsistencyMemory}=await import('../src/story.ts');
@@ -405,50 +292,47 @@ test('NPC notices consistency or contradiction between daily choices and dialogu
  assert.equal(getNpcConsistencyMemory([],[],0).pattern,'none');
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
- assert.match(main,/getNpcConsistencyMemory\(state\.dailyChoices, state\.storyDialogueHistory \?\? \[\], step\)/);
- assert.match(main,/if \(consistencyMemory\.line\)/);
+ assert.match(main,/getNpcConsistencyMemory\(state\.dailyChoices, history, step\)/);
+ assert.match(main,/consistencyMemory\.line/);
 });
 
 
-test('NPC verifies an explicit evidence claim against actual inspected records', async () => {
- const {getNpcClaimMemory}=await import('../src/story.ts');
- const falseClaim=getNpcClaimMemory(['photo','clock'],['1:claim-files'],2);
- assert.equal(falseClaim.verdict,'contradicted');
- assert.match(falseClaim.line,/조사 기록에는 그 흔적이 없어/);
- assert.match(falseClaim.line,/단정하진 않겠어/);
- const trueClaim=getNpcClaimMemory(['photo','archive-files'],['1:claim-files'],2);
- assert.equal(trueClaim.verdict,'verified');
- assert.match(trueClaim.line,/네 말을 믿을게/);
- assert.equal(getNpcClaimMemory(['archive-files'],[],2).verdict,'none');
- assert.equal(getNpcClaimMemory([],['1:claim-files'],1).verdict,'none');
+test('final dialogue reuses reply memory for evidence claims instead of a second claim block', async () => {
+ const {getNpcReplyMemory}=await import('../src/story.ts');
+ const falseClaim=getNpcReplyMemory(['1:claim-files'],0,0,[],['photo','clock'],2);
+ assert.match(falseClaim.line,/아직 네 조사 기록에 없어/);
+ const trueClaim=getNpcReplyMemory(['1:claim-files'],0,0,[],['photo','archive-files'],2);
+ assert.match(trueClaim.line,/사실이야/);
+ assert.equal(getNpcReplyMemory([],0,0,[],[],1).line,'');
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const story=await readFile(new URL('../src/story.ts',import.meta.url),'utf8');
  const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
- assert.match(main,/getNpcClaimMemory\(state\.inspected, state\.storyDialogueHistory \?\? \[\], step\)/);
+ assert.match(main,/claimLine = lastChoice === 'claim-files' \|\| lastChoice === 'claim-first-photo' \? replyMemory\.line : ''/);
  assert.match(main,/kind:'claim-files'/);
- assert.match(main,/if \(claimMemory\.line\)/);
  assert.match(state,/claim-files/);
+ assert.doesNotMatch(story,/export (type|function) getNpcClaimMemory|export type NpcClaimMemory/);
+ assert.doesNotMatch(main,/getNpcClaimMemory|claimMemory/);
 });
 
 
-test('NPC checks the claimed first clue against the real inspection order', async () => {
- const {getNpcOrderMemory}=await import('../src/story.ts');
- const correct=getNpcOrderMemory(['photo','clock','note'],['1:claim-first-photo'],2);
- assert.equal(correct.verdict,'verified');
- assert.match(correct.line,/처음 살펴본 건 사진/);
- const incorrect=getNpcOrderMemory(['clock','photo','note'],['1:claim-first-photo'],2);
- assert.equal(incorrect.verdict,'contradicted');
+test('NPC checks the claimed first clue through reply memory against the real inspection order', async () => {
+ const {getNpcReplyMemory}=await import('../src/story.ts');
+ const correct=getNpcReplyMemory(['1:claim-first-photo'],0,0,[],['photo','clock'],2);
+ assert.match(correct.line,/사진이 처음이었지/);
+ const incorrect=getNpcReplyMemory(['1:claim-first-photo'],0,0,[],['clock','photo'],2);
  assert.match(incorrect.line,/시계/);
- assert.match(incorrect.line,/기억과 실제 순서가 다른/);
- assert.equal(getNpcOrderMemory([],['1:claim-first-photo'],2).verdict,'contradicted');
- assert.equal(getNpcOrderMemory(['photo'],[],2).verdict,'none');
- assert.equal(getNpcOrderMemory(['photo'],['1:claim-first-photo'],1).verdict,'none');
+ assert.match(incorrect.line,/기록은 그대로 남아/);
+ assert.equal(getNpcReplyMemory([],0,0,[],[],1).line,'');
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const story=await readFile(new URL('../src/story.ts',import.meta.url),'utf8');
  const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
- assert.match(main,/getNpcOrderMemory\(state\.inspected, state\.storyDialogueHistory \?\? \[\], step\)/);
+ assert.match(main,/claimLine = lastChoice === 'claim-files' \|\| lastChoice === 'claim-first-photo' \? replyMemory\.line : ''/);
  assert.match(main,/kind:'claim-first-photo'/);
  assert.match(state,/claim-first-photo/);
+ assert.doesNotMatch(story,/export (type|function) getNpcOrderMemory|export type NpcOrderMemory/);
+ assert.doesNotMatch(main,/getNpcOrderMemory|orderMemory/);
 });
 
 
@@ -472,7 +356,7 @@ test('NPC remembers repeatedly inspected objects and carefully qualifies unexami
  const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
  assert.match(main,/state\.inspectionCounts\[target\.id\] = Math\.min\(100/);
  assert.match(main,/getNpcHabitMemory\(state\.inspectionCounts \?\? \{\}, state\.inspected\)/);
- assert.match(main,/step === 1 && habitMemory\.line/);
+ assert.match(main,/step === 1 \? habitMemory\.line : ''/);
  assert.match(state,/inspectionCounts\?: Record<string, number>/);
  assert.match(state,/v\.inspectionCounts === undefined/);
 });
@@ -561,8 +445,9 @@ test('NPC reply content and length adapt to the previous answer, evidence, and r
  assert.equal(getNpcReplyMemory(['0:truth'],0,0,[],[],0).tone,'none');
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
- assert.match(main,/getNpcReplyMemory\(state\.storyDialogueHistory/);
- assert.match(main,/if \(replyMemory\.line\) body \+=/);
+ assert.match(main,/getNpcReplyMemory\(history, state\.trust, state\.doubt, state\.dailyChoices, state\.inspected, step\)/);
+ assert.match(main,/claimLine = lastChoice === 'claim-files' \|\| lastChoice === 'claim-first-photo' \? replyMemory\.line : ''/);
+ assert.match(main,/!claimLine \? replyMemory\.line : ''/);
 });
 
 
@@ -585,9 +470,10 @@ test('NPC avoids repeating the same answer when the player repeats a dialogue ch
  assert.equal(getNpcRepetitionMemory(['0:trust','1:trust'],1,[]).line,'');
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
- assert.match(main,/getNpcRepetitionMemory\(state\.storyDialogueHistory \?\? \[\], step, state\.inspected\)/);
- assert.match(main,/if \(repetitionMemory\.line\) body \+=/);
- assert.match(main,/conversationMemory\.patternLine && !repetitionMemory\.line/);
+ assert.match(main,/getNpcRepetitionMemory\(history, step, state\.inspected\)/);
+ assert.match(main,/\|\| repetitionMemory\.line/);
+ assert.match(main,/state\.storyDialogueHistory\.push/);
+ assert.doesNotMatch(main,/getNpcConversationMemory|conversationMemory/);
 });
 
 
@@ -611,7 +497,7 @@ test('NPC remembers the previous playthrough ending and compares current progres
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcPreviousRunMemory\(getEndingHistory\(\), getCompletedRuns\(\), step/);
- assert.match(main,/if \(previousRunMemory\.line\) body \+=/);
+ assert.match(main,/const memoryLine = previousRunMemory\.line/);
 });
 
 
@@ -692,43 +578,15 @@ test('optional archive and maintenance investigations exist without changing the
 });
 
 
-test('corridor NPC changes its position and posture to match observed player habits',()=>{
+test('corridor NPC changes its position and posture after repeated inspections',()=>{
  const base=getCorridorReaction(5,3);
  const repeated=getCorridorReaction(5,3,0,0,false,{repeatedInspectionCount:3,repeatedInspectionTarget:'desk-drawer'});
- const sprinting=getCorridorReaction(5,3,0,0,false,{sprintCount:3});
- const stopping=getCorridorReaction(5,3,0,0,false,{stopCount:3});
- assert.ok(base && repeated && sprinting && stopping);
+ assert.ok(base && repeated);
  assert.notEqual(repeated.x,base.x);
  assert.notEqual(repeated.headTurn,base.headTurn);
  assert.ok(repeated.durationMs>base.durationMs);
- assert.ok(sprinting.z>base.z);
- assert.notEqual(sprinting.rotationY,base.rotationY);
- assert.ok(stopping.z<base.z);
- assert.ok(stopping.durationMs>base.durationMs);
- assert.notEqual(stopping.armSpread,base.armSpread);
 });
 
-
-test('pursuer chooses between watching, hiding response, noise investigation, and pursuit',()=>{
- const watch=getPursuerDecision({observed:true,distance:5});
- const hide=getPursuerDecision({hiding:true,distance:1});
- const noise=getPursuerDecision({noise:true,distance:5});
- const rush=getPursuerDecision({moving:true,sprintCount:3,distance:5});
- const hesitate=getPursuerDecision({moving:false,stopCount:3,distance:5,elapsedMs:2000});
- const pursue=getPursuerDecision({distance:5});
- assert.equal(watch.mode,'watch');
- assert.equal(watch.approachSpeed,0.16);
- assert.equal(hide.mode,'hide');
- assert.equal(hide.approachSpeed,0);
- assert.equal(noise.mode,'investigate');
- assert.ok(noise.approachSpeed>pursue.approachSpeed);
- assert.equal(rush.mode,'rush');
- assert.ok(rush.approachSpeed>pursue.approachSpeed);
- assert.equal(hesitate.mode,'hesitate');
- assert.ok(hesitate.approachSpeed<pursue.approachSpeed);
- assert.equal(pursue.mode,'pursue');
- assert.equal(pursue.approachSpeed,7.4);
-});
 
 test('every prop inspected at least twice gets its own persistent room trace',()=>{
  assert.deepEqual(getMemoryRoomTraces({photo:2,note:3,'archive-files':4,mirror:1,clock:Infinity}),[
@@ -741,63 +599,6 @@ test('every prop inspected at least twice gets its own persistent room trace',()
   {target:'drawer-paper',repetitions:2},
  ]);
  assert.deepEqual(getMemoryRoomTraces({photo:1,note:-3,clock:0}),[]);
-});
-
-test('remembered sound sensitivity scales recharge attraction chance safely',()=>{
- assert.equal(getPursuerNoiseChance(1),0.28);
- assert.ok(getPursuerNoiseChance(1.2)>getPursuerNoiseChance(1));
- assert.equal(getPursuerNoiseChance(Infinity),0.28);
- assert.ok(Math.abs(getPursuerNoiseChance(100)-0.42)<1e-9);
-});
-
-test('patient pursuer plays one counter-cue only after a sustained hide',()=>{
- assert.equal(shouldPlayPursuerCounterCue('patient',649),false);
- assert.equal(shouldPlayPursuerCounterCue('patient',650),true);
- assert.equal(shouldPlayPursuerCounterCue('standard',900),false);
- assert.equal(shouldPlayPursuerCounterCue('observer',900),false);
-});
-
-test('remembered interceptor and observer profiles change pursuit decisions',()=>{
- const interceptor=getPursuerDecision({distance:3,memoryStyle:'interceptor'});
- const standard=getPursuerDecision({distance:3,memoryStyle:'standard'});
- const observer=getPursuerDecision({distance:5,moving:false,memoryStyle:'observer'});
- const ordinary=getPursuerDecision({distance:5,moving:false,memoryStyle:'standard'});
- assert.equal(interceptor.mode,'rush');
- assert.ok(interceptor.approachSpeed>standard.approachSpeed);
- assert.equal(observer.mode,'hesitate');
- assert.ok(observer.approachSpeed<ordinary.approachSpeed);
- assert.ok(observer.headIntensity>ordinary.headIntensity);
-});
-
-test('pursuer decision safely clamps invalid and extreme player habit values',()=>{
- const safe=getPursuerDecision({distance:NaN,sprintCount:Infinity,stopCount:-8,elapsedMs:NaN});
- assert.equal(safe.mode,'pursue');
- assert.equal(safe.approachSpeed,7.4);
-});
-
-
-test('pursuer remembers player habits and changes the next encounter profile',()=>{
- const standard=getPursuerMemoryResponse();
- const sprinter=getPursuerMemoryResponse({sprintCount:4});
- const noisy=getPursuerMemoryResponse({noiseCount:3});
- const hider=getPursuerMemoryResponse({hideSuccessCount:1});
- const watcher=getPursuerMemoryResponse({stopCount:4});
- assert.equal(standard.style,'standard');
- assert.equal(sprinter.style,'interceptor');
- assert.ok(sprinter.spawnZ>standard.spawnZ);
- assert.ok(sprinter.speedMultiplier>standard.speedMultiplier);
- assert.equal(noisy.style,'sound-hunter');
- assert.ok(noisy.noiseMultiplier>1);
- assert.equal(hider.style,'patient');
- assert.ok(hider.hideDurationMs>standard.hideDurationMs);
- assert.ok(hider.spawnZ<standard.spawnZ);
- assert.equal(watcher.style,'observer');
-});
-
-test('pursuer memory response clamps malformed saved values',()=>{
- const safe=getPursuerMemoryResponse({sprintCount:Infinity,noiseCount:-5,hideSuccessCount:NaN});
- assert.equal(safe.style,'standard');
- assert.equal(safe.spawnZ,-14.25);
 });
 
 
@@ -827,9 +628,27 @@ test('room return state is saved, bounded, and reset for a new day', async()=>{
  assert.match(roomSource,/paper\.position\.z = 0\.72 - leaning \* 0\.1 \+ count \* 0\.015/);
  assert.match(roomSource,/adapter\.position\.x = -2\.98 \+ count \* 0\.012/);
  assert.match(roomSource,/ceilingLight\.position\.x = -2\.5 \+ count \* 0\.018/);
- assert.match(roomSource,/ceilingLight\.intensity = 4\.0 - count \* 0\.045/);
- assert.match(roomSource,/hallwayLight\.intensity = 3\.2 - count \* 0\.025/);
+ assert.doesNotMatch(roomSource,/ceilingLight\.intensity/);
+ assert.doesNotMatch(roomSource,/hallwayLight\.intensity/);
+ assert.match(mainSource,/const roomReturnLevel = Math\.max\(0, Math\.min\(8, Math\.floor\(state\.roomReturnCount \?\? 0\)\)\)/);
+ assert.match(mainSource,/roomReturnLevel \* 0\.045/);
+ assert.match(mainSource,/roomReturnLevel \* 0\.025/);
  assert.match(roomSource,/chair\.rotation\.y = count \* 0\.012/);
  assert.match(roomSource,/desk-chair-memory-group/);
  assert.match(roomSource,/desk-chair-side-brace-b/);
+});
+
+test('final conversation shows one branch and at most two deduplicated memory lines', async()=>{
+ const { readFile } = await import('node:fs/promises');
+ const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const story = await readFile(new URL('../src/story.ts', import.meta.url), 'utf8');
+ const campaignSource = await readFile(new URL('../src/campaign.ts', import.meta.url), 'utf8');
+ assert.match(main, /body \+= `\\n\\n\$\{dialogueBranch\.line\}`/);
+ assert.match(main, /const memoryLines = \[\.\.\.new Set\(\[coreMemoryLine, claimLine, memoryLine\]\.filter\(Boolean\)\)\]\.slice\(0, 2\)/);
+ assert.match(main, /for \(const line of memoryLines\) body \+=/);
+ assert.doesNotMatch(main, /getNpcClaimMemory|getNpcOrderMemory|getNpcConversationMemory|getNpcActionMemory/);
+ for (const name of ['getNpcProximityBehavior', 'getNpcTrackingPose', 'getNpcRememberedTrackingPose', 'getNpcActionReaction', 'getNpcActionMemory', 'getNpcConversationMemory', 'getNpcClaimMemory', 'getNpcOrderMemory']) {
+  assert.doesNotMatch(story, new RegExp(`export function ${name}`), `${name} should be removed`);
+ }
+ assert.doesNotMatch(campaignSource, /PursuerMemoryProfile|getPursuerDecision|getPursuerNoiseChance|shouldPlayPursuerCounterCue/);
 });

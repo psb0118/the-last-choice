@@ -46,7 +46,8 @@ test('NPC connects maintenance records only after the player inspects them', asy
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /getNpcMaintenanceMemory\(state\.inspected\)/);
-  assert.match(main, /step === 2 && maintenanceMemory\.line/);
+  assert.doesNotMatch(main, /step === 2 && maintenanceMemory\.line/);
+  assert.match(main, /maintenanceMemory\.discovered === 'both'/);
 });
 
 
@@ -121,8 +122,15 @@ test('ending applies the evidence-based final scene profile to the NPC and room'
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /getFinalSceneProfile\(state\.inspected, state\.storyDialogueHistory \?\? \[\]\)/);
-  assert.match(main, /outsideFigure\.position\.x = outsideFigureStartX \+ finalScene\.xOffset/);
-  assert.match(main, /figureHead\.rotation\.y = finalScene\.headYaw/);
+  assert.match(main, /let endingFigureX = outsideFigureStartX/);
+  assert.match(main, /endingFigureX=2\.5; endingFigureZ=outsideFigureStartZ-0\.7/);
+  assert.match(main, /endingFigureX=1\.05; endingFigureZ=outsideFigureStartZ\+0\.35/);
+  assert.match(main, /endingHeadYaw=Math\.PI\*\.45/);
+  assert.match(main, /outsideFigure\.position\.x = endingFigureX \+ finalScene\.xOffset/);
+  assert.match(main, /outsideFigure\.position\.z = endingFigureZ \+ finalScene\.zOffset/);
+  assert.match(main, /figureHead\.rotation\.y = endingHeadYaw \+ finalScene\.headYaw/);
+  assert.doesNotMatch(main, /outsideFigure\.position\.x = outsideFigureStartX \+ finalScene\.xOffset/);
+  assert.doesNotMatch(main, /figureHead\.rotation\.y = 0;\s*\} else if\(ending==='stay'\)\{[\s\S]{0,900}figureHead\.rotation\.y = finalScene\.headYaw/);
   assert.match(main, /마지막 장면/);
 });
 

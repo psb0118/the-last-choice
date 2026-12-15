@@ -197,23 +197,6 @@ export function createGameAudio() {
     } catch { /* Audio is optional. */ }
   }
 
-  function playDynamoCrank(): void {
-    if (!enabled || !context) return;
-    try {
-      const now = context.currentTime;
-      const length = Math.floor(context.sampleRate * 0.19);
-      const buffer = context.createBuffer(1, length, context.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(Math.max(0, Math.sin((i / length) * Math.PI * 5)), 2) * 0.38;
-      const source = context.createBufferSource(); source.buffer = buffer;
-      const filter = context.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.setValueAtTime(520, now); filter.Q.setValueAtTime(0.8, now);
-      const gain = context.createGain(); gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(0.014, now + 0.012); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
-      source.connect(filter); filter.connect(gain); gain.connect(context.destination);
-      source.start(now); source.stop(now + 0.2);
-      source.addEventListener('ended', () => { source.disconnect(); filter.disconnect(); gain.disconnect(); }, { once: true });
-    } catch { /* Audio is optional. */ }
-  }
-
   function playDoorCreak(pan = -0.75): void {
     if (!enabled || !context) return;
     try {
@@ -313,7 +296,7 @@ export function createGameAudio() {
     }
   }
   return {
-    resumeFromGesture, startAmbient, setAmbientEnabled, setRoomReturnLevel, playFootstepEcho, playDistantFootsteps, playFootstepImpact, playDynamoCrank, playDoorCreak, playWhisperCue, playTick, playTone,
+    resumeFromGesture, startAmbient, setAmbientEnabled, setRoomReturnLevel, playFootstepEcho, playDistantFootsteps, playFootstepImpact, playDoorCreak, playWhisperCue, playTick, playTone,
     setEnabled: (value: boolean) => { enabled = value; },
     getEnabled: () => enabled,
     getAmbientEnabled: () => ambientEnabled

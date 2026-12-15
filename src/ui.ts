@@ -16,7 +16,7 @@ export function mountGameUI(app: HTMLElement, debugMarkup: string): void {
   app.innerHTML = `
   <div id="game">
     <div id="vignette"></div>
-    <div id="topline"><span>THE LAST CHOICE</span><span id="day-hud">DAY 01 / 10</span></div><div id="mission-hud">오늘의 임무를 확인하라</div><div id="flashlight-hud">F · 손전등 ON · 100%</div><div id="battery-meter"><span id="battery-fill"></span></div><div id="glitch" aria-hidden="true"></div>
+    <div id="topline"><span>THE LAST CHOICE</span><span id="day-hud">DAY 01 / 10</span></div><div id="mission-hud">오늘의 임무를 확인하라</div>
     <div id="crosshair"></div>
     <div id="prompt"></div>
     <div id="message" aria-live="polite"></div>
@@ -25,9 +25,9 @@ export function mountGameUI(app: HTMLElement, debugMarkup: string): void {
       <p class="eyebrow">A PSYCHOLOGICAL HORROR EXPERIENCE</p>
       <h1>THE LAST<br><em>CHOICE</em></h1>
       <p class="intro-copy">모든 선택에는 흔적이 남는다.</p>
-      <p class="intro-details">열흘 동안 방과 복도, 기록실에 남은 흔적을 조사하라. 매일의 임무를 마쳐야 다음 날로 넘어갈 수 있다. 마지막 날에는 여덟 가지 핵심 흔적이 필요하다. 손전등은 켜져 있으면 배터리가 닳으며, R을 길게 눌러 충전할 수 있다. 충전 소리는 추격자를 불러들일 수 있다.</p>
+      <p class="intro-details">열흘 동안 방과 복도, 기록실에 남은 흔적을 조사하라. 매일의 임무를 마쳐야 다음 날로 넘어갈 수 있다. 마지막 날에는 여덟 가지 핵심 흔적이 필요하다.</p>
       <button id="start">게임 시작</button>
-      <p class="controls">WASD 이동 <span>·</span> 마우스 시점 <span>·</span> E 조사 <span>·</span> N 수첩 <span>·</span> F 손전등 <span>·</span> R 길게 눌러 충전 <span>·</span> ESC 마우스 해제</p>
+      <p class="controls">WASD 이동 <span>·</span> 마우스 시점 <span>·</span> E 조사 <span>·</span> N 수첩 <span>·</span> ESC 마우스 해제</p>
       <p class="platform-note">키보드와 마우스가 필요한 PC 브라우저 게임입니다. 모바일 조작은 지원하지 않습니다. 진행 상황은 현재 브라우저에 저장됩니다.</p>
     </div>
     <div id="inspect" class="panel hidden"><p class="eyebrow">OBSERVATION</p><h2 id="inspect-title"></h2><p id="inspect-copy"></p><button id="close-inspect">닫기</button></div>

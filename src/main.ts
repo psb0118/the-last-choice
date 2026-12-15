@@ -5,13 +5,11 @@ import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
 import { createGameAudio, getDistantFootstepDelay, getDistantFootstepPan } from './audio';
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
-import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
-import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
-import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getUnobservedPropDriftProgress } from './campaign';
+import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcDialogueBranch, getNpcConsistencyMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -28,7 +26,7 @@ const ui = {
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action') as HTMLButtonElement, pause: $('#pause'), resume: $('#resume'),
-  dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), flashlightHud: $('#flashlight-hud'), batteryFill: $('#battery-fill'), pauseWhisper: $('#pause-whisper'), glitch: $('#glitch'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
+  dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), pauseWhisper: $('#pause-whisper'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, settings: ui.settings, story: ui.story });
 modal.setModal('intro');
@@ -88,7 +86,10 @@ const centerScreen = new THREE.Vector2(0, 0);
 applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
 applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
 applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
-const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorShadowLegs, corridorFalseDoor } = room;
+const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorFalseDoor } = room;
+const memoryTraceMarks = ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']
+  .map(id => scene.getObjectByName(`memory-trace-${id}`))
+  .filter((mark): mark is THREE.Group => mark instanceof THREE.Group);
 // Decorative props drift only while outside the player's view.
 type DriftingProp = { object: THREE.Object3D; baseZ: number; maxZ: number; maxRotationZ: number; awaySince: number; progress: number };
 const paperScrap = scene.getObjectByName('paper-scrap-a')!;
@@ -115,22 +116,7 @@ let archiveEventDay = 0;
 let archivePresenceUntil = 0;
 let corridorReactionDay = 0;
 let corridorReactionUntil = 0;
-let chaseActive = false;
-let chaseEncounterDay = 0;
-let chaseStartedAt = 0;
 let corridorHeadTarget = 0;
-let chaseHeadSnapUntil = 0;
-let chaseHeadSnapDirection = 1;
-let chaseLookedAwayAt = 0;
-let chaseBlinkUsed = false;
-let chaseHideStartedAt = 0;
-let flashlightEnabled = true;
-let flashlightBattery = 100;
-let lastRechargePulseAt = 0;
-let chaseNoiseBoostUntil = 0;
-let corridorLoopUsedDay = 0;
-let metaTitleUntil = 0;
-const chaseLookDirection = new THREE.Vector3();
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
 let firstInspectionOmenPending = false;
@@ -141,6 +127,8 @@ let mirrorEndTonePlayed = false;
 const mirrorXHistory: { time: number; x: number }[] = [];
 const outsideFigureStartX = outsideFigure.position.x;
 const outsideFigureStartZ = outsideFigure.position.z;
+const MAJOR_EVENT_COOLDOWN_MS = 20000;
+let lastMajorEventAt = Number.NEGATIVE_INFINITY;
 let npcMoodActive = false;
 let npcTargetX = outsideFigureStartX;
 let npcTargetZ = outsideFigureStartZ;
@@ -152,27 +140,6 @@ let npcSustainedGazeMs = 0;
 let npcLastSeenAt = Number.NEGATIVE_INFINITY;
 let npcAvoidGazeUntil = 0;
 let npcAvoidGazeOffset = 0.52;
-let npcProximityActive = false;
-let npcLastKnownWorldYaw = 0;
-let npcLastKnownAt = Number.NEGATIVE_INFINITY;
-let npcStopReactionUntil = 0;
-let npcInspectReactionUntil = 0;
-let npcLastInspectAt = Number.NEGATIVE_INFINITY;
-let npcRecentInspectCount = 0;
-let npcIsSprinting = false;
-let npcWasSprinting = false;
-let npcSprintCount = state.pursuerMemory?.sprintCount ?? 0;
-let npcStopCount = state.pursuerMemory?.stopCount ?? 0;
-let npcInspectionCount = Object.values(state.inspectionCounts ?? {}).reduce((sum,count)=>sum+count,0);
-let npcRepeatedInspectionCount = Object.values(state.inspectionCounts ?? {}).reduce((sum,count)=>sum+Math.max(0,count-1),0);
-const npcInspectionHistory = new Map<string, number>(Object.entries(state.inspectionCounts ?? {}));
-let activePursuerSpeedMultiplier = 1;
-let activePursuerNoiseMultiplier = 1;
-let activePursuerMemoryStyle: 'standard'|'interceptor'|'sound-hunter'|'patient'|'observer' = 'standard';
-let activePursuerHideDurationMs = 1250;
-let chaseHideRecorded = false;
-let chaseCounterCuePlayed = false;
-let rechargeSessionActive = false;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -181,7 +148,7 @@ let locked = false, gameActive = false, paused = false, inspecting = false, choo
 let mouseDebug = '마우스: 대기';
 let ignoreNextMouseDelta = true;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
-let nextOmenAt = 8000, omenLightUntil = 0;
+let nextOmenAt = 45000, omenLightUntil = 0;
 let hallwayBlackout = false;
 let hallwayBlackoutPending = false;
 let hallwayFlickerStartedAt = Number.NEGATIVE_INFINITY;
@@ -223,7 +190,6 @@ const npcHeadWorld = new THREE.Vector3();
 const npcToPlayer = new THREE.Vector3();
 const cameraToNpc = new THREE.Vector3();
 const npcGazeDirection = new THREE.Vector3();
-const npcAwayDirection = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
 raycaster.near = 0.05;
 raycaster.far = 3.2;
@@ -242,15 +208,8 @@ function applyRoomVisualState() {
 }
 
 function save() { saveState(state); }
-function recordPursuerHabit(key: 'sprintCount'|'stopCount'|'noiseCount'|'hideSuccessCount') {
-  state.pursuerMemory ??= { sprintCount:0, stopCount:0, noiseCount:0, hideSuccessCount:0 };
-  state.pursuerMemory[key] = Math.min(100, state.pursuerMemory[key] + 1);
-  save();
-}
 function updateCampaignHud() {
   const progress=getMissionProgress(state.day,state.dayInspected);
-  const normalTitle = `THE LAST CHOICE · DAY ${String(state.day).padStart(2, '0')}`;
-  if (performance.now() >= metaTitleUntil && document.title !== normalTitle) document.title = normalTitle;
   ui.dayHud.textContent='DAY '+String(state.day).padStart(2,'0')+' / 10';
   ui.missionHud.textContent='오늘의 임무 '+progress.complete+'/'+progress.required+' · 핵심 흔적 '+['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length+'/8';
 }
@@ -348,6 +307,7 @@ function closePanel(panel: HTMLElement) {
     corridorShadowHead.rotation.y = -0.25;
     corridorShadow.visible = true;
     corridorReactionUntil = performance.now() + 1450;
+    lastMajorEventAt = performance.now();
     audio.playDoorCreak(-0.6);
     audio.playTone(66, 0.42, -0.68, 'sine');
   }
@@ -421,16 +381,6 @@ function animateDrawer() {
   requestAnimationFrame(step);
 }
 function inspect(target: typeof interactables[number]) {
-  const inspectNow = performance.now();
-  if (target.action !== 'choice' && target.action !== 'puzzle' && target.action !== 'sleep') {
-    npcInspectionCount += 1;
-    const previousInspections = npcInspectionHistory.get(target.id) ?? 0;
-    if (previousInspections > 0) npcRepeatedInspectionCount += 1;
-    npcInspectionHistory.set(target.id, previousInspections + 1);
-  }
-  npcRecentInspectCount = inspectNow - npcLastInspectAt < 12000 ? Math.min(5, npcRecentInspectCount + 1) : 1;
-  npcLastInspectAt = inspectNow;
-  npcInspectReactionUntil = inspectNow + 1800;
   if (target.action === 'choice') { openChoice(); return; }
   if (target.action === 'puzzle') { openPuzzle(); return; }
   if (target.action === 'sleep') { attemptSleep(); return; }
@@ -570,9 +520,6 @@ function attemptSleep() {
     state.roomReturnCount = 0;
     hasLeftBedroom = false;
     roomReturnTrackingDay = state.day;
-    flashlightBattery = 100;
-    flashlightEnabled = true;
-    lastRechargePulseAt = 0;
     applyRoomVisualState();
     state.dayInspected=[];
     state.morningBriefed=false;
@@ -695,7 +642,6 @@ function renderStory() {
   const step=state.storyStep;
   const maintenanceMemory = getNpcMaintenanceMemory(state.inspected);
   const memory=getNpcMemory(state);
-  const actionMemory=getNpcActionMemory(npcSprintCount,npcStopCount,npcInspectionCount,npcRepeatedInspectionCount);
   // The visitor's silhouette quietly reflects the accumulated relationship.
   // The visitor's distance and posture respond to the relationship, with a smooth in-scene transition.
   npcMoodActive = true;
@@ -749,34 +695,25 @@ function renderStory() {
       options.push({label:'작업 일지와 차단기 기록이 서로 모순돼.',kind:'confront-maintenance'});
     }
   }
+  const history = state.storyDialogueHistory ?? [];
   const dialogueBranch = getNpcDialogueBranch(state, step);
-  const conversationMemory = getNpcConversationMemory(state.storyDialogueHistory ?? [], step);
-  const replyMemory = getNpcReplyMemory(state.storyDialogueHistory ?? [], state.trust, state.doubt, state.dailyChoices, state.inspected, step);
-  const repetitionMemory = getNpcRepetitionMemory(state.storyDialogueHistory ?? [], step, state.inspected);
+  const replyMemory = getNpcReplyMemory(history, state.trust, state.doubt, state.dailyChoices, state.inspected, step);
+  const repetitionMemory = getNpcRepetitionMemory(history, step, state.inspected);
   const previousRunMemory = getNpcPreviousRunMemory(getEndingHistory(), getCompletedRuns(), step, state.inspected, state.trust, state.doubt);
-  const consistencyMemory = getNpcConsistencyMemory(state.dailyChoices, state.storyDialogueHistory ?? [], step);
-  const claimMemory = getNpcClaimMemory(state.inspected, state.storyDialogueHistory ?? [], step);
-  const orderMemory = getNpcOrderMemory(state.inspected, state.storyDialogueHistory ?? [], step);
+  const consistencyMemory = getNpcConsistencyMemory(state.dailyChoices, history, step);
   const habitMemory = getNpcHabitMemory(state.inspectionCounts ?? {}, state.inspected);
+  const lastChoice = [...history].reverse().find(item => item.startsWith(`${step - 1}:`))?.split(':')[1];
+  const claimLine = lastChoice === 'claim-files' || lastChoice === 'claim-first-photo' ? replyMemory.line : '';
+  const memoryLine = previousRunMemory.line
+    || repetitionMemory.line
+    || (step === 1 ? habitMemory.line : '')
+    || consistencyMemory.line
+    || (!claimLine ? replyMemory.line : '');
+  const coreMemoryLine = step === 0 ? memory.openingLine : step === 1 ? memory.recordLine : memory.finalLine;
   body += `\n\n${dialogueBranch.line}`;
-  if (conversationMemory.line) body += `\n\n${conversationMemory.line}`;
-  if (repetitionMemory.line) body += `\n\n${repetitionMemory.line}`;
-  if (previousRunMemory.line) body += `\n\n${previousRunMemory.line}`;
-  else if (replyMemory.line) body += `\n\n${replyMemory.line}`;
-  if (conversationMemory.patternLine && !repetitionMemory.line) body += `\n${conversationMemory.patternLine}`;
-  if (consistencyMemory.line) body += `\n\n${consistencyMemory.line}`;
-  if (claimMemory.line) body += `\n\n${claimMemory.line}`;
-  if (orderMemory.line) body += `\n\n${orderMemory.line}`;
-  if (step === 1 && habitMemory.line) body += `\n\n${habitMemory.line}`;
-  if (step === 2 && maintenanceMemory.line) body += `\n\n${maintenanceMemory.line}`;
+  const memoryLines = [...new Set([coreMemoryLine, claimLine, memoryLine].filter(Boolean))].slice(0, 2);
+  for (const line of memoryLines) body += `\n\n${line}`;
   options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));
-  if(step===0){
-    body += `\n\n${memory.openingLine}\n${memory.choiceLine}\n${memory.evidenceLine}`;
-  } else if(step===1){
-    body += `\n\n${memory.attentionLine}\n${memory.lastChoiceLine}\n${memory.recordLine}\n${actionMemory.actionLine}`;
-  } else {
-    body += `\n\n${memory.finalLine}`;
-  }
   ui.storyTitle.textContent=speaker;
   ui.storyCopy.textContent=body;
   const finish=(finalChoice:'truth-final'|'trust'|'stay')=>{
@@ -796,34 +733,37 @@ function renderStory() {
       + `\n발견한 핵심 단서: ${result.clueCount}/8`
       + `\n아침 선택: ${result.choiceCount}/10 · 신뢰 ${result.trustCount} · 의심 ${result.doubtCount}`
       + `\n결말에 영향을 준 기록: ${result.reason}`;
-    // Each ending changes the room's final lighting and the visitor's position.
+    // Each ending changes the room's final lighting and sets the visitor's base position.
+    let endingFigureX = outsideFigureStartX;
+    let endingFigureZ = outsideFigureStartZ;
+    let endingHeadYaw = 0;
     if(ending==='truth'){
       scene.background = new THREE.Color(0x555448);
       scene.fog = new THREE.FogExp2(0x777363,0.009);
       lamp.color.setHex(0xffd7a0); lamp.intensity=16;
       ceilingLamp.color.setHex(0xffd9a8); ceilingLamp.intensity=8;
       hallwayLight.color.setHex(0xffe4bd); hallwayLight.intensity=8;
-      outsideFigure.position.x=2.5; outsideFigure.position.z=outsideFigureStartZ-0.7;
-      figureHead.rotation.y=0;
+      endingFigureX=2.5; endingFigureZ=outsideFigureStartZ-0.7;
+      endingHeadYaw=0;
     } else if(ending==='stay'){
       scene.background = new THREE.Color(0x030406);
       scene.fog = new THREE.FogExp2(0x090b10,0.045);
       lamp.intensity=2; ceilingLamp.intensity=1.2; hallwayLight.intensity=.25;
-      outsideFigure.position.x=1.05; outsideFigure.position.z=outsideFigureStartZ+0.35;
-      figureHead.rotation.y=.55;
+      endingFigureX=1.05; endingFigureZ=outsideFigureStartZ+0.35;
+      endingHeadYaw=.55;
     } else {
       scene.background = new THREE.Color(0x252c38);
       scene.fog = new THREE.FogExp2(0x252c38,0.012);
       lamp.color.setHex(0xaebbd0); lamp.intensity=5;
       ceilingLamp.intensity=2; hallwayLight.color.setHex(0xb7c7dc); hallwayLight.intensity=9;
-      outsideFigure.position.z=outsideFigureStartZ-1.8;
-      figureHead.rotation.y=Math.PI*.45;
+      endingFigureZ=outsideFigureStartZ-1.8;
+      endingHeadYaw=Math.PI*.45;
     }
     // The final visitor blocking and posture now reflect the evidence the player actually connected.
-    outsideFigure.position.x = outsideFigureStartX + finalScene.xOffset;
-    outsideFigure.position.z = outsideFigureStartZ + finalScene.zOffset;
+    outsideFigure.position.x = endingFigureX + finalScene.xOffset;
+    outsideFigure.position.z = endingFigureZ + finalScene.zOffset;
     outsideFigure.rotation.y = finalScene.key === 'exposed' ? -0.3 : finalScene.key === 'contradiction' ? 0.24 : outsideFigure.rotation.y;
-    figureHead.rotation.y = finalScene.headYaw;
+    figureHead.rotation.y = endingHeadYaw + finalScene.headYaw;
     figureBody.rotation.z = finalScene.bodyTilt;
     if (finalScene.key === 'exposed') {
       hallwayLight.color.setHex(0xffe6bf);
@@ -958,26 +898,6 @@ function tick(time: number) {
   requestAnimationFrame(tick);
   const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
   if (gameActive && locked && modal.getActive() === 'none' && !paused && !inspecting && !choosing && time > cinematicUntil) {
-    if (flashlightEnabled) {
-      flashlightBattery = drainFlashlightBattery(flashlightBattery, dt);
-      if (flashlightBattery <= 0) {
-        flashlightEnabled = false;
-        audio.playTone(260, .16, 0, 'sine', .022);
-      }
-    }
-    if (keys.has('KeyR') && flashlightBattery < 100) {
-      if (!rechargeSessionActive) { rechargeSessionActive = true; recordPursuerHabit('noiseCount'); }
-      flashlightBattery = rechargeFlashlightBattery(flashlightBattery, dt);
-      if (time - lastRechargePulseAt >= 460) {
-        lastRechargePulseAt = time;
-        audio.playDynamoCrank();
-        if (chaseActive && shouldPursuerReactToNoise(Math.random(), getPursuerNoiseChance(activePursuerNoiseMultiplier))) {
-          chaseNoiseBoostUntil = time + 1650;
-          corridorShadowHead.rotation.y = -0.42;
-          audio.playFootstepEcho(0.62);
-        }
-      }
-    } else { rechargeSessionActive = false; }
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
     if (roomReturnTrackingDay !== state.day) {
       roomReturnTrackingDay = state.day;
@@ -1013,11 +933,21 @@ function tick(time: number) {
         prop.object.position.z = prop.baseZ + prop.maxZ * prop.progress;
         prop.object.rotation.z = prop.maxRotationZ * prop.progress;
       }
+      // Fingerprints stay faint until the player's light falls on them at close range.
+      for (const mark of memoryTraceMarks) {
+        if (!mark.visible) continue;
+        mark.getWorldPosition(propWorldPosition);
+        propToCamera.subVectors(propWorldPosition, camera.position);
+        const distance = propToCamera.length();
+        const lit = distance < 2.8 && distance > 0.001
+          && propViewDirection.dot(propToCamera.multiplyScalar(1 / distance)) > 0.86;
+        const opacity = lit ? 0.5 : 0.16;
+        mark.traverse(child => {
+          const material = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if (material && material.transparent) material.opacity = opacity;
+        });
+      }
     }
-    npcIsSprinting = actuallyMoved && keys.has('ShiftLeft');
-    if (npcIsSprinting && !npcWasSprinting) { npcSprintCount += 1; recordPursuerHabit('sprintCount'); }
-    if (wasMoving && !actuallyMoved) { npcStopReactionUntil = time + 1050; npcStopCount += 1; recordPursuerHabit('stopCount'); }
-    npcWasSprinting = npcIsSprinting;
     if (actuallyMoved) {
       if (footstepEchoTimer) { window.clearTimeout(footstepEchoTimer); footstepEchoTimer = 0; }
       footstepAccumulator += dt;
@@ -1033,7 +963,7 @@ function tick(time: number) {
     }
     wasMoving = actuallyMoved;
     // A quiet pair of distant steps may answer prolonged stillness inside the bedroom.
-    if (actuallyMoved || chaseActive || camera.position.z <= -4.8) {
+    if (actuallyMoved || camera.position.z <= -4.8) {
       nextDistantFootstepAt = 0;
     } else if (nextDistantFootstepAt === 0) {
       nextDistantFootstepAt = time + getDistantFootstepDelay(Math.random(), true);
@@ -1117,59 +1047,6 @@ function tick(time: number) {
     figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend);
     figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, gazeHeadTilt, moodBlend);
   }
-  // The visitor yields space when the player approaches, then slowly returns.
-  if (gameActive && modal.getActive() === 'none') {
-    const dx = outsideFigure.position.x - camera.position.x;
-    const dz = outsideFigure.position.z - camera.position.z;
-    const distance = Math.hypot(dx, dz);
-    const proximity = getNpcProximityBehavior(distance, npcProximityActive);
-    npcProximityActive = proximity.retreating;
-    let targetX = outsideFigureStartX;
-    let targetZ = outsideFigureStartZ;
-    const actionReaction = getNpcActionReaction(
-      npcIsSprinting,
-      time < npcStopReactionUntil,
-      time < npcInspectReactionUntil,
-      npcRecentInspectCount
-    );
-    const actionDistance = proximity.retreatDistance + actionReaction.distanceOffset;
-    if ((proximity.retreating || actionDistance > 0) && distance > 0.001) {
-      npcAwayDirection.set(dx / distance, 0, dz / distance);
-      targetX += npcAwayDirection.x * actionDistance;
-      targetZ += npcAwayDirection.z * actionDistance;
-    }
-    const proximityBlend = Math.min(1, dt * 1.35);
-    outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, targetX, proximityBlend);
-    outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, targetZ, proximityBlend);
-    // Remember the last bearing while the player is in front. If they circle behind,
-    // the visitor holds that direction briefly before gradually returning to neutral.
-    const trackingDx = camera.position.x - outsideFigure.position.x;
-    const trackingDz = camera.position.z - outsideFigure.position.z;
-    const playerBearing = Math.atan2(trackingDx, trackingDz);
-    const relativeBearing = Math.atan2(
-      Math.sin(playerBearing - outsideFigure.rotation.y),
-      Math.cos(playerBearing - outsideFigure.rotation.y)
-    );
-    if (distance < 9 && Math.abs(relativeBearing) <= 1.15) npcLastKnownAt = time;
-    const tracking = getNpcRememberedTrackingPose(
-      trackingDx,
-      trackingDz,
-      distance,
-      outsideFigure.rotation.y,
-      npcLastKnownWorldYaw,
-      time - npcLastKnownAt
-    );
-    npcLastKnownWorldYaw = tracking.memoryYaw;
-    const retreatYaw = proximity.retreating ? 0.24 : 0.08;
-    outsideFigure.rotation.y = THREE.MathUtils.lerp(outsideFigure.rotation.y, tracking.bodyYaw, Math.min(1, dt * 1.15));
-    figureBody.rotation.y = THREE.MathUtils.lerp(figureBody.rotation.y, tracking.torsoYaw, Math.min(1, dt * 1.4));
-    figureArms.rotation.y = THREE.MathUtils.lerp(figureArms.rotation.y, tracking.torsoYaw * 0.55, Math.min(1, dt * 1.2));
-    const trackedHeadYaw = tracking.remembering || tracking.bodyYaw !== 0 ? tracking.headYaw : retreatYaw;
-    figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, trackedHeadYaw, proximityBlend);
-    figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, actionReaction.bodyTilt + (proximity.retreating ? 0.035 : 0), proximityBlend);
-    figureArms.rotation.z = THREE.MathUtils.lerp(figureArms.rotation.z, actionReaction.armTilt, proximityBlend);
-    figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, npcTargetHeadTilt + actionReaction.headTilt, proximityBlend);
-  }
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
   const targetFov = pressureActive ? Math.max(48, gameSettings.fov - 6) : environmentStage >= 2 ? Math.max(50, gameSettings.fov - 3) : gameSettings.fov;
@@ -1194,50 +1071,24 @@ function tick(time: number) {
     }
   }
 
-  // On selected later days, the corridor presence becomes an active pursuer.
-  // Sprinting back into the bedroom is the intended escape; being caught resets
-  // only today's inspection progress, never the collected story evidence.
-  if (!panelOpen && gameActive && locked && !chaseActive
-    && [4, 7, 9].includes(state.day) && chaseEncounterDay !== state.day
-    && camera.position.z < -9.2 && camera.position.z > -11.5) {
-    chaseActive = true;
-    chaseEncounterDay = state.day;
-    chaseStartedAt = time;
-    chaseLookedAwayAt = 0;
-    chaseBlinkUsed = false;
-    chaseHideStartedAt = 0;
-    chaseHideRecorded = false;
-    chaseCounterCuePlayed = false;
-    const rememberedResponse = getPursuerMemoryResponse(state.pursuerMemory ?? {});
-    activePursuerSpeedMultiplier = rememberedResponse.speedMultiplier;
-    activePursuerNoiseMultiplier = rememberedResponse.noiseMultiplier;
-    activePursuerMemoryStyle = rememberedResponse.style;
-    activePursuerHideDurationMs = rememberedResponse.hideDurationMs;
-    corridorShadow.position.set(camera.position.x, 0, rememberedResponse.spawnZ);
-    corridorShadow.rotation.y = Math.PI;
-    corridorShadowHead.rotation.y = 0.42;
-    corridorShadow.scale.setScalar(1.08);
-    corridorShadow.visible = true;
-    corridorReactionUntil = Number.POSITIVE_INFINITY;
-    audio.playDoorCreak(-0.35);
-    audio.playFootstepEcho(0.65);
-  }
-  if (!panelOpen && !chaseActive && chaseEncounterDay !== state.day && state.day >= 2 && corridorReactionDay !== state.day && camera.position.z < -5.5 && camera.position.z > -14.8) {
+  // The corridor presence watches and reacts to the player's choices, but never chases.
+  if (!panelOpen && state.day >= 2 && corridorReactionDay !== state.day
+    && camera.position.z < -5.5 && camera.position.z > -14.8
+    && time - lastMajorEventAt >= MAJOR_EVENT_COOLDOWN_MS) {
+    const inspectionCounts = state.inspectionCounts ?? {};
+    const repeatedInspectionCount = Object.values(inspectionCounts).reduce((sum, count) => sum + Math.max(0, count - 1), 0);
+    const repeatedInspectionTarget = Object.entries(inspectionCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
     const reaction = getCorridorReaction(
       state.day,
       state.dayInspected.length,
       state.trust,
       state.doubt,
       state.inspected.includes('desk-drawer'),
-      {
-        sprintCount: npcSprintCount,
-        stopCount: npcStopCount,
-        repeatedInspectionCount: npcRepeatedInspectionCount,
-        repeatedInspectionTarget: [...npcInspectionHistory.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]
-      }
+      { repeatedInspectionCount, repeatedInspectionTarget }
     );
     if (reaction) {
       corridorReactionDay = state.day;
+      lastMajorEventAt = time;
       corridorShadow.position.set(reaction.x, 0, reaction.z);
       corridorShadow.rotation.y = reaction.rotationY;
       corridorShadowHead.rotation.y = 0;
@@ -1249,7 +1100,7 @@ function tick(time: number) {
       audio.playTone(64 + Math.min(18, state.day * 1.5), .42, .55, 'sine');
     }
   }
-  if (corridorShadow.visible && !chaseActive) {
+  if (corridorShadow.visible) {
     corridorShadow.scale.setScalar(THREE.MathUtils.lerp(corridorShadow.scale.x, 1, Math.min(1, dt * 2.4)));
     corridorShadowHead.rotation.y = THREE.MathUtils.lerp(corridorShadowHead.rotation.y, corridorHeadTarget, Math.min(1, dt * 2.8));
     if (time >= corridorReactionUntil) {
@@ -1260,152 +1111,14 @@ function tick(time: number) {
     }
   }
 
-  if (chaseActive && gameActive && locked && !paused && !inspecting && !choosing && modal.getActive() === 'none') {
-    const dx = camera.position.x - corridorShadow.position.x;
-    const dz = camera.position.z - corridorShadow.position.z;
-    const distance = Math.hypot(dx, dz);
-    if (camera.position.z > -4.65) {
-      chaseActive = false;
-      corridorShadow.visible = false;
-      corridorShadow.position.y = 0;
-      corridorShadowArms.children.forEach(pivot => { pivot.rotation.x = 0; });
-      corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
-      corridorShadowHead.rotation.set(0, 0, 0);
-      audio.playFootstepEcho(-0.65);
-    } else if (distance < 0.92 || time - chaseStartedAt > 9000
-      || (time - chaseStartedAt > 3600 && chaseHideStartedAt === 0)) {
-      chaseActive = false;
-      corridorShadow.visible = false;
-      corridorShadow.position.y = 0;
-      corridorShadowArms.children.forEach(pivot => { pivot.rotation.x = 0; });
-      corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
-      corridorShadowHead.rotation.set(0, 0, 0);
-      camera.position.set(-2.25, 1.65, 1.35);
-      camera.rotation.set(0, 0, 0);
-      flashlightEnabled = true;
-      flashlightBattery = 100;
-      lastRechargePulseAt = 0;
-      keys.clear();
-      wasMoving = false;
-      footstepAccumulator = 0;
-      state.dayInspected = [];
-      save();
-      updateCampaignHud();
-      lightStressUntil = time + 1450;
-      hallwayBlackoutPending = true;
-      hallwayFlickerStartedAt = time;
-      audio.playTone(54, .72, 0, 'triangle', .045);
-      ui.glitch.classList.add('active');
-      window.setTimeout(() => ui.glitch.classList.remove('active'), 820);
-    } else if (distance > 0.001) {
-      camera.getWorldDirection(chaseLookDirection);
-      const facingDot = (chaseLookDirection.x * -dx + chaseLookDirection.z * -dz) / distance;
-      const isObserved = facingDot > 0.72;
-      const playerTryingToMove = ['KeyW','KeyA','KeyS','KeyD'].some(code => keys.has(code));
-      const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove && time >= chaseNoiseBoostUntil;
-      if (hidingNow) {
-        if (chaseHideStartedAt === 0) chaseHideStartedAt = time;
-        const hidingElapsedMs = time - chaseHideStartedAt;
-        if (!chaseCounterCuePlayed && shouldPlayPursuerCounterCue(activePursuerMemoryStyle, hidingElapsedMs)) {
-          chaseCounterCuePlayed = true;
-          audio.playFootstepEcho(-0.68);
-        }
-        if (hidingElapsedMs >= activePursuerHideDurationMs) {
-          if (!chaseHideRecorded) { chaseHideRecorded = true; recordPursuerHabit('hideSuccessCount'); }
-          chaseActive = false;
-          corridorShadow.visible = false;
-          corridorShadow.position.y = 0;
-          corridorShadowArms.children.forEach(pivot => { pivot.rotation.x = 0; });
-          corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
-          corridorShadowHead.rotation.set(0, 0, 0);
-          audio.playFootstepEcho(0.72);
-          audio.playTone(52, .3, -0.55, 'sine', .025);
-        }
-      } else {
-        chaseHideStartedAt = 0;
-      }
-      if (!isObserved && chaseLookedAwayAt === 0) chaseLookedAwayAt = time;
-      if (isObserved && chaseLookedAwayAt > 0 && !chaseBlinkUsed && time - chaseLookedAwayAt >= 420) {
-        const blinkPosition = getGazeBlinkPosition(
-          camera.position.x, camera.position.z,
-          corridorShadow.position.x, corridorShadow.position.z
-        );
-        corridorShadow.position.x = blinkPosition.x;
-        corridorShadow.position.z = blinkPosition.z;
-        chaseBlinkUsed = true;
-        corridorShadowHead.rotation.y = 0.48;
-        audio.playTone(58, .38, 0.72, 'triangle');
-      }
-      const decision = getPursuerDecision({
-        observed: isObserved,
-        hiding: hidingNow,
-        moving: playerTryingToMove,
-        noise: time < chaseNoiseBoostUntil,
-        distance,
-        sprintCount: npcSprintCount,
-        stopCount: npcStopCount,
-        elapsedMs: time - chaseStartedAt,
-        speedMultiplier: activePursuerSpeedMultiplier,
-        noiseMultiplier: activePursuerNoiseMultiplier,
-        memoryStyle: activePursuerMemoryStyle
-      });
-      const approachSpeed = decision.approachSpeed;
-      const step = Math.min(distance - 0.72, approachSpeed * dt);
-      corridorShadow.position.x += (dx / distance) * step;
-      corridorShadow.position.z += (dz / distance) * step;
-      corridorShadow.rotation.y = Math.atan2(dx, dz);
-      const chasePhase = (time - chaseStartedAt) / 1000;
-      const gait = Math.sin(chasePhase * 9.2);
-      const oppositeGait = Math.sin(chasePhase * 9.2 + Math.PI);
-      const gaitWeight = decision.gaitWeight;
-      corridorShadow.position.y = Math.abs(gait) * 0.045 * gaitWeight;
-      corridorShadowArms.children.forEach((pivot, index) => {
-        pivot.rotation.x = (index === 0 ? gait : oppositeGait) * 0.38 * gaitWeight;
-      });
-      corridorShadowLegs.children.forEach((pivot, index) => {
-        pivot.rotation.x = (index === 0 ? oppositeGait : gait) * 0.27 * gaitWeight;
-      });
-      if (time >= chaseHeadSnapUntil) {
-        chaseHeadSnapDirection *= -1;
-        chaseHeadSnapUntil = time + 720 + Math.random() * 680;
-      }
-      const headDrift = Math.sin(chasePhase * 2.1) * 0.16 * decision.headIntensity;
-      const headSnap = chaseHeadSnapDirection * 0.34 * decision.headIntensity;
-      const headTarget = isObserved ? Math.sin(chasePhase * 1.3) * 0.035 : headDrift + headSnap;
-      corridorShadowHead.rotation.y = THREE.MathUtils.lerp(
-        corridorShadowHead.rotation.y,
-        headTarget,
-        Math.min(1, dt * (isObserved ? 8 : 5.5))
-      );
-      corridorShadowHead.rotation.z = THREE.MathUtils.lerp(
-        corridorShadowHead.rotation.z,
-        isObserved ? 0.025 : Math.sin(chasePhase * 1.7) * 0.13,
-        Math.min(1, dt * 2.8)
-      );
-    }
-  }
   // A brief impossible doorway appears in the corridor from DAY 05 onward.
   // It never blocks the player; looking directly at it does not trigger a forced scare.
-  if (!panelOpen && state.day >= 6 && corridorLoopUsedDay !== state.day
-    && camera.position.z < -13.6 && camera.position.z > -15.3
-    && camera.position.x > -1.35 && camera.position.x < 1.35) {
-    corridorLoopUsedDay = state.day;
-    camera.position.set(-0.55, 1.65, -8.15);
-    camera.rotation.y += Math.PI;
-    camera.rotation.x = 0;
-    corridorShadow.position.set(0.35, 0, -12.6);
-    corridorShadow.rotation.y = Math.PI;
-    corridorShadow.visible = true;
-    corridorReactionUntil = time + 1450;
-    audio.playDoorCreak(0.78);
-    audio.playWhisperCue(-0.72);
-    metaTitleUntil = time + 4200;
-    document.title = 'THE LAST CHOICE — YOU ARE STILL HERE';
-  }
   if (!panelOpen && state.day >= 5 && falseDoorDay !== state.day
     && camera.position.z < -7.4 && camera.position.z > -12.2
-    && camera.position.x > -1.25 && camera.position.x < 1.25) {
+    && camera.position.x > -1.25 && camera.position.x < 1.25
+    && time - lastMajorEventAt >= MAJOR_EVENT_COOLDOWN_MS) {
     falseDoorDay = state.day;
+    lastMajorEventAt = time;
     corridorFalseDoor.visible = true;
     falseDoorUntil = time + 2200;
     audio.playDoorCreak(-0.82);
@@ -1414,8 +1127,9 @@ function tick(time: number) {
     corridorFalseDoor.visible = false;
   }
 
-  if (!panelOpen && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
+  if (!panelOpen && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2 && time - lastMajorEventAt >= MAJOR_EVENT_COOLDOWN_MS) {
     archiveEventDay = state.day;
+    lastMajorEventAt = time;
     archivePresence.visible = true;
     archivePresenceUntil = time + 1450;
     audio.playTone(68, .7, .25, 'sine');
@@ -1469,12 +1183,13 @@ function tick(time: number) {
   const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
   const stageLightAngle = environmentStage >= 2 ? 0.48 : 0.68;
   const normalPlayerAngle = Math.max(0.34, Math.min(0.56, stageLightAngle - 0.12 - dayPressure * 0.04));
-  const normalPlayerIntensity = (14 - dayPressure * 2.5) * stressFlash * slowPulse * Math.max(0.22, flashlightBattery / 100);
+  const normalPlayerIntensity = (14 - dayPressure * 2.5) * stressFlash * slowPulse;
   const baseLampIntensity = 3.6 - dayPressure * 0.7;
   const normalLampIntensity = baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  const normalCeilingIntensity = environmentStage === 1
+  const roomReturnLevel = Math.max(0, Math.min(8, Math.floor(state.roomReturnCount ?? 0)));
+  const normalCeilingIntensity = (environmentStage === 1
     ? 1.15 + Math.sin(time * .013) * .06 + Math.sin(time * .037) * .025
-    : environmentStage >= 2 ? 0.82 + Math.sin(time * .009) * .12 + Math.sin(time * .031) * .04 : 1.25;
+    : environmentStage >= 2 ? 0.82 + Math.sin(time * .009) * .12 + Math.sin(time * .031) * .04 : 1.25) - roomReturnLevel * 0.045;
   const blackoutElapsed = time - hallwayFlickerStartedAt;
   if (hallwayBlackoutPending && blackoutElapsed >= 1120) {
     hallwayBlackoutPending = false;
@@ -1485,16 +1200,12 @@ function tick(time: number) {
   const flickerPulse = 0.22 + 0.78 * Math.abs(Math.sin(blackoutElapsed * 0.0085));
   const normalHallwayIntensity = choiceDarkness || hallwayBlackout ? 0
     : hallwayBlackoutPending ? (blackoutElapsed < 1120 ? (3.0 - dayPressure * 1.2) * flickerPulse : 0)
-    : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
+    : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18 - roomReturnLevel * 0.025;
   panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
   const blend = panelLightingBlend;
   playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.58, blend);
-  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 15 - dayPressure * 2, blend) * (flashlightEnabled ? 1 : 0);
-  playerLight.visible = flashlightEnabled;
-  ui.flashlightHud.textContent = `${flashlightEnabled ? 'F · 손전등 ON' : 'F · 손전등 OFF'} · ${Math.ceil(flashlightBattery)}%${keys.has('KeyR') && flashlightBattery < 100 ? ' · 충전 중' : ''}`;
-  ui.flashlightHud.classList.toggle('off', !flashlightEnabled);
-  ui.batteryFill.style.width = `${flashlightBattery}%`;
-  ui.batteryFill.classList.toggle('critical', flashlightBattery <= 20);
+  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 15 - dayPressure * 2, blend);
+  playerLight.visible = true;
   lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, 3.8 - dayPressure * 0.6, blend);
   ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 1.35, blend);
   roomFillLight.intensity = 0.08;
@@ -1507,30 +1218,16 @@ function tick(time: number) {
   lamp.color.setHex(atmosphere.roomLightColor);
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
   roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
-  if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && !chaseActive && time >= nextOmenAt) {
-    const omenIndex = Math.floor(Math.random() * 6);
+  if (gameActive && locked && !paused && modal.getActive() === 'none' && !storyVisible && time >= nextOmenAt) {
+    const omenIndex = Math.floor(Math.random() * 3);
     if (omenIndex === 0) {
-      audio.playDoorCreak(-0.6);
-      corridorShadow.position.set(camera.position.x + 0.8, 0, camera.position.z < -5 ? -8.8 : -8.8);
-      corridorShadow.visible = true;
-      corridorReactionUntil = time + 1050;
+      omenLightUntil = time + 900;
     } else if (omenIndex === 1) {
-      corridorShadow.position.set(camera.position.x < 0 ? 0.9 : -0.9, 0, -8.7);
-      corridorShadow.visible = true;
-      corridorReactionUntil = time + 850;
-      audio.playFootstepEcho(camera.position.x < 0 ? 0.75 : -0.75);
-    } else if (omenIndex === 2) {
-      omenLightUntil = time + 1100;
-    } else if (omenIndex === 3) {
       audio.playTone(180, .58, Math.random() < .5 ? -.8 : .8, 'sine');
-    } else if (omenIndex === 4) {
-      audio.playFootstepEcho(Math.random() < .5 ? -.82 : .82);
     } else {
-      archivePresence.visible = true;
-      archivePresenceUntil = time + 1050;
-      audio.playWhisperCue(Math.random() < .5 ? -.8 : .8);
+      audio.playFootstepEcho(Math.random() < .5 ? -.82 : .82);
     }
-    nextOmenAt = time + Math.max(11000, 36000 - state.day * 2300) + Math.random() * 9000;
+    nextOmenAt = time + 45000 + Math.random() * 20000;
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
     renderer.render(scene, camera);
@@ -1548,16 +1245,6 @@ ui.start.addEventListener('click', () => {
   nextClockTickAt = performance.now() + 1100;
   if (state.ending !== null) {
     state = createInitialState();
-    npcSprintCount = 0;
-    npcStopCount = 0;
-    npcInspectionCount = 0;
-    npcRepeatedInspectionCount = 0;
-    npcInspectionHistory.clear();
-    npcWasSprinting = false;
-    rechargeSessionActive = false;
-    flashlightBattery = 100;
-    flashlightEnabled = true;
-    lastRechargePulseAt = 0;
     save();
     storyStep = 0;
   }
@@ -1609,8 +1296,6 @@ window.addEventListener('keydown', (event) => {
     keys.add(event.code);
   }
   if (event.code === 'KeyE' && gameActive && locked && modal.getActive() === 'none' && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
-  if (event.code === 'KeyF' && !event.repeat && gameActive && locked && modal.getActive() === 'none' && !paused) { event.preventDefault(); if (flashlightBattery > 0) flashlightEnabled = !flashlightEnabled; audio.playTone(flashlightEnabled ? 740 : 310, .07, 0, 'sine', .018); }
-  if (event.code === 'KeyR' && gameActive && locked && modal.getActive() === 'none' && !paused) { event.preventDefault(); keys.add('KeyR'); }
   if (event.code === 'KeyN' && !event.repeat && gameActive && locked) { event.preventDefault(); toggleNotebook(); }
   if (event.code === 'Escape') {
     keys.clear();
