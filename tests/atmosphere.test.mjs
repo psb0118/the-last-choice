@@ -56,7 +56,7 @@ test('environmental omens use visible or audible events instead of explanatory s
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
   assert.match(main, /getAmbientHorrorEvent\(/);
-  assert.match(events, /input\.corridorShadowVisible \|\| input\.archivePresenceVisible/);
+  assert.match(events, /!input\\.corridorShadowVisible && !input\\.archivePresenceVisible/);
   assert.match(main, /audio\.playDoorCreak\(-0\.6\)/);
   assert.match(main, /corridorShadow\.visible = true/);
   assert.doesNotMatch(main, /showMessage\(omens\[omenIndex\]\)/);
