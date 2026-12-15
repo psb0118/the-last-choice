@@ -138,6 +138,17 @@ export function getPursuerMemoryResponse(memory:PursuerMemoryProfile={}):Pursuer
   return {style:'standard',spawnZ:-14.25,speedMultiplier:1,noiseMultiplier:1,hideDurationMs:1250};
 }
 
+/** Noise sensitivity scales the chance that a recharge sound attracts attention. */
+export function getPursuerNoiseChance(noiseMultiplier:number=1):number {
+  const safe=Number.isFinite(noiseMultiplier) ? Math.max(0.75,Math.min(1.5,noiseMultiplier)) : 1;
+  return Math.max(0.1,Math.min(0.75,0.28*safe));
+}
+
+/** The patient profile creates one distant sound after the player commits to hiding. */
+export function shouldPlayPursuerCounterCue(style:string,hidingElapsedMs:number):boolean {
+  return style==='patient' && Number.isFinite(hidingElapsedMs) && hidingElapsedMs>=650;
+}
+
 export type PursuerDecisionInput = {
   observed?: boolean;
   hiding?: boolean;
