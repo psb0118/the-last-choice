@@ -418,6 +418,7 @@ function inspect(target: typeof interactables[number]) {
   openPanel(ui.inspect);
   state.inspectionCounts ??= {};
   state.inspectionCounts[target.id] = Math.min(100, (state.inspectionCounts[target.id] ?? 0) + 1);
+  applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
   state.inspected = [...new Set([...state.inspected, target.id])];
   if (isFirstCoreInspection) firstInspectionOmenPending = true;
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);

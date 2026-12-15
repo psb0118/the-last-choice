@@ -10,6 +10,23 @@ export type RoomInteractable = {
   hitObjects?: THREE.Object3D[];
 };
 
+
+function createMemoryFingerprint(scene: THREE.Scene, id: string, position: [number,number,number], rotation: [number,number,number] = [0,0,0]): void {
+  const group = new THREE.Group();
+  group.name = `memory-trace-${id}`;
+  group.position.set(...position);
+  group.rotation.set(...rotation);
+  const printMaterial = new THREE.MeshStandardMaterial({ color: 0x514a40, metalness: 0.22, roughness: 0.38, emissive: 0x090806 });
+  for (const [x,y,radius,angle] of [[0,0,.026,0], [.034,.012,.019,.45], [-.026,.024,.014,-.35]] as const) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius,.0028,4,16), printMaterial);
+    ring.position.set(x,y,0);
+    ring.rotation.z=angle;
+    group.add(ring);
+  }
+  group.visible = false;
+  scene.add(group);
+}
+
 export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectionCounts: Record<string, number> = {}): void {
   const photo = scene.getObjectByName('photo-frame');
   const photoImage = scene.getObjectByName('photo-image');
@@ -32,23 +49,19 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
   }
   if (breakerSwitch) breakerSwitch.rotation.z = day >= 7 ? -0.42 : 0.42;
 
-  // Persistent inspection habits leave tiny physical changes in the room.
-  const mirrorFrame = scene.getObjectByName('mirror-frame');
-  const mirror = scene.getObjectByName('mirror');
-  const deskDrawer = scene.getObjectByName('desk-drawer');
-  const photoFrame = scene.getObjectByName('photo-frame');
+  // The most frequently inspected object keeps a faint fingerprint trace.
+  const trace = getMemoryRoomTrace(inspectionCounts);
+  for (const id of ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']) {
+    const mark = scene.getObjectByName(`memory-trace-${id}`);
+    if (mark) mark.visible = trace?.target === id;
+  }
+  const strength = trace ? Math.min(1, 0.45 + (trace.repetitions-2)*0.12) : 0;
+  if (mirrorFrame) { mirrorFrame.rotation.y = trace?.target === 'mirror' ? -0.018*strength : 0; mirrorFrame.position.x = 2.55 + (trace?.target === 'mirror' ? 0.035*strength : 0); }
+  if (mirror) { mirror.rotation.y = trace?.target === 'mirror' ? -0.012*strength : 0; mirror.position.x = 2.55 + (trace?.target === 'mirror' ? 0.035*strength : 0); }
+  if (deskDrawer) { deskDrawer.position.z = trace?.target === 'desk-drawer' || trace?.target === 'drawer-paper' ? 0.35 - 0.075*strength : 0.35; deskDrawer.rotation.x = trace?.target === 'desk-drawer' || trace?.target === 'drawer-paper' ? 0.018*strength : 0; }
+  if (photoFrame) photoFrame.rotation.z = (day >= 8 ? -0.035 : 0) + (trace?.target === 'photo' ? -0.022*strength : 0);
   const clock = scene.getObjectByName('clock');
-  const traceEntries = ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']
-    .map(id => ({ id, count: Number.isFinite(inspectionCounts[id]) ? Math.max(0, Math.min(100, Math.floor(inspectionCounts[id]))) : 0 }))
-    .filter(entry => entry.count >= 2)
-    .sort((a,b) => b.count-a.count);
-  const trace = traceEntries[0];
-  const strength = trace ? Math.min(1, 0.45 + (trace.count-2)*0.12) : 0;
-  if (mirrorFrame) { mirrorFrame.rotation.y = trace?.id === 'mirror' ? -0.018*strength : 0; mirrorFrame.position.x = 2.55 + (trace?.id === 'mirror' ? 0.035*strength : 0); }
-  if (mirror) { mirror.rotation.y = trace?.id === 'mirror' ? -0.012*strength : 0; mirror.position.x = 2.55 + (trace?.id === 'mirror' ? 0.035*strength : 0); }
-  if (deskDrawer) { deskDrawer.position.z = trace?.id === 'desk-drawer' || trace?.id === 'drawer-paper' ? 0.35 - 0.075*strength : 0.35; deskDrawer.rotation.x = trace?.id === 'desk-drawer' || trace?.id === 'drawer-paper' ? 0.018*strength : 0; }
-  if (photoFrame) photoFrame.rotation.z = (day >= 8 ? -0.035 : 0) + (trace?.id === 'photo' ? -0.022*strength : 0);
-  if (clock) clock.rotation.z = trace?.id === 'clock' ? 0.012*strength : 0;
+  if (clock) clock.rotation.z = trace?.target === 'clock' ? 0.012*strength : 0;
 }
 
 
@@ -515,6 +528,15 @@ const hallwayLight = pointLight(0x8999bd, 3.2, [0, 2.5, -8.8], 8);
 pointLight(0x8791a8, 1.45, [4.9, 2.5, -10], 6.5);
 pointLight(0xa5b3c8, 1.25, [10.4, 2.65, -11.8], 5.2);
 void knob;
+
+// Barely visible skin-oil marks are revealed by the player's flashlight on close inspection.
+createMemoryFingerprint(scene, 'mirror', [2.55, 1.62, -3.724]);
+createMemoryFingerprint(scene, 'desk-drawer', [2.55, .68, .054]);
+createMemoryFingerprint(scene, 'drawer-paper', [2.55, .817, .34], [-Math.PI/2, 0, 0]);
+createMemoryFingerprint(scene, 'photo', [-2.45, 1.35, -2.552]);
+createMemoryFingerprint(scene, 'clock', [-1.35, 2.55, -3.772]);
+createMemoryFingerprint(scene, 'note', [2.55, .967, .35], [-Math.PI/2, 0, 0]);
+createMemoryFingerprint(scene, 'archive-files', [6.95, 1.195, -8.65], [-Math.PI/2, 0, 0]);
 
 
   return {
