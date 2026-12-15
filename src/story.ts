@@ -558,3 +558,49 @@ export function getNpcOrderMemory(inspected: readonly string[], dialogueHistory:
     verdict: 'contradicted'
   };
 }
+
+
+export type NpcHabitMemory = {
+  line: string;
+  repeatedTarget: string | null;
+  skippedTarget: string | null;
+};
+
+/** Summarizes repeated inspections and important objects left unexamined. */
+export function getNpcHabitMemory(
+  inspectionCounts: Readonly<Record<string, number>> = {},
+  inspected: readonly string[] = []
+): NpcHabitMemory {
+  const labels: Record<string, string> = {
+    photo: '사진',
+    clock: '시계',
+    note: '쪽지',
+    mirror: '거울',
+    'boarded-window': '못 박힌 창문',
+    'drawer-paper': '서랍 속 메모',
+    'archive-recorder': '녹음기',
+    'archive-files': '기록철',
+    'desk-drawer': '책상 서랍'
+  };
+  const clueOrder = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files','desk-drawer'];
+  const repeatedTarget = clueOrder
+    .filter(id => Number.isFinite(inspectionCounts[id]) && inspectionCounts[id] >= 2)
+    .sort((a,b) => inspectionCounts[b] - inspectionCounts[a])[0] ?? null;
+  const totalInspections = Object.values(inspectionCounts)
+    .reduce((sum,count) => sum + (Number.isFinite(count) ? Math.max(0,count) : 0), 0);
+  const skippedTarget = totalInspections >= 4
+    ? clueOrder.find(id => !inspected.includes(id)) ?? null
+    : null;
+  if (!repeatedTarget && !skippedTarget) return { line:'', repeatedTarget:null, skippedTarget:null };
+  const repeatedLine = repeatedTarget
+    ? `“${labels[repeatedTarget]}을(를) 여러 번 확인했지. 한 번 본 것으로는 마음이 놓이지 않았던 모양이야.”`
+    : '';
+  const skippedLine = skippedTarget
+    ? `“반면 ${labels[skippedTarget]}은(는) 끝내 확인하지 않았어. 일부러 피한 건지, 다른 흔적에 집중하느라 지나친 건지는 모르겠어.”`
+    : '';
+  return {
+    line: [repeatedLine, skippedLine].filter(Boolean).join(' '),
+    repeatedTarget,
+    skippedTarget
+  };
+}

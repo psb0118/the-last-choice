@@ -448,3 +448,29 @@ test('NPC checks the claimed first clue against the real inspection order', asyn
  assert.match(main,/kind:'claim-first-photo'/);
  assert.match(state,/claim-first-photo/);
 });
+
+
+test('NPC remembers repeatedly inspected objects and carefully qualifies unexamined clues', async () => {
+ const {getNpcHabitMemory}=await import('../src/story.ts');
+ const repeated=getNpcHabitMemory({photo:3,clock:1,note:1},['photo','clock','note']);
+ assert.equal(repeated.repeatedTarget,'photo');
+ assert.equal(repeated.skippedTarget,'mirror');
+ assert.match(repeated.line,/사진을 여러 번 확인했지/);
+ assert.match(repeated.line,/거울은 끝내 확인하지 않았어/);
+ assert.match(repeated.line,/일부러 피한 건지/);
+ const noRepeated=getNpcHabitMemory({photo:1,clock:1,note:1,mirror:1},['photo','clock','note','mirror']);
+ assert.equal(noRepeated.repeatedTarget,null);
+ assert.equal(noRepeated.skippedTarget,'boarded-window');
+ const insufficient=getNpcHabitMemory({photo:1,clock:1},['photo','clock']);
+ assert.equal(insufficient.line,'');
+ const empty=getNpcHabitMemory({},[]);
+ assert.equal(empty.line,'');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
+ assert.match(main,/state\.inspectionCounts\[target\.id\] = Math\.min\(100/);
+ assert.match(main,/getNpcHabitMemory\(state\.inspectionCounts \?\? \{\}, state\.inspected\)/);
+ assert.match(main,/step === 1 && habitMemory\.line/);
+ assert.match(state,/inspectionCounts\?: Record<string, number>/);
+ assert.match(state,/v\.inspectionCounts === undefined/);
+});

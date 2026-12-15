@@ -10,6 +10,8 @@ export type StoryState = {
   storyChoices: StoryDecision[];
   /** Optional for compatibility with existing v4 saves. */
   storyDialogueHistory?: string[];
+  /** Optional per-object inspection totals, retained across saves and days. */
+  inspectionCounts?: Record<string, number>;
   truth: boolean;
   ending: StoryEnding;
   day: number;
@@ -36,6 +38,7 @@ function isValidState(value: unknown): value is StoryState {
     && Number.isInteger(v.storyStep) && Number(v.storyStep) >= 0 && Number(v.storyStep) <= 4
     && Array.isArray(v.storyChoices) && v.storyChoices.every(item => item === 'truth' || item === 'hide')
     && (v.storyDialogueHistory === undefined || (Array.isArray(v.storyDialogueHistory) && v.storyDialogueHistory.every(item => typeof item === 'string' && /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo)$/.test(item))))
+    && (v.inspectionCounts === undefined || (!!v.inspectionCounts && typeof v.inspectionCounts === 'object' && !Array.isArray(v.inspectionCounts) && Object.entries(v.inspectionCounts as Record<string, unknown>).every(([key,count]) => key.length > 0 && Number.isInteger(count) && Number(count) >= 0 && Number(count) <= 100)))
     && typeof v.truth === 'boolean'
     && (v.ending === null || v.ending === 'truth' || v.ending === 'escape' || v.ending === 'stay')
     && Number.isInteger(v.day) && Number(v.day) >= 1 && Number(v.day) <= 10
