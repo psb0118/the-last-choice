@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/state.ts';
-import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcResponseTiming } from '../src/story.ts';
+import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcResponseTiming } from '../src/story.ts';
 
 test('story chapter selection clamps to the available range', () => {
   const state = createInitialState();
@@ -97,4 +97,31 @@ test('maintenance confrontation promotes the discovered contradiction to the tru
   assert.match(main, /state\.storyChoices\.push\('truth'\)/);
   const story = await readFile(new URL('../src/story.ts', import.meta.url), 'utf8');
   assert.match(story, /const clueIds = \['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'\]/);
+});
+
+
+test('final scene behavior changes with evidence and whether the contradiction was confronted', () => {
+  const records = ['maintenance-log', 'maintenance-breaker'];
+  const ordinary = getFinalSceneProfile(['photo'], []);
+  assert.equal(ordinary.key, 'ordinary');
+  const unresolved = getFinalSceneProfile(records, []);
+  assert.equal(unresolved.key, 'unresolved');
+  assert.match(unresolved.line, /직접 묻지 않은 질문/);
+  const confronted = ['2:confront-maintenance'];
+  const partial = getFinalSceneProfile(records, confronted);
+  assert.equal(partial.key, 'contradiction');
+  assert.ok(partial.xOffset < 0);
+  const complete = getFinalSceneProfile([...records, 'archive-recorder', 'archive-files'], confronted);
+  assert.equal(complete.key, 'exposed');
+  assert.match(complete.line, /관찰자는 문밖에만 있었던 것이 아니었다/);
+  assert.ok(complete.zOffset < 0);
+});
+
+test('ending applies the evidence-based final scene profile to the NPC and room', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /getFinalSceneProfile\(state\.inspected, state\.storyDialogueHistory \?\? \[\]\)/);
+  assert.match(main, /outsideFigure\.position\.x = outsideFigureStartX \+ finalScene\.xOffset/);
+  assert.match(main, /figureHead\.rotation\.y = finalScene\.headYaw/);
+  assert.match(main, /마지막 장면/);
 });

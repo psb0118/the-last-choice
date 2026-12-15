@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -648,6 +648,7 @@ function renderStory() {
     recordCompletedRun(state);
     save();
     const presentation=getEndingPresentation(ending);
+    const finalScene = getFinalSceneProfile(state.inspected, state.storyDialogueHistory ?? []);
     ui.storyEyebrow.textContent='ENDING · '+presentation.subtitle.toUpperCase();
     ui.storyTitle.textContent=presentation.title;
     ui.storyCopy.textContent=presentation.description
@@ -678,6 +679,19 @@ function renderStory() {
       outsideFigure.position.z=outsideFigureStartZ-1.8;
       figureHead.rotation.y=Math.PI*.45;
     }
+    // The final visitor blocking and posture now reflect the evidence the player actually connected.
+    outsideFigure.position.x = outsideFigureStartX + finalScene.xOffset;
+    outsideFigure.position.z = outsideFigureStartZ + finalScene.zOffset;
+    outsideFigure.rotation.y = finalScene.key === 'exposed' ? -0.3 : finalScene.key === 'contradiction' ? 0.24 : outsideFigure.rotation.y;
+    figureHead.rotation.y = finalScene.headYaw;
+    figureBody.rotation.z = finalScene.bodyTilt;
+    if (finalScene.key === 'exposed') {
+      hallwayLight.color.setHex(0xffe6bf);
+      hallwayLight.intensity = Math.max(hallwayLight.intensity, 10);
+    } else if (finalScene.key === 'contradiction') {
+      hallwayLight.intensity = Math.max(hallwayLight.intensity, 5);
+    }
+    ui.storyCopy.textContent += '\n\n마지막 장면\n' + finalScene.line;
     const credits=document.createElement('button');
     credits.textContent='크레딧 보기';
     credits.addEventListener('click',()=>{

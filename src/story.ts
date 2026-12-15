@@ -172,6 +172,62 @@ export function getNpcMaintenanceMemory(inspected: readonly string[]): NpcMainte
 }
 
 
+export type FinalSceneProfile = {
+  key: 'ordinary' | 'unresolved' | 'contradiction' | 'exposed';
+  line: string;
+  xOffset: number;
+  zOffset: number;
+  headYaw: number;
+  bodyTilt: number;
+};
+
+/** Evidence and the player's confrontation determine how the visitor behaves after the final choice. */
+export function getFinalSceneProfile(inspected: readonly string[], dialogueHistory: readonly string[]): FinalSceneProfile {
+  const hasBothMaintenance = inspected.includes('maintenance-log') && inspected.includes('maintenance-breaker');
+  const confronted = dialogueHistory.includes('2:confront-maintenance');
+  const hasRecorder = inspected.includes('archive-recorder');
+  const hasFiles = inspected.includes('archive-files');
+
+  if (hasBothMaintenance && confronted && hasRecorder && hasFiles) {
+    return {
+      key: 'exposed',
+      line: '문밖의 사람은 천천히 문 옆으로 물러나 길을 비켰다. 그가 서 있던 자리에도 방 안과 똑같은 조명이 켜졌다. 관찰자는 문밖에만 있었던 것이 아니었다.',
+      xOffset: 1.05,
+      zOffset: -1.6,
+      headYaw: -0.22,
+      bodyTilt: -0.05
+    };
+  }
+  if (hasBothMaintenance && confronted) {
+    return {
+      key: 'contradiction',
+      line: '문밖의 사람은 대답 대신 한 걸음 가까이 다가왔다. 모순은 밝혀졌지만, 녹음기와 기록철의 빈칸은 아직 남아 있다.',
+      xOffset: -0.18,
+      zOffset: 0.22,
+      headYaw: 0.62,
+      bodyTilt: 0.035
+    };
+  }
+  if (hasBothMaintenance) {
+    return {
+      key: 'unresolved',
+      line: '문밖의 사람은 문 옆에서 움직이지 않았다. 두 기록의 모순을 알아냈지만, 직접 묻지 않은 질문은 그대로 남았다.',
+      xOffset: 0,
+      zOffset: 0.15,
+      headYaw: 0.38,
+      bodyTilt: 0.015
+    };
+  }
+  return {
+    key: 'ordinary',
+    line: '문밖의 사람은 아무 말 없이 복도 끝을 바라봤다.',
+    xOffset: 0,
+    zOffset: 0,
+    headYaw: 0.08,
+    bodyTilt: 0
+  };
+}
+
 export type EndingChoice = 'truth-final' | 'trust' | 'stay';
 export type EndingEvaluation = {
   ending: Exclude<StoryEnding, null>;
