@@ -18,6 +18,7 @@ import { createNpcController } from './npc.ts';
 import { registerGameInput } from './input.ts';
 import { getInteractionRoute, isCorrectPuzzleCode, updateDailyChoice } from './interaction.ts';
 import { getCoreClueCount, isFirstCoreClueInspection } from './investigation.ts';
+import { getSleepGate, getAdvancedDayState } from './sleep.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -525,7 +526,8 @@ function attemptSleep() {
   document.exitPointerLock();
   openPanel(ui.sleep);
   ui.dayChoices.innerHTML='';
-  if(state.day===10){
+  const sleepGate = getSleepGate(state.day, state.dayInspected);
+  if(sleepGate.kind === 'final-day'){
     ui.sleepTitle.textContent='마지막 날은 잠들 수 없다';
     ui.sleepCopy.textContent='열 번째 아침은 반복되지 않는다. 오늘의 임무와 여덟 가지 핵심 흔적을 모두 확인한 뒤 복도 끝의 문으로 가야 한다.';
     ui.sleepAction.textContent='문으로 향한다';
@@ -534,11 +536,9 @@ function attemptSleep() {
     return;
   }
   const mission=getDailyMission(state.day);
-  const progress=getMissionProgress(state.day,state.dayInspected);
-  if(!canSleep(state.day,state.dayInspected)){
-    const labels:Record<string,string>={photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모','archive-recorder':'오래된 녹음기','archive-files':'기록철'};
+  if(sleepGate.kind === 'incomplete'){
     ui.sleepTitle.textContent='오늘의 임무가 끝나지 않았다';
-    ui.sleepCopy.textContent=`아직 확인하지 않은 흔적: ${progress.missing.map(id=>labels[id]??id).join(', ')}.\n진행도 ${progress.complete}/${progress.required}. 임무를 마치기 전에는 다음 날로 넘어갈 수 없다.`;
+    ui.sleepCopy.textContent=sleepGate.message;
     ui.sleepAction.textContent='계속 조사하기';
     ui.sleepAction.disabled=false;
     ui.sleepAction.onclick=()=>{closePanel(ui.sleep);renderer.domElement.requestPointerLock();};
@@ -549,7 +549,7 @@ function attemptSleep() {
   ui.sleepAction.textContent='잠들기';
   ui.sleepAction.disabled=false;
   ui.sleepAction.onclick=()=>{
-    state.day=Math.min(10,state.day+1);
+    Object.assign(state, getAdvancedDayState(state.day));
     state.roomReturnCount = 0;
     hasLeftBedroom = false;
     roomReturnTrackingDay = state.day;
