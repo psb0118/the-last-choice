@@ -219,13 +219,14 @@ test('choice-driven room details are deterministic and based on accumulated dail
 test('NPC gaze response is camera-aligned, smooth, and allocation-free in the render loop',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/npc.ts', import.meta.url), 'utf8');
+ const memorySource = await readFile(new URL('../src/npc-memory.ts', import.meta.url), 'utf8');
  assert.ok(source.includes('const npcHeadWorld = new THREE.Vector3()'));
  assert.ok(source.includes('const gazeAlignment = npcGazeDirection.dot(cameraToNpc)'));
  assert.ok(source.includes('gazeAlignment > 0.78'));
  assert.ok(source.includes('Math.atan2(playerDirection.x, playerDirection.z)'));
  assert.ok(source.includes('figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend)'));
  assert.ok(source.includes('const gazeHeadTilt = moodTarget.headTilt + evidenceHeadTilt'));
- assert.ok(source.includes('avoidGazeUntil = time + 1350'));
+ assert.ok(memorySource.includes('avoidGazeUntil = time + 1350'));
  assert.ok(source.includes('const gazeHeadYaw = avoidingGaze ? moodTarget.headYaw + avoidGazeOffset : naturalHeadYaw'));
  assert.ok(source.includes('function updateMood('));
 });
@@ -303,9 +304,9 @@ test('NPC briefly remembers the last visible bearing when the player circles beh
  assert.equal(far.remembering,false);
  assert.equal(far.bodyYaw,0);
  const {readFile}=await import('node:fs/promises');
- const source=await readFile(new URL('../src/npc.ts',import.meta.url),'utf8');
+ const source=await readFile(new URL('../src/npc-memory.ts',import.meta.url),'utf8');
  assert.match(source,/lastKnownWorldYaw/);
- assert.match(source,/frame\.time - lastKnownAt/);
+ assert.match(source,/time - lastKnownAt/);
 });
 
 
