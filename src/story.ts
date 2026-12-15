@@ -119,6 +119,37 @@ export function getNpcMemory(state: Pick<StoryState, 'dailyChoices' | 'inspected
 }
 
 
+export type NpcMaintenanceMemory = {
+  line: string;
+  discovered: 'none' | 'log' | 'breaker' | 'both';
+};
+
+/** Connects the two maintenance records only when the player actually inspected them. */
+export function getNpcMaintenanceMemory(inspected: readonly string[]): NpcMaintenanceMemory {
+  const hasLog = inspected.includes('maintenance-log');
+  const hasBreaker = inspected.includes('maintenance-breaker');
+  if (hasLog && hasBreaker) {
+    return {
+      discovered: 'both',
+      line: '“작업 일지에는 조명이 고장 난 적이 없다고 적혀 있어. 그런데 분전반의 메모는 전원이 꺼져 있었다고 하지. 두 기록은 같은 순간을 설명하는데, 서로 맞지 않아. 누군가 기록을 바꿨거나… 처음부터 서로 다른 상황을 적은 거겠지.”'
+    };
+  }
+  if (hasLog) {
+    return {
+      discovered: 'log',
+      line: '“작업 일지를 읽었구나. 조명은 고장 난 적이 없고, 누군가 지나갈 때만 꺼진다고 적혀 있었지. 그건 전기 문제가 아니라 누군가의 움직임을 감지한다는 뜻일 수도 있어.”'
+    };
+  }
+  if (hasBreaker) {
+    return {
+      discovered: 'breaker',
+      line: '“분전반을 확인했네. 스위치가 바뀌어도 전원 표시등은 켜져 있었지. 누군가 손댄 흔적은 있는데, 전원이 끊긴 흔적은 없어.”'
+    };
+  }
+  return { discovered: 'none', line: '' };
+}
+
+
 export type EndingChoice = 'truth-final' | 'trust' | 'stay';
 export type EndingEvaluation = {
   ending: Exclude<StoryEnding, null>;

@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcMaintenanceMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -605,6 +605,7 @@ function renderStory() {
   const claimMemory = getNpcClaimMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const orderMemory = getNpcOrderMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const habitMemory = getNpcHabitMemory(state.inspectionCounts ?? {}, state.inspected);
+  const maintenanceMemory = getNpcMaintenanceMemory(state.inspected);
   body += `\n\n${dialogueBranch.line}`;
   if (conversationMemory.line) body += `\n\n${conversationMemory.line}`;
   if (repetitionMemory.line) body += `\n\n${repetitionMemory.line}`;
@@ -615,6 +616,7 @@ function renderStory() {
   if (claimMemory.line) body += `\n\n${claimMemory.line}`;
   if (orderMemory.line) body += `\n\n${orderMemory.line}`;
   if (step === 1 && habitMemory.line) body += `\n\n${habitMemory.line}`;
+  if (step === 2 && maintenanceMemory.line) body += `\n\n${maintenanceMemory.line}`;
   options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));
   if(step===0){
     body += `\n\n${memory.openingLine}\n${memory.choiceLine}\n${memory.evidenceLine}`;
