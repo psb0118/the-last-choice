@@ -57,8 +57,8 @@ test('maintenance confrontation is available only with both records and changes 
   const trusting = getNpcMaintenanceConfrontation(both, 3, 0);
   const doubtful = getNpcMaintenanceConfrontation(both, 0, 3);
   assert.match(balanced, /전원은 살아 있었고/);
-  assert.match(trusting, /더는 피하지 않을게/);
-  assert.match(doubtful, /네가 의심한 게 옳았어/);
+  assert.match(trusting, /전원 표시등이 계속 켜져/);
+  assert.match(doubtful, /네 의심이 맞아/);
   assert.notEqual(trusting, doubtful);
   assert.ok(getNpcResponseTiming('confront-maintenance', 0, 0).delayMs > 0);
 });
