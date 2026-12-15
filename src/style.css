@@ -108,3 +108,10 @@ button:disabled{opacity:.45;cursor:default;filter:grayscale(.5)}
   .intro-details, .platform-note { max-width: 100%; }
   .panel { width: min(94vw, 510px); }
 }
+
+
+#flashlight-hud{position:absolute;z-index:2;right:28px;top:50px;padding:7px 10px;background:rgba(8,9,11,.68);border:1px solid rgba(211,190,157,.18);color:rgba(232,223,206,.78);font:10px 'DM Mono',monospace;letter-spacing:.08em;pointer-events:none}#flashlight-hud.off{color:rgba(190,125,115,.9);border-color:rgba(190,95,85,.35)}
+#glitch{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,rgba(230,230,230,.11) 0 1px,transparent 1px 4px),linear-gradient(90deg,transparent 0 38%,rgba(170,30,30,.24) 48%,transparent 58%);mix-blend-mode:screen}
+#glitch.active{animation:failure-glitch .82s steps(2,end) both}
+@keyframes failure-glitch{0%{opacity:0;transform:translateX(0)}12%{opacity:.85;transform:translateX(-5px)}24%{transform:translateX(4px) skewX(2deg)}42%{opacity:.55;transform:translateX(-2px)}65%{opacity:.8;transform:translateX(3px)}100%{opacity:0;transform:translateX(0)}}
+@media(max-width:560px){#flashlight-hud{right:14px;top:72px;font-size:9px}}

@@ -23,7 +23,7 @@ const ui = {
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action') as HTMLButtonElement, pause: $('#pause'), resume: $('#resume'),
-  dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
+  dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), flashlightHud: $('#flashlight-hud'), glitch: $('#glitch'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, story: ui.story });
 modal.setModal('intro');
