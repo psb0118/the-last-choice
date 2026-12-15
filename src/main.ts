@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -599,14 +599,16 @@ function renderStory() {
   const dialogueBranch = getNpcDialogueBranch(state, step);
   const conversationMemory = getNpcConversationMemory(state.storyDialogueHistory ?? [], step);
   const replyMemory = getNpcReplyMemory(state.storyDialogueHistory ?? [], state.trust, state.doubt, state.dailyChoices, state.inspected, step);
+  const repetitionMemory = getNpcRepetitionMemory(state.storyDialogueHistory ?? [], step, state.inspected);
   const consistencyMemory = getNpcConsistencyMemory(state.dailyChoices, state.storyDialogueHistory ?? [], step);
   const claimMemory = getNpcClaimMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const orderMemory = getNpcOrderMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const habitMemory = getNpcHabitMemory(state.inspectionCounts ?? {}, state.inspected);
   body += `\n\n${dialogueBranch.line}`;
   if (conversationMemory.line) body += `\n\n${conversationMemory.line}`;
-  if (replyMemory.line) body += `\n\n${replyMemory.line}`;
-  if (conversationMemory.patternLine) body += `\n${conversationMemory.patternLine}`;
+  if (repetitionMemory.line) body += `\n\n${repetitionMemory.line}`;
+  else if (replyMemory.line) body += `\n\n${replyMemory.line}`;
+  if (conversationMemory.patternLine && !repetitionMemory.line) body += `\n${conversationMemory.patternLine}`;
   if (consistencyMemory.line) body += `\n\n${consistencyMemory.line}`;
   if (claimMemory.line) body += `\n\n${claimMemory.line}`;
   if (orderMemory.line) body += `\n\n${orderMemory.line}`;

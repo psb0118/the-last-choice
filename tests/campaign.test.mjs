@@ -562,3 +562,28 @@ test('NPC reply content and length adapt to the previous answer, evidence, and r
  assert.match(main,/getNpcReplyMemory\(state\.storyDialogueHistory/);
  assert.match(main,/if \(replyMemory\.line\) body \+=/);
 });
+
+
+test('NPC avoids repeating the same answer when the player repeats a dialogue choice', async () => {
+ const {getNpcRepetitionMemory}=await import('../src/story.ts');
+ const trust=getNpcRepetitionMemory(['0:trust','1:trust'],2,['photo','clock']);
+ assert.equal(trust.repeatedChoice,'trust');
+ assert.equal(trust.repeatCount,2);
+ assert.match(trust.line,/같은 말을 되풀이하지 않을게/);
+ const doubt=getNpcRepetitionMemory(['0:doubt','1:doubt'],2,['photo']);
+ assert.equal(doubt.repeatedChoice,'doubt');
+ assert.match(doubt.line,/같은 변명을 늘어놓지는 않겠어/);
+ const truth=getNpcRepetitionMemory(['0:truth','1:truth'],2,['photo','clock','note']);
+ assert.equal(truth.repeatedChoice,'truth');
+ assert.match(truth.line,/흔적은 3개/);
+ const changed=getNpcRepetitionMemory(['0:trust','1:doubt'],2,[]);
+ assert.equal(changed.line,'');
+ assert.equal(changed.repeatCount,1);
+ assert.equal(getNpcRepetitionMemory(['0:trust'],2,[]).line,'');
+ assert.equal(getNpcRepetitionMemory(['0:trust','1:trust'],1,[]).line,'');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcRepetitionMemory\(state\.storyDialogueHistory \?\? \[\], step, state\.inspected\)/);
+ assert.match(main,/if \(repetitionMemory\.line\) body \+=/);
+ assert.match(main,/conversationMemory\.patternLine && !repetitionMemory\.line/);
+});

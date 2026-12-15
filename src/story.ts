@@ -709,6 +709,44 @@ export function getNpcReplyMemory(
   return { line: '', tone: 'none', length: 'short' };
 }
 
+export type NpcRepetitionMemory = {
+  line: string;
+  repeatedChoice: string | null;
+  repeatCount: number;
+};
+
+/** Replaces a repeated generic reply with a fresh, choice-aware response. */
+export function getNpcRepetitionMemory(
+  dialogueHistory: readonly string[],
+  step: number,
+  inspected: readonly string[] = []
+): NpcRepetitionMemory {
+  if (step < 2) return { line: '', repeatedChoice: null, repeatCount: 0 };
+  const safeHistory = dialogueHistory
+    .map(item => {
+      const match = /^(\d+):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo)$/.exec(item);
+      return match ? { step: Number(match[1]), choice: match[2] } : null;
+    })
+    .filter((item): item is { step: number; choice: string } => item !== null && item.step < step);
+  const previous = safeHistory.find(item => item.step === step - 1);
+  if (!previous) return { line: '', repeatedChoice: null, repeatCount: 0 };
+  const repeatCount = safeHistory.filter(item => item.choice === previous.choice).length;
+  if (repeatCount < 2) return { line: '', repeatedChoice: null, repeatCount };
+  const clueCount = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files']
+    .filter(id => inspected.includes(id)).length;
+  const lines: Record<string, string> = {
+    trust: '“아까도 내 말을 믿어도 되는지 물었고, 이번에도 내 쪽으로 한 걸음 다가왔어. 같은 말을 되풀이하지 않을게. 이번에는 네가 확인한 기록에 맞춰 대답하겠어.”',
+    doubt: '“앞서도 나를 의심했고, 지금도 거리를 두는구나. 같은 변명을 늘어놓지는 않겠어. 네가 직접 확인한 사실만으로 판단해.”',
+    truth: '“두 번이나 기록을 확인하겠다고 했지. 같은 설명을 반복하지 않을게. 지금 네 손에 남은 흔적은 ' + clueCount + '개야. 그 기록부터 하나씩 연결해 보자.”',
+    'truth-final': '“마지막에도 기록을 완성하겠다고 했어. 같은 말을 더 보태기보다, 네가 모은 ' + clueCount + '개의 흔적이 가리키는 결론을 존중할게.”'
+  };
+  return {
+    line: lines[previous.choice] ?? '“같은 질문을 다시 꺼냈다는 건 아직 답이 충분하지 않았다는 뜻이겠지. 이번에는 앞선 대답과 다른 사실부터 이야기할게.”',
+    repeatedChoice: previous.choice,
+    repeatCount
+  };
+}
+
 export type NpcResponseChoice = 'trust' | 'truth' | 'doubt' | 'truth-final' | 'stay' | 'claim-files' | 'claim-first-photo';
 export type NpcResponseTiming = {
   delayMs: number;
