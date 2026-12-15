@@ -10,7 +10,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getMemoryRoomTrace } from './campaign';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -85,7 +85,7 @@ const room = createRoom(scene, colliders, interactables);
 // Interactable geometry is static after room creation; cache it instead of rebuilding arrays every frame.
 const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
 const centerScreen = new THREE.Vector2(0, 0);
-applyDailyRoomChanges(scene, state.day);
+applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
 applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorShadowLegs, corridorFalseDoor } = room;
 // Keep real-time shadows selective for Iris Xe-class GPUs: dynamic figures and the exit door cast;
