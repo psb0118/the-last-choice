@@ -506,7 +506,7 @@ test('NPC body language reflects trust, doubt, repeated inspection, and skipped 
  assert.match(main,/bodyTilt: .*\+ emotionalPose\.bodyLean/);
  assert.match(main,/armTilt: .*\+ emotionalPose\.armAngle/);
  assert.match(main,/headTilt: .*\+ emotionalPose\.headTilt/);
- assert.match(main,/npcTargetHeadYaw \+= emotionalPose\.headYaw/);
+ assert.match(main,/headYaw: .*\+ emotionalPose\.headYaw/);
 });
 
 
