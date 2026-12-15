@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createBox, createPointLight } from './world.ts';
-import { getMemoryRoomTrace } from './campaign.ts';
+import { getMemoryRoomTraces } from './campaign.ts';
 
 export type RoomInteractable = {
   mesh: THREE.Object3D;
@@ -31,17 +31,29 @@ function getTraceStrength(repetitions: number): number {
   return Math.min(1, 0.45 + (repetitions - 2) * 0.12);
 }
 
-/** Closed resting position of the desk drawer, including a repeated-inspection trace. */
+function getTraceMap(inspectionCounts: Record<string, number>): Record<string, number> {
+  const map: Record<string, number> = {};
+  for (const trace of getMemoryRoomTraces(inspectionCounts)) map[trace.target] = trace.repetitions;
+  return map;
+}
+
+function getDrawerRepetitions(traceMap: Record<string, number>): number {
+  return Math.max(traceMap['desk-drawer'] ?? 0, traceMap['drawer-paper'] ?? 0);
+}
+
+function getDrawerRestZ(drawerRepetitions: number): number {
+  return drawerRepetitions ? 0.35 - 0.075 * getTraceStrength(drawerRepetitions) : 0.35;
+}
+
+/** Closed resting position of the desk drawer, including repeated-inspection traces. */
 export function getDrawerTraceRestZ(inspectionCounts: Record<string, number> = {}): number {
-  const trace = getMemoryRoomTrace(inspectionCounts);
-  if (!trace || (trace.target !== 'desk-drawer' && trace.target !== 'drawer-paper')) return 0.35;
-  return 0.35 - 0.075 * getTraceStrength(trace.repetitions);
+  return getDrawerRestZ(getDrawerRepetitions(getTraceMap(inspectionCounts)));
 }
 
 export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectionCounts: Record<string, number> = {}): void {
   scene.userData.inspectionCounts = inspectionCounts;
-  const trace = getMemoryRoomTrace(inspectionCounts);
-  const strength = trace ? getTraceStrength(trace.repetitions) : 0;
+  const traceMap = getTraceMap(inspectionCounts);
+  const traceStrength = (id: string) => traceMap[id] ? getTraceStrength(traceMap[id]) : 0;
   const photo = scene.getObjectByName('photo-frame');
   const photoImage = scene.getObjectByName('photo-image');
   const clockHand = scene.getObjectByName('clock-hand');
@@ -57,16 +69,16 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
   if (photoImage) photoImage.rotation.z = day >= 8 ? -0.035 : 0;
   if (clockHand) clockHand.rotation.z = day >= 5 ? (day - 4) * 0.045 : 0;
   if (note) {
-    const noteTrace = trace?.target === 'note';
+    const noteStrength = traceStrength('note');
     note.rotation.z = day >= 7 ? 0.055 : day >= 4 ? 0.025 : 0;
-    note.rotation.x = noteTrace ? 0.055*strength : 0;
-    note.position.x = 2.55 + (noteTrace ? 0.045*strength : 0);
+    note.rotation.x = 0.055*noteStrength;
+    note.position.x = 2.55 + 0.045*noteStrength;
   }
   if (archiveFile) {
-    const archiveFilesTrace = trace?.target === 'archive-files';
-    archiveFile.rotation.y = (day >= 6 ? 0.045 : 0) + (archiveFilesTrace ? -0.075*strength : 0);
-    archiveFile.rotation.z = (day >= 10 ? -0.035 : 0) + (archiveFilesTrace ? -0.03*strength : 0);
-    archiveFile.position.x = 6.95 + (archiveFilesTrace ? 0.04*strength : 0);
+    const archiveStrength = traceStrength('archive-files');
+    archiveFile.rotation.y = (day >= 6 ? 0.045 : 0) - 0.075*archiveStrength;
+    archiveFile.rotation.z = (day >= 10 ? -0.035 : 0) - 0.03*archiveStrength;
+    archiveFile.position.x = 6.95 + 0.04*archiveStrength;
   }
   if (maintenanceLog) {
     maintenanceLog.rotation.z = day >= 9 ? -0.065 : day >= 4 ? 0.035 : 0;
@@ -74,22 +86,23 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
   }
   if (breakerSwitch) breakerSwitch.rotation.z = day >= 7 ? -0.42 : 0.42;
 
-  // The most frequently inspected object keeps a faint fingerprint trace.
+  // Every repeatedly inspected object keeps its own faint fingerprint trace.
   for (const id of ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']) {
     const mark = scene.getObjectByName(`memory-trace-${id}`);
-    if (mark) mark.visible = trace?.target === id;
+    if (mark) mark.visible = Boolean(traceMap[id]);
   }
-  const isMirrorTrace = trace?.target === 'mirror';
-  if (mirrorFrame) { mirrorFrame.rotation.y = isMirrorTrace ? -0.018*strength : 0; mirrorFrame.position.x = 2.55 + (isMirrorTrace ? 0.035*strength : 0); }
-  if (mirror) { mirror.rotation.y = isMirrorTrace ? -0.012*strength : 0; mirror.position.x = 2.55 + (isMirrorTrace ? 0.035*strength : 0); }
+  const mirrorStrength = traceStrength('mirror');
+  if (mirrorFrame) { mirrorFrame.rotation.y = -0.018*mirrorStrength; mirrorFrame.position.x = 2.55 + 0.035*mirrorStrength; }
+  if (mirror) { mirror.rotation.y = -0.012*mirrorStrength; mirror.position.x = 2.55 + 0.035*mirrorStrength; }
   if (deskDrawer) {
-    deskDrawer.position.z = getDrawerTraceRestZ(inspectionCounts);
-    deskDrawer.rotation.x = trace?.target === 'desk-drawer' || trace?.target === 'drawer-paper' ? 0.018*strength : 0;
+    const drawerRepetitions = getDrawerRepetitions(traceMap);
+    deskDrawer.position.z = getDrawerRestZ(drawerRepetitions);
+    deskDrawer.rotation.x = drawerRepetitions ? 0.018 * getTraceStrength(drawerRepetitions) : 0;
   }
   // The photo also receives a choice-driven tilt in applyChoiceRoomChanges, so keep both offsets.
-  if (photoFrame) photoFrame.rotation.z = (day >= 8 ? -0.035 : 0) + (trace?.target === 'photo' ? -0.022*strength : 0);
+  if (photoFrame) photoFrame.rotation.z = (day >= 8 ? -0.035 : 0) - 0.022 * traceStrength('photo');
   const clock = scene.getObjectByName('clock');
-  if (clock) clock.rotation.z = trace?.target === 'clock' ? 0.012*strength : 0;
+  if (clock) clock.rotation.z = 0.012 * traceStrength('clock');
 }
 
 
@@ -105,8 +118,8 @@ export function applyChoiceRoomChanges(scene: THREE.Scene, day: number, dailyCho
   const cable = scene.getObjectByName('bedside-cable-loop');
   const archiveFile = scene.getObjectByName('archive-files');
   const inspectionCounts = (scene.userData.inspectionCounts ?? {}) as Record<string, number>;
-  const trace = getMemoryRoomTrace(inspectionCounts);
-  const photoTraceTilt = trace?.target === 'photo' ? -0.022 * getTraceStrength(trace.repetitions) : 0;
+  const photoRepetitions = getTraceMap(inspectionCounts).photo ?? 0;
+  const photoTraceTilt = photoRepetitions ? -0.022 * getTraceStrength(photoRepetitions) : 0;
   if (photo) photo.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018 + photoTraceTilt;
   if (photoImage) photoImage.rotation.z = (day >= 8 ? -0.035 : 0) + leaning * 0.018;
   if (paperA) paperA.position.x = 1.25 + leaning * 0.12;
@@ -437,7 +450,7 @@ for (const [x, y] of [[-.29, -.37], [.29, -.37], [-.29, .37], [.29, .37]] as con
   photoPins.push(pin);
 }
 addInteractable(photo, 'photo', '낡은 사진', '사진 뒷면에는 희미하게 숫자 세 개가 적혀 있다. 첫 번째 숫자는 3이다. 나머지는 다른 물건에 남아 있을지 모른다.', undefined, [photoImage, photoInnerMat, ...photoPins]);
-const clock = new THREE.Group(); clock.position.set(-1.35, 2.55, -3.82); scene.add(clock);
+const clock = new THREE.Group(); clock.name = 'clock'; clock.position.set(-1.35, 2.55, -3.82); scene.add(clock);
 const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .08, 32), materials.metal);
 clockFace.rotation.x = Math.PI / 2; clock.add(clockFace);
 const hand = new THREE.Mesh(new THREE.BoxGeometry(.025, .24, .025), new THREE.MeshStandardMaterial({ color: 0x171717 }));

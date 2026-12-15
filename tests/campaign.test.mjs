@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
-import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getMemoryRoomTrace, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from '../src/campaign.ts';
+import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getMemoryRoomTraces, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from '../src/campaign.ts';
 
 test('campaign contains ten distinct daily missions',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
@@ -730,11 +730,17 @@ test('pursuer chooses between watching, hiding response, noise investigation, an
  assert.equal(pursue.approachSpeed,7.4);
 });
 
-test('repeated inspections select one persistent room trace without changing clue requirements',()=>{
- assert.deepEqual(getMemoryRoomTrace({mirror:4,'desk-drawer':2}),{target:'mirror',repetitions:4});
- assert.deepEqual(getMemoryRoomTrace({'desk-drawer':3,'drawer-paper':2}),{target:'desk-drawer',repetitions:3});
- assert.equal(getMemoryRoomTrace({mirror:1,photo:1}),null);
- assert.equal(getMemoryRoomTrace({mirror:Infinity,photo:-2}),null);
+test('every prop inspected at least twice gets its own persistent room trace',()=>{
+ assert.deepEqual(getMemoryRoomTraces({photo:2,note:3,'archive-files':4,mirror:1,clock:Infinity}),[
+  {target:'photo',repetitions:2},
+  {target:'note',repetitions:3},
+  {target:'archive-files',repetitions:4},
+ ]);
+ assert.deepEqual(getMemoryRoomTraces({'drawer-paper':2,'desk-drawer':2}),[
+  {target:'desk-drawer',repetitions:2},
+  {target:'drawer-paper',repetitions:2},
+ ]);
+ assert.deepEqual(getMemoryRoomTraces({photo:1,note:-3,clock:0}),[]);
 });
 
 test('remembered sound sensitivity scales recharge attraction chance safely',()=>{

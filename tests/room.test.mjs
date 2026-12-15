@@ -159,7 +159,7 @@ test('photo trace appears immediately and combines with choice tilt instead of b
 });
 
 
-test('note and archive-files traces apply together with day and choice offsets and reset cleanly', () => {
+test('note and archive-files traces follow saved counts without overwriting day and choice offsets and clear when counts reset', () => {
   const { scene } = makeRoom();
   const choices = ['1:trust', '2:trust'];
   const strength = 0.45 + 0.12;
@@ -184,6 +184,39 @@ test('note and archive-files traces apply together with day and choice offsets a
   assert.equal(scene.getObjectByName('memory-trace-note').visible, false, 'note fingerprint hidden');
   assertClose(note.rotation.x, 0, 'previous note trace cleared');
   assertClose(note.position.x, 2.55, 'previous note position restored');
+});
+
+
+test('all repeatedly inspected props keep their traces at the same time with day and choice offsets', () => {
+  const { scene } = makeRoom();
+  const choices = ['1:trust', '2:trust'];
+  const counts = { mirror: 2, 'desk-drawer': 2, 'drawer-paper': 3, photo: 2, clock: 2, note: 3, 'archive-files': 4 };
+  const strengthAt = (repetitions) => Math.min(1, 0.45 + (repetitions - 2) * 0.12);
+  const photo = scene.getObjectByName('photo-frame');
+  const note = scene.getObjectByName('note');
+  const archiveFile = scene.getObjectByName('archive-files');
+  const mirror = scene.getObjectByName('mirror');
+  const mirrorFrame = scene.getObjectByName('mirror-frame');
+  const deskDrawer = scene.getObjectByName('desk-drawer');
+  const clock = scene.getObjectByName('clock');
+
+  applyDailyRoomChanges(scene, 10, counts);
+  applyChoiceRoomChanges(scene, 10, choices);
+
+  assertClose(photo.rotation.z, -0.035 + 0.018 - 0.022 * strengthAt(2), 'photo trace + choice tilt');
+  assertClose(note.rotation.x, 0.055 * strengthAt(3), 'note trace tilt');
+  assertClose(note.position.x, 2.55 + 0.045 * strengthAt(3), 'note trace position');
+  assertClose(archiveFile.rotation.y, 0.045 - 0.075 * strengthAt(4), 'archive trace yaw');
+  assertClose(archiveFile.rotation.z, -0.035 - 0.03 * strengthAt(4), 'archive trace roll');
+  assertClose(archiveFile.position.x, 6.95 + 0.04 * strengthAt(4), 'archive trace position');
+  assertClose(archiveFile.rotation.x, 0.025, 'archive choice tilt');
+  assertClose(mirrorFrame.rotation.y, -0.018 * strengthAt(2), 'mirror frame trace');
+  assertClose(mirror.rotation.y, -0.012 * strengthAt(2), 'mirror trace');
+  assertClose(deskDrawer.rotation.x, 0.018 * strengthAt(3), 'drawer trace uses the strongest drawer trace');
+  assertClose(clock.rotation.z, 0.012 * strengthAt(2), 'clock trace');
+  for (const id of ['mirror', 'desk-drawer', 'drawer-paper', 'photo', 'clock', 'note', 'archive-files']) {
+    assert.equal(scene.getObjectByName(`memory-trace-${id}`).visible, true, `${id} fingerprint`);
+  }
 });
 
 
