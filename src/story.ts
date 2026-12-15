@@ -650,3 +650,42 @@ export function getNpcEmotionalPose(
   }
   return { expression:'neutral', bodyLean:0, armAngle:0, headTilt:0, headYaw:0, distance:0 };
 }
+
+
+export type NpcResponseChoice = 'trust' | 'truth' | 'doubt' | 'truth-final' | 'stay' | 'claim-files' | 'claim-first-photo';
+export type NpcResponseTiming = {
+  delayMs: number;
+  beatLine: string;
+};
+
+/** Adds a short, choice-sensitive pause before the visitor answers. */
+export function getNpcResponseTiming(
+  choice: NpcResponseChoice,
+  trust: number,
+  doubt: number,
+  dailyChoices: readonly string[] = [],
+  inspected: readonly string[] = []
+): NpcResponseTiming {
+  const trustScore = Math.max(Number.isFinite(trust) ? trust : 0, dailyChoices.filter(item => item.endsWith(':trust')).length);
+  const doubtScore = Math.max(Number.isFinite(doubt) ? doubt : 0, dailyChoices.filter(item => item.endsWith(':doubt')).length);
+
+  if (choice === 'claim-files' && !inspected.includes('archive-files')) {
+    return { delayMs: 1250, beatLine: '그 사람은 대답하기 전, 기록철이 놓였던 자리를 잠시 바라봤다.' };
+  }
+  if (choice === 'claim-first-photo' && inspected[0] !== 'photo') {
+    return { delayMs: 980, beatLine: '그 사람의 시선이 잠깐 바닥으로 향했다.' };
+  }
+  if (choice === 'stay') {
+    return { delayMs: 1050, beatLine: '그 사람은 바로 대답하지 않았다. 복도에서 희미한 소리만 들렸다.' };
+  }
+  if ((choice === 'trust' && doubtScore >= trustScore + 2) || (choice === 'doubt' && trustScore >= doubtScore + 2)) {
+    return { delayMs: 900, beatLine: '그 사람은 네 대답을 듣고도 잠시 말을 잇지 못했다.' };
+  }
+  if (choice === 'truth' || choice === 'truth-final') {
+    return { delayMs: 720, beatLine: '그 사람은 잠시 생각을 정리한 뒤 입을 열었다.' };
+  }
+  if (choice === 'trust' && trustScore >= doubtScore + 2) {
+    return { delayMs: 360, beatLine: '그 사람은 망설임 없이 고개를 끄덕였다.' };
+  }
+  return { delayMs: 540, beatLine: '짧은 침묵이 흐른 뒤, 그 사람이 대답했다.' };
+}

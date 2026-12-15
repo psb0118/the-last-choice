@@ -502,3 +502,28 @@ test('NPC body language reflects trust, doubt, repeated inspection, and skipped 
  assert.match(main,/npcTargetHeadTilt \+= emotionalPose\.headTilt/);
  assert.match(main,/npcTargetHeadYaw \+= emotionalPose\.headYaw/);
 });
+
+
+test('NPC response timing reflects contradictions, relationship, and final choices', async () => {
+ const {getNpcResponseTiming}=await import('../src/story.ts');
+ const falseClaim=getNpcResponseTiming('claim-files',0,0,[],['photo','clock']);
+ assert.equal(falseClaim.delayMs,1250);
+ assert.match(falseClaim.beatLine,/기록철이 놓였던 자리/);
+ const falseOrder=getNpcResponseTiming('claim-first-photo',0,0,[],['clock','photo']);
+ assert.equal(falseOrder.delayMs,980);
+ const guardedTrust=getNpcResponseTiming('trust',0,5,[],[]);
+ assert.equal(guardedTrust.delayMs,900);
+ const openTrust=getNpcResponseTiming('trust',5,0,[],[]);
+ assert.equal(openTrust.delayMs,360);
+ const finalStay=getNpcResponseTiming('stay',0,0,[],[]);
+ assert.equal(finalStay.delayMs,1050);
+ const truth=getNpcResponseTiming('truth',0,0,[],[]);
+ assert.equal(truth.delayMs,720);
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcResponseTiming\(/);
+ assert.match(main,/if \(npcResponsePending\) return/);
+ assert.match(main,/item as HTMLButtonElement\)\.disabled = true/);
+ assert.match(main,/response\.beatLine/);
+ assert.match(main,/response\.delayMs/);
+});

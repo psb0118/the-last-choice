@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -140,6 +140,8 @@ const initialClueCount = state.inspected.filter(id => ['photo','clock','note','m
 let environmentStage = initialClueCount >= 4 ? 2 : initialClueCount >= 2 ? 1 : 0;
 let dialogueLineIndex = 0;
 let dialogueTyping = false;
+let npcResponsePending = false;
+let npcResponseTimer = 0;
 const dialogueLines = [
   '……이제야 알아차렸구나.',
   '여기서 나가려는 거지? 하지만 그 문을 연 게 정말 네 선택이었을까?',
@@ -688,16 +690,32 @@ function renderStory() {
     button.textContent=option.label;
     if(option.kind==='doubt'||option.kind==='stay') button.classList.add('secondary');
     button.addEventListener('click',()=>{
-      if(option.kind==='trust'){state.trust+=2;}
-      if(option.kind==='doubt'){state.doubt+=2;}
-      if(option.kind==='truth'||option.kind==='truth-final'){state.truth=true;state.storyChoices.push('truth');}
-      state.storyDialogueHistory ??= [];
-      state.storyDialogueHistory.push(`${step}:${option.kind}`);
-      if(step<2){
-        state.storyStep=step+1;save();renderStory();return;
-      }
-      if(option.kind==='stay'){finish('stay');return;}
-      finish(option.kind==='trust'?'trust':'truth-final');
+      if (npcResponsePending) return;
+      npcResponsePending = true;
+      const response = getNpcResponseTiming(
+        option.kind,
+        state.trust,
+        state.doubt,
+        state.dailyChoices,
+        state.inspected
+      );
+      ui.storyOptions.querySelectorAll('button').forEach(item => {
+        (item as HTMLButtonElement).disabled = true;
+      });
+      ui.storyCopy.textContent += `\\n\\n${response.beatLine}`;
+      npcResponseTimer = window.setTimeout(() => {
+        npcResponsePending = false;
+        if(option.kind==='trust'){state.trust+=2;}
+        if(option.kind==='doubt'){state.doubt+=2;}
+        if(option.kind==='truth'||option.kind==='truth-final'){state.truth=true;state.storyChoices.push('truth');}
+        state.storyDialogueHistory ??= [];
+        state.storyDialogueHistory.push(`${step}:${option.kind}`);
+        if(step<2){
+          state.storyStep=step+1;save();renderStory();return;
+        }
+        if(option.kind==='stay'){finish('stay');return;}
+        finish(option.kind==='trust'?'trust':'truth-final');
+      }, response.delayMs);
     });
     ui.storyOptions.append(button);
   }
