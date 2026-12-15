@@ -83,3 +83,14 @@ test('corridor pursuer has articulated arm and leg gait plus independent irregul
   assert.match(main, /const headSnap = chaseHeadSnapDirection \* 0\.34/);
   assert.match(main, /corridorShadowHead\.rotation\.z = THREE\.MathUtils\.lerp/);
 });
+
+
+test('the pursuer nearly freezes when watched and approaches faster outside the players view', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /camera\.getWorldDirection\(chaseLookDirection\)/);
+  assert.match(main, /const facingDot = \(chaseLookDirection\.x \* -dx \+ chaseLookDirection\.z \* -dz\) \/ distance/);
+  assert.match(main, /const isObserved = facingDot > 0\.72/);
+  assert.match(main, /const approachSpeed = isObserved \? 0\.16 : 7\.4/);
+  assert.match(main, /const gaitWeight = isObserved \? 0\.08 : 1/);
+  assert.match(main, /const headTarget = isObserved \?/);
+});

@@ -98,6 +98,7 @@ let chaseStartedAt = 0;
 let corridorHeadTarget = 0;
 let chaseHeadSnapUntil = 0;
 let chaseHeadSnapDirection = 1;
+const chaseLookDirection = new THREE.Vector3();
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
 let firstInspectionOmenPending = false;
@@ -1090,19 +1091,24 @@ function tick(time: number) {
       audio.playTone(54, .72, 0, 'triangle', .045);
       showMessage('기록이 끊겼다. 오늘의 흔적을 다시 확인해야 한다.');
     } else if (distance > 0.001) {
-      const step = Math.min(distance - 0.72, 6.1 * dt);
+      camera.getWorldDirection(chaseLookDirection);
+      const facingDot = (chaseLookDirection.x * -dx + chaseLookDirection.z * -dz) / distance;
+      const isObserved = facingDot > 0.72;
+      const approachSpeed = isObserved ? 0.16 : 7.4;
+      const step = Math.min(distance - 0.72, approachSpeed * dt);
       corridorShadow.position.x += (dx / distance) * step;
       corridorShadow.position.z += (dz / distance) * step;
       corridorShadow.rotation.y = Math.atan2(dx, dz);
       const chasePhase = (time - chaseStartedAt) / 1000;
       const gait = Math.sin(chasePhase * 9.2);
       const oppositeGait = Math.sin(chasePhase * 9.2 + Math.PI);
-      corridorShadow.position.y = Math.abs(gait) * 0.045;
+      const gaitWeight = isObserved ? 0.08 : 1;
+      corridorShadow.position.y = Math.abs(gait) * 0.045 * gaitWeight;
       corridorShadowArms.children.forEach((pivot, index) => {
-        pivot.rotation.x = (index === 0 ? gait : oppositeGait) * 0.38;
+        pivot.rotation.x = (index === 0 ? gait : oppositeGait) * 0.38 * gaitWeight;
       });
       corridorShadowLegs.children.forEach((pivot, index) => {
-        pivot.rotation.x = (index === 0 ? oppositeGait : gait) * 0.27;
+        pivot.rotation.x = (index === 0 ? oppositeGait : gait) * 0.27 * gaitWeight;
       });
       if (time >= chaseHeadSnapUntil) {
         chaseHeadSnapDirection *= -1;
@@ -1110,14 +1116,15 @@ function tick(time: number) {
       }
       const headDrift = Math.sin(chasePhase * 2.1) * 0.16;
       const headSnap = chaseHeadSnapDirection * 0.34;
+      const headTarget = isObserved ? Math.sin(chasePhase * 1.3) * 0.035 : headDrift + headSnap;
       corridorShadowHead.rotation.y = THREE.MathUtils.lerp(
         corridorShadowHead.rotation.y,
-        headDrift + headSnap,
-        Math.min(1, dt * 5.5)
+        headTarget,
+        Math.min(1, dt * (isObserved ? 8 : 5.5))
       );
       corridorShadowHead.rotation.z = THREE.MathUtils.lerp(
         corridorShadowHead.rotation.z,
-        Math.sin(chasePhase * 1.7) * 0.13,
+        isObserved ? 0.025 : Math.sin(chasePhase * 1.7) * 0.13,
         Math.min(1, dt * 2.8)
       );
     }
