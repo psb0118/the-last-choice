@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createBox, createPointLight } from './world.ts';
-import { getMemoryRoomTrace } from './campaign';
+import { getMemoryRoomTrace } from './campaign.ts';
 
 export type RoomInteractable = {
   mesh: THREE.Object3D;
