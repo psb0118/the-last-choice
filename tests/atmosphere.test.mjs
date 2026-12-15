@@ -7,13 +7,15 @@ import { getAtmosphereFogTarget } from '../src/campaign.ts';
 
 test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
   assert.match(main, /PerspectiveCamera\(58,/);
   assert.match(main, /SpotLight\(0xffdfb5, 14, 9, 0\.52/);
   assert.match(main, /HemisphereLight\([^\n]+0\.22\)/);
   assert.match(main, /roomFillLight = new THREE\.PointLight\([^\n]+0\.08/);
   assert.match(main, /toneMappingExposure = 0\.9/);
   assert.match(main, /new THREE\.FogExp2\(0x090b10, getDayAtmosphere\(state\.day\)\.fogDensity\)/);
-  assert.match(main, /getAtmosphereFogTarget\(state\.day, environmentStage\)/);
+  assert.match(main, /getEnvironmentFrameState\(/);
+  assert.match(environment, /getAtmosphereFogTarget\(day, stage\)/);
   assert.equal(getAtmosphereFogTarget(1, 0), 0.018);
   assert.ok(Math.abs(getAtmosphereFogTarget(4, 1) - 0.026) < 1e-9);
   assert.ok(Math.abs(getAtmosphereFogTarget(10, 2) - 0.037) < 1e-9);
@@ -119,7 +121,9 @@ test('flashlight can be toggled with F and its light output follows the toggle s
   assert.match(main, /registerGameInput\(/);
   assert.match(input, /event\.code === 'KeyF'/);
   assert.match(main, /playerLight\.visible = flashlightEnabled/);
-  assert.match(main, /flashlightEnabled \? 1 : 0/);
+  const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
+  assert.match(main, /playerLight\.intensity = environment\.playerLightIntensity/);
+  assert.match(environment, /input\.flashlightEnabled \? 1 : 0/);
   assert.match(ui, /id="flashlight-hud"/);
 });
 

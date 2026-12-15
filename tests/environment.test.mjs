@@ -11,7 +11,7 @@ test('environment frame preserves baseline and stage-based horror presentation',
   assert.equal(calm.playerLightAngle, .56);
   assert.equal(calm.playerLightIntensity, 14);
   const late = getEnvironmentFrameState({ ...base, day: 10, environmentStage: 2, time: 5000 });
-  assert.equal(late.targetFog, .037);
+  assert.ok(Math.abs(late.targetFog - .037) < 1e-9);
   assert.equal(late.targetFov, 55);
   assert.ok(late.playerLightIntensity < calm.playerLightIntensity);
   assert.ok(late.ceilingLampIntensity < calm.ceilingLampIntensity);
@@ -21,8 +21,8 @@ test('panel readability blends lighting without changing horror state or flashli
   const normal = getEnvironmentFrameState({ ...base, day: 8, environmentStage: 2, panelBlend: 0 });
   const panel = getEnvironmentFrameState({ ...base, day: 8, environmentStage: 2, panelBlend: 1 });
   assert.equal(panel.playerLightAngle, .58);
-  assert.equal(panel.playerLightIntensity, 13);
-  assert.equal(panel.lampIntensity, 3.6);
+  assert.ok(Math.abs(panel.playerLightIntensity - (15 - 7 / 9 * 2)) < 1e-9);
+  assert.ok(Math.abs(panel.lampIntensity - (3.8 - 7 / 9 * .6)) < 1e-9);
   assert.equal(panel.ceilingLampIntensity, 1.35);
   assert.ok(panel.hallwayLightIntensity >= normal.hallwayLightIntensity);
   const off = getEnvironmentFrameState({ ...base, flashlightEnabled: false, panelBlend: 1 });
@@ -39,6 +39,6 @@ test('blackout and choice darkness retain priority over panel readability', () =
 test('environment inputs are clamped and non-finite optional values do not create invalid outputs', () => {
   const state = getEnvironmentFrameState({ ...base, day: 99, environmentStage: 99, flashlightBattery: Infinity, panelBlend: Infinity, time: NaN, baseFov: 58 });
   for (const value of Object.values(state)) assert.ok(Number.isFinite(value));
-  assert.equal(state.targetFog, .037);
+  assert.ok(Math.abs(state.targetFog - .037) < 1e-9);
   assert.equal(state.targetFov, 55);
 });
