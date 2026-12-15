@@ -598,12 +598,14 @@ function renderStory() {
   }
   const dialogueBranch = getNpcDialogueBranch(state, step);
   const conversationMemory = getNpcConversationMemory(state.storyDialogueHistory ?? [], step);
+  const replyMemory = getNpcReplyMemory(state.storyDialogueHistory ?? [], state.trust, state.doubt, state.dailyChoices, state.inspected, step);
   const consistencyMemory = getNpcConsistencyMemory(state.dailyChoices, state.storyDialogueHistory ?? [], step);
   const claimMemory = getNpcClaimMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const orderMemory = getNpcOrderMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const habitMemory = getNpcHabitMemory(state.inspectionCounts ?? {}, state.inspected);
   body += `\n\n${dialogueBranch.line}`;
   if (conversationMemory.line) body += `\n\n${conversationMemory.line}`;
+  if (replyMemory.line) body += `\n\n${replyMemory.line}`;
   if (conversationMemory.patternLine) body += `\n${conversationMemory.patternLine}`;
   if (consistencyMemory.line) body += `\n\n${consistencyMemory.line}`;
   if (claimMemory.line) body += `\n\n${claimMemory.line}`;

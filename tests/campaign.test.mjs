@@ -533,3 +533,32 @@ test('NPC response timing reflects contradictions, relationship, and final choic
  assert.match(main,/response\.beatLine/);
  assert.match(main,/response\.delayMs/);
 });
+
+test('NPC reply content and length adapt to the previous answer, evidence, and relationship', async () => {
+ const {getNpcReplyMemory}=await import('../src/story.ts');
+ const open=getNpcReplyMemory(['0:trust'],5,0,[],['photo','clock'],1);
+ assert.equal(open.tone,'open');
+ assert.equal(open.length,'long');
+ assert.match(open.line,/중요한 사실을 숨기지 않을게/);
+ const guarded=getNpcReplyMemory(['0:trust'],0,5,[],['photo'],1);
+ assert.equal(guarded.tone,'measured');
+ assert.equal(guarded.length,'long');
+ const doubt=getNpcReplyMemory(['0:doubt'],0,5,[],['photo'],1);
+ assert.equal(doubt.tone,'guarded');
+ assert.equal(doubt.length,'short');
+ const verified=getNpcReplyMemory(['1:claim-files'],0,0,[],['photo','archive-files'],2);
+ assert.match(verified.line,/사실이야/);
+ const contradicted=getNpcReplyMemory(['1:claim-files'],0,0,[],['photo'],2);
+ assert.match(contradicted.line,/아직 네 조사 기록에 없어/);
+ const firstWrong=getNpcReplyMemory(['1:claim-first-photo'],0,0,[],['clock','photo'],2);
+ assert.match(firstWrong.line,/시계/);
+ const evidenceRich=getNpcReplyMemory(['1:truth'],0,0,[],['photo','clock','note','mirror','boarded-window','drawer-paper'],2);
+ assert.equal(evidenceRich.length,'long');
+ assert.match(evidenceRich.line,/여덟 개 중 6개/);
+ assert.equal(getNpcReplyMemory([],0,0,[],[],1).line,'');
+ assert.equal(getNpcReplyMemory(['0:truth'],0,0,[],[],0).tone,'none');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcReplyMemory\(state\.storyDialogueHistory/);
+ assert.match(main,/if \(replyMemory\.line\) body \+=/);
+});

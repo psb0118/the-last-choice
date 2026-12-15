@@ -652,6 +652,63 @@ export function getNpcEmotionalPose(
 }
 
 
+export type NpcReplyMemory = {
+  line: string;
+  tone: 'open' | 'guarded' | 'measured' | 'none';
+  length: 'short' | 'medium' | 'long';
+};
+
+/** Writes the visitor's next spoken reply from the player's immediately previous answer and run history. */
+export function getNpcReplyMemory(
+  dialogueHistory: readonly string[],
+  trust: number,
+  doubt: number,
+  dailyChoices: readonly string[] = [],
+  inspected: readonly string[] = [],
+  step: number
+): NpcReplyMemory {
+  if (step <= 0) return { line: '', tone: 'none', length: 'short' };
+  const previous = [...dialogueHistory].reverse().find(item => item.startsWith(`${step - 1}:`));
+  if (!previous) return { line: '', tone: 'none', length: 'short' };
+  const choice = previous.slice(previous.indexOf(':') + 1);
+  const trustScore = Math.max(Number.isFinite(trust) ? trust : 0, dailyChoices.filter(item => item.endsWith(':trust')).length);
+  const doubtScore = Math.max(Number.isFinite(doubt) ? doubt : 0, dailyChoices.filter(item => item.endsWith(':doubt')).length);
+  const clues = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const clueCount = clues.filter(id => inspected.includes(id)).length;
+
+  if (choice === 'claim-files') {
+    return inspected.includes('archive-files')
+      ? { line: '“기록철을 직접 확인했다는 말은 사실이야. 네가 본 내용을 숨기지 않고 함께 맞춰 보자.”', tone: 'open', length: 'medium' }
+      : { line: '“그 기록철은 아직 네 조사 기록에 없어. 나를 설득하려고 사실을 바꾸지는 않아도 돼.”', tone: 'guarded', length: 'short' };
+  }
+  if (choice === 'claim-first-photo') {
+    return inspected[0] === 'photo'
+      ? { line: '“맞아. 사진이 처음이었지. 그 뒤에 네가 무엇을 발견했는지도 순서대로 기억하고 있어.”', tone: 'measured', length: 'medium' }
+      : { line: '“처음 확인한 건 사진이 아니라 ${({clock:'시계',note:'쪽지',mirror:'거울','boarded-window':'창문','drawer-paper':'서랍 속 메모','archive-recorder':'녹음기','archive-files':'기록철'} as Record<string,string>)[inspected[0]] ?? '다른 흔적'}였어. 기억은 달라질 수 있지만 기록은 그대로 남아.”', tone: 'guarded', length: 'medium' };
+  }
+  if (choice === 'trust') {
+    if (doubtScore >= trustScore + 2) {
+      return { line: '“네가 지금 손을 내밀었다고 해서 지난 열흘이 사라지는 건 아니야. 그래도 그 선택을 가볍게 여기진 않을게.”', tone: 'measured', length: 'long' };
+    }
+    if (trustScore >= doubtScore + 2) {
+      return { line: '“고마워. 네가 내 말을 들어 준 순간들을 기억해. 이번에는 나도 중요한 사실을 숨기지 않을게.”', tone: 'open', length: 'long' };
+    }
+    return { line: '“네가 함께 가겠다고 한 뜻은 알겠어. 다만 서로 믿는 일은 말 한마디로 끝나지 않겠지.”', tone: 'measured', length: 'medium' };
+  }
+  if (choice === 'doubt') {
+    return trustScore >= doubtScore + 2
+      ? { line: '“나를 의심하는 게 당연해. 네가 직접 확인한 기록을 기준으로 판단해.”', tone: 'measured', length: 'medium' }
+      : { line: '“그래. 지금은 내 말을 믿지 않아도 돼. 네가 확인한 것만으로 결론을 내려.”', tone: 'guarded', length: 'short' };
+  }
+  if (choice === 'truth' || choice === 'truth-final') {
+    if (clueCount >= 6) {
+      return { line: '“네가 모은 흔적은 여덟 개 중 ${clueCount}개야. 서로 다른 기록이 같은 일을 가리키고 있어. 남은 빈칸까지 확인하면 내가 왜 여기 있는지 알게 될 거야.”', tone: 'measured', length: 'long' };
+    }
+    return { line: '“답을 원한다는 건 알아. 하지만 아직 확인하지 않은 흔적이 있어. 내 설명만 듣기보다 네가 본 기록부터 연결해 봐.”', tone: 'measured', length: 'medium' };
+  }
+  return { line: '', tone: 'none', length: 'short' };
+}
+
 export type NpcResponseChoice = 'trust' | 'truth' | 'doubt' | 'truth-final' | 'stay' | 'claim-files' | 'claim-first-photo';
 export type NpcResponseTiming = {
   delayMs: number;
