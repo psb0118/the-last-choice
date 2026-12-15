@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { getEnvironmentFrameState } from '../src/environment.ts';
+
+const base = { day: 1, environmentStage: 0, time: 0, flashlightBattery: 100, lightStressUntil: -1, hallwayFlickerStartedAt: -Infinity, hallwayBlackoutPending: false, hallwayBlackout: false, choiceDarkness: false, omenLightUntil: -1, panelBlend: 0, flashlightEnabled: true, pressureActive: false, baseFov: 58 };
+
+test('environment frame preserves baseline and stage-based horror presentation', () => {
+  const calm = getEnvironmentFrameState(base);
+  assert.equal(calm.targetFov, 58);
+  assert.equal(calm.targetFog, .018);
+  assert.equal(calm.playerLightAngle, .56);
+  assert.equal(calm.playerLightIntensity, 14);
+  const late = getEnvironmentFrameState({ ...base, day: 10, environmentStage: 2, time: 5000 });
+  assert.equal(late.targetFog, .037);
+  assert.equal(late.targetFov, 55);
+  assert.ok(late.playerLightIntensity < calm.playerLightIntensity);
+  assert.ok(late.ceilingLampIntensity < calm.ceilingLampIntensity);
+});
+
+test('panel readability blends lighting without changing horror state or flashlight toggle', () => {
+  const normal = getEnvironmentFrameState({ ...base, day: 8, environmentStage: 2, panelBlend: 0 });
+  const panel = getEnvironmentFrameState({ ...base, day: 8, environmentStage: 2, panelBlend: 1 });
+  assert.equal(panel.playerLightAngle, .58);
+  assert.equal(panel.playerLightIntensity, 13);
+  assert.equal(panel.lampIntensity, 3.6);
+  assert.equal(panel.ceilingLampIntensity, 1.35);
+  assert.ok(panel.hallwayLightIntensity >= normal.hallwayLightIntensity);
+  const off = getEnvironmentFrameState({ ...base, flashlightEnabled: false, panelBlend: 1 });
+  assert.equal(off.playerLightIntensity, 0);
+});
+
+test('blackout and choice darkness retain priority over panel readability', () => {
+  const blackedOut = getEnvironmentFrameState({ ...base, hallwayBlackout: true, panelBlend: 1 });
+  const choice = getEnvironmentFrameState({ ...base, choiceDarkness: true, panelBlend: 1 });
+  assert.equal(blackedOut.hallwayLightIntensity, 0);
+  assert.equal(choice.hallwayLightIntensity, 0);
+});
+
+test('environment inputs are clamped and non-finite optional values do not create invalid outputs', () => {
+  const state = getEnvironmentFrameState({ ...base, day: 99, environmentStage: 99, flashlightBattery: Infinity, panelBlend: Infinity, time: NaN, baseFov: 58 });
+  for (const value of Object.values(state)) assert.ok(Number.isFinite(value));
+  assert.equal(state.targetFog, .037);
+  assert.equal(state.targetFov, 55);
+});

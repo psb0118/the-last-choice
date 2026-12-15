@@ -11,8 +11,9 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition, getPursuerExitReason, hasPursuerHideSucceeded, getPursuerAnimationPose } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getAtmosphereFogTarget, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
+import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
 import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from './horror.ts';
+import { getEnvironmentFrameState } from './environment.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 import { createNpcController } from './npc.ts';
@@ -1072,7 +1073,7 @@ function tick(time: number) {
   });
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
-  const targetFov = pressureActive ? Math.max(48, gameSettings.fov - 6) : environmentStage >= 2 ? Math.max(50, gameSettings.fov - 3) : gameSettings.fov;
+  const targetFov = getEnvironmentFrameState({ day: state.day, environmentStage, time, flashlightBattery, lightStressUntil, hallwayFlickerStartedAt, hallwayBlackoutPending, hallwayBlackout, choiceDarkness, omenLightUntil, panelBlend: panelLightingBlend, flashlightEnabled, pressureActive, baseFov: gameSettings.fov }).targetFov;
   const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
   if (Math.abs(nextFov - camera.fov) > 0.01) {
     camera.fov = nextFov;
@@ -1355,47 +1356,34 @@ function tick(time: number) {
     audio.playTick(tickStrength);
     nextClockTickAt = time + getClockTickDelay(environmentStage, Math.random());
   }
-  const dayPressure = (state.day - 1) / 9;
   const atmosphere = getDayAtmosphere(state.day);
-  if (scene.fog instanceof THREE.FogExp2) {
-    const targetFog = getAtmosphereFogTarget(state.day, environmentStage);
-    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, Math.min(1, dt * .65));
-  }
-  const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
-  const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
-  const stageLightAngle = environmentStage >= 2 ? 0.48 : 0.68;
-  const normalPlayerAngle = Math.max(0.34, Math.min(0.56, stageLightAngle - 0.12 - dayPressure * 0.04));
-  const normalPlayerIntensity = (14 - dayPressure * 2.5) * stressFlash * slowPulse * Math.max(0.22, flashlightBattery / 100);
-  const baseLampIntensity = 3.6 - dayPressure * 0.7;
-  const normalLampIntensity = baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
-  const normalCeilingIntensity = environmentStage === 1
-    ? 1.15 + Math.sin(time * .013) * .06 + Math.sin(time * .037) * .025
-    : environmentStage >= 2 ? 0.82 + Math.sin(time * .009) * .12 + Math.sin(time * .031) * .04 : 1.25;
   const blackoutElapsed = time - hallwayFlickerStartedAt;
   if (hallwayBlackoutPending && blackoutElapsed >= 1120) {
     hallwayBlackoutPending = false;
     hallwayBlackout = true;
     audio.playTone(72, .48, .22, 'sine');
   }
-  // Three slow, uneven dips make the failure readable without rapid strobing.
-  const flickerPulse = 0.22 + 0.78 * Math.abs(Math.sin(blackoutElapsed * 0.0085));
-  const normalHallwayIntensity = choiceDarkness || hallwayBlackout ? 0
-    : hallwayBlackoutPending ? (blackoutElapsed < 1120 ? (3.0 - dayPressure * 1.2) * flickerPulse : 0)
-    : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
   panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
-  const blend = panelLightingBlend;
-  playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.58, blend);
-  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 15 - dayPressure * 2, blend) * (flashlightEnabled ? 1 : 0);
+  const environment = getEnvironmentFrameState({
+    day: state.day, environmentStage, time, flashlightBattery, lightStressUntil,
+    hallwayFlickerStartedAt, hallwayBlackoutPending, hallwayBlackout, choiceDarkness,
+    omenLightUntil, panelBlend: panelLightingBlend, flashlightEnabled, pressureActive,
+    baseFov: gameSettings.fov
+  });
+  if (scene.fog instanceof THREE.FogExp2) {
+    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, environment.targetFog, Math.min(1, dt * .65));
+  }
+  playerLight.angle = environment.playerLightAngle;
+  playerLight.intensity = environment.playerLightIntensity;
   playerLight.visible = flashlightEnabled;
   ui.flashlightHud.textContent = `${flashlightEnabled ? 'F · 손전등 ON' : 'F · 손전등 OFF'} · ${Math.ceil(flashlightBattery)}%${keys.has('KeyR') && flashlightBattery < 100 ? ' · 충전 중' : ''}`;
   ui.flashlightHud.classList.toggle('off', !flashlightEnabled);
   ui.batteryFill.style.width = `${flashlightBattery}%`;
   ui.batteryFill.classList.toggle('critical', flashlightBattery <= 20);
-  lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, 3.8 - dayPressure * 0.6, blend);
-  ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 1.35, blend);
+  lamp.intensity = environment.lampIntensity;
+  ceilingLamp.intensity = environment.ceilingLampIntensity;
   roomFillLight.intensity = 0.08;
-  const readableHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : 0.85 - dayPressure * 0.25;
-  hallwayLight.intensity = THREE.MathUtils.lerp(normalHallwayIntensity, readableHallwayIntensity, blend);
+  hallwayLight.intensity = environment.hallwayLightIntensity;
 
   // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.
   playerLight.color.setHex(atmosphere.playerLightColor);
