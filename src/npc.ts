@@ -83,7 +83,7 @@ export function createNpcController(options: NpcControllerOptions) {
     const naturalHeadYaw = maintainingGaze && !avoidingGaze
       ? THREE.MathUtils.clamp(Math.atan2(playerDirection.x, playerDirection.z) * 0.55, -0.32, 0.32)
       : moodTarget.headYaw;
-    const gazeHeadYaw = avoidingGaze ? moodTarget.headYaw + avoidGazeOffset : naturalHeadYaw;
+    const gazeHeadYaw = avoidingGaze ? moodTarget.headYaw + behavior.gazeYawOffset : naturalHeadYaw;
     const evidenceHeadTilt = behavior.evidenceCaution ? -0.055 : 0;
     const gazeHeadTilt = moodTarget.headTilt + evidenceHeadTilt + (maintainingGaze && !avoidingGaze ? -0.025 : 0);
     const evidenceTargetZ = moodTarget.z + (behavior.evidenceCaution ? behavior.distanceOffset : 0);
