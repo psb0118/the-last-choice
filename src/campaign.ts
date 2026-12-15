@@ -59,20 +59,28 @@ export function getDayAtmosphere(day:number):DayAtmosphere {
 }
 
 export function getDailyRoomEvent(day:number,id:string):string|null {
- const events:Record<number,{id:string;copy:string}> = {
-  1:{id:'photo',copy:'사진의 유리 표면에 손가락 자국이 하나 더 있다. 먼지는 그대로인데, 자국만 방금 생긴 것처럼 선명하다.'},
-  2:{id:'mirror',copy:'거울 속 방의 모서리가 실제 방보다 조금 어둡다. 고개를 돌리면 그 어둠도 늦게 따라온다.'},
-  3:{id:'boarded-window',copy:'판자 사이의 틈이 어제보다 좁아 보인다. 바깥 풍경은 보이지 않는데, 희미한 실내 불빛이 틈 안쪽에서 새어 나온다.'},
-  4:{id:'drawer-paper',copy:'메모의 접힌 자국이 달라졌다. 종이 아래에는 누군가 같은 문장을 여러 번 연습한 흔적이 있다.'},
-  5:{id:'clock',copy:'시계 바늘이 원래 위치에서 아주 조금 벗어나 있다. 초침은 없는데, 귀에는 한 번의 짧은 째깍임이 남는다.'},
-  6:{id:'archive-files',copy:'기록철의 페이지 한 장이 반쯤 빠져 있다. 빈 자리에는 오늘 날짜만 눌러 쓴 자국이 남아 있다.'},
-  7:{id:'drawer-paper',copy:'메모 뒷면에 문장이 추가됐다. “네가 확인한 순간부터, 기록도 너를 확인한다.”'},
-  8:{id:'photo',copy:'사진 속 인물의 윤곽이 흐려졌다. 사진을 움직여도 그 자리는 선명해지지 않는다.'},
-  9:{id:'drawer-paper',copy:'종이에는 네 필체와 닮은 글씨가 있다. 하지만 마지막 문장은 아직 쓰이지 않았다.'},
-  10:{id:'archive-files',copy:'마지막 페이지에는 빈칸 하나만 남아 있다. 그 아래에는 “읽는 사람이 마지막 줄을 완성한다”라고 적혀 있다.'}
+ const events:Record<number,{id:string;copy:string}[]> = {
+  1:[{id:'photo',copy:'사진의 유리 표면에 손가락 자국이 하나 더 있다. 먼지는 그대로인데, 자국만 방금 생긴 것처럼 선명하다.'}],
+  2:[{id:'mirror',copy:'거울 속 방의 모서리가 실제 방보다 조금 어둡다. 고개를 돌리면 그 어둠도 늦게 따라온다.'}],
+  3:[{id:'boarded-window',copy:'판자 사이의 틈이 어제보다 좁아 보인다. 바깥 풍경은 보이지 않는데, 희미한 실내 불빛이 틈 안쪽에서 새어 나온다.'}],
+  4:[
+   {id:'drawer-paper',copy:'메모의 접힌 자국이 달라졌다. 종이 아래에는 누군가 같은 문장을 여러 번 연습한 흔적이 있다.'},
+   {id:'maintenance-log',copy:'작업 일지의 종이 모서리가 접혀 있다. 접힌 안쪽에는 “오늘도 전원은 꺼져 있었다”라는 문장이 새로 적혀 있다.'}
+  ],
+  5:[{id:'clock',copy:'시계 바늘이 원래 위치에서 아주 조금 벗어나 있다. 초침은 없는데, 귀에는 한 번의 짧은 째깍임이 남는다.'}],
+  6:[{id:'archive-files',copy:'기록철의 페이지 한 장이 반쯤 빠져 있다. 빈 자리에는 오늘 날짜만 눌러 쓴 자국이 남아 있다.'}],
+  7:[
+   {id:'drawer-paper',copy:'메모 뒷면에 문장이 추가됐다. “네가 확인한 순간부터, 기록도 너를 확인한다.”'},
+   {id:'maintenance-breaker',copy:'복도 조명 스위치만 반대 방향으로 기울어 있다. 그런데 분전반의 전원 표시등은 여전히 켜져 있다.'}
+  ],
+  8:[{id:'photo',copy:'사진 속 인물의 윤곽이 흐려졌다. 사진을 움직여도 그 자리는 선명해지지 않는다.'}],
+  9:[
+   {id:'drawer-paper',copy:'종이에는 네 필체와 닮은 글씨가 있다. 하지만 마지막 문장은 아직 쓰이지 않았다.'},
+   {id:'maintenance-log',copy:'작업 일지 마지막 줄에 오늘 날짜가 적혀 있다. 그 아래에는 아직 오지 않은 내일의 점검 결과까지 기록되어 있다.'}
+  ],
+  10:[{id:'archive-files',copy:'마지막 페이지에는 빈칸 하나만 남아 있다. 그 아래에는 “읽는 사람이 마지막 줄을 완성한다”라고 적혀 있다.'}]
  };
- const event=events[day];
- return event?.id===id ? event.copy : null;
+ return events[day]?.find(event=>event.id===id)?.copy ?? null;
 }
 
 export type CorridorReaction = {

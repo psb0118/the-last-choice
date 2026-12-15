@@ -16,6 +16,8 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number): void {
   const clockHand = scene.getObjectByName('clock-hand');
   const note = scene.getObjectByName('note');
   const archiveFile = scene.getObjectByName('archive-files');
+  const maintenanceLog = scene.getObjectByName('maintenance-log');
+  const breakerSwitch = scene.getObjectByName('maintenance-breaker-switch');
   if (photo) photo.rotation.z = day >= 8 ? -0.035 : 0;
   if (photoImage) photoImage.rotation.z = day >= 8 ? -0.035 : 0;
   if (clockHand) clockHand.rotation.z = day >= 5 ? (day - 4) * 0.045 : 0;
@@ -24,6 +26,11 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number): void {
     archiveFile.rotation.y = day >= 6 ? 0.045 : 0;
     archiveFile.rotation.z = day >= 10 ? -0.035 : 0;
   }
+  if (maintenanceLog) {
+    maintenanceLog.rotation.z = day >= 9 ? -0.065 : day >= 4 ? 0.035 : 0;
+    maintenanceLog.rotation.y = day >= 7 ? 0.045 : 0;
+  }
+  if (breakerSwitch) breakerSwitch.rotation.z = day >= 7 ? -0.42 : 0.42;
 }
 
 
@@ -139,7 +146,8 @@ box('maintenance-bench-leg-right', [.1, .82, .1], [11.22, .41, -13.55], material
 const maintenanceLog = box('maintenance-log', [.52, .025, .36], [10.4, .91, -13.55], materials.paperLight, false);
 addInteractable(maintenanceLog, 'maintenance-log', '관리실 작업 일지', '작업 일지에는 짧은 점검 기록이 남아 있다. “복도 조명은 고장 난 적이 없다. 누군가 지나갈 때만 스스로 꺼진다.” 마지막 줄의 날짜는 아직 오지 않은 내일이다.');
 const breakerPanel = box('maintenance-breaker-panel', [.035, .82, .68], [12.67, 1.62, -11.1], materials.metal, false);
-addInteractable(breakerPanel, 'maintenance-breaker', '낡은 분전반', '분전반의 스위치는 모두 켜져 있다. 그런데 복도 조명 회로 옆에는 작은 메모가 붙어 있다. “불을 끄는 건 전기가 아니다.”');
+const breakerSwitch = box('maintenance-breaker-switch', [.045, .22, .11], [12.625, 1.62, -11.1], materials.dark, false);
+addInteractable(breakerPanel, 'maintenance-breaker', '낡은 분전반', '분전반의 스위치는 모두 켜져 있다. 그런데 복도 조명 회로 옆에는 작은 메모가 붙어 있다. “불을 끄는 건 전기가 아니다.”', undefined, [breakerSwitch]);
 box('maintenance-pipe', [3.6, .075, .075], [10.4, 3.02, -14.42], materials.metal, false);
 box('maintenance-cable-tray', [2.8, .045, .12], [11.35, 2.78, -10.05], materials.dark, false);
 box('archive-back-wall', [6.2, 3.5, .2], [4.85, 1.65, -13.1], materials.wall);

@@ -665,3 +665,15 @@ test('daily mission briefings name every required investigation target and use m
   }
   assert.match(DAILY_MISSIONS[9].story, /여덟 가지 핵심 흔적/);
 });
+
+
+test('maintenance annex receives optional day-specific anomalies without changing core ending clues', () => {
+  assert.match(getDailyRoomEvent(4, 'maintenance-log') ?? '', /전원은 꺼져 있었다/);
+  assert.match(getDailyRoomEvent(7, 'maintenance-breaker') ?? '', /반대 방향/);
+  assert.match(getDailyRoomEvent(9, 'maintenance-log') ?? '', /내일의 점검 결과/);
+  assert.equal(getDailyRoomEvent(3, 'maintenance-log'), null);
+  assert.equal(getDailyRoomEvent(10, 'maintenance-breaker'), null);
+  assert.deepEqual(DAILY_MISSIONS[9].required, [
+    'photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'
+  ]);
+});

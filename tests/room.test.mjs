@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createRoom } from '../src/room.ts';
+import { createRoom, applyDailyRoomChanges } from '../src/room.ts';
 
 function makeRoom() {
   const scene = new THREE.Scene();
@@ -52,4 +52,19 @@ test('bed uses one collision footprint instead of stacked mattress and pillow bo
     box.min.y >= 0.05 && box.max.y < 1.1
   );
   assert.equal(bedArea.length, 1);
+});
+
+
+test('maintenance annex includes a targetable breaker switch and day-reactive props', () => {
+  const { scene, interactables } = makeRoom();
+  const breaker = interactables.find(item => item.id === 'maintenance-breaker');
+  assert.ok(breaker);
+  assert.ok(breaker.hitObjects?.includes(scene.getObjectByName('maintenance-breaker-switch')));
+  assert.ok(scene.getObjectByName('maintenance-log'));
+  assert.ok(scene.getObjectByName('maintenance-breaker-switch'));
+  applyDailyRoomChanges(scene, 1);
+  const earlyAngle = scene.getObjectByName('maintenance-breaker-switch').rotation.z;
+  applyDailyRoomChanges(scene, 7);
+  const laterAngle = scene.getObjectByName('maintenance-breaker-switch').rotation.z;
+  assert.notEqual(earlyAngle, laterAngle);
 });
