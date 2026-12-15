@@ -106,7 +106,7 @@ export function getEndingHistory(): EndingHistoryRecord[] {
       && Number.isFinite(item.doubt) && Number.isFinite(item.timestamp)
       && (item.firstInspected === undefined || typeof item.firstInspected === 'string')
       && (item.mostInspected === undefined || typeof item.mostInspected === 'string')
-      && (item.uninspectedOptional === undefined || (Array.isArray(item.uninspectedOptional) && item.uninspectedOptional.every(id => id === 'maintenance-log' || id === 'maintenance-breaker')))
+      && (item.uninspectedOptional === undefined || (Array.isArray(item.uninspectedOptional) && item.uninspectedOptional.every((id: unknown) => id === 'maintenance-log' || id === 'maintenance-breaker')))
     );
   } catch { return []; }
 }
