@@ -14,6 +14,7 @@ import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
 import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
 import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canTriggerAmbientHorrorEvent, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
+import { getMirrorEventFrame } from './mirror-event.ts';
 import { getEnvironmentFrameState } from './environment.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
@@ -1333,16 +1334,14 @@ function tick(time: number) {
   if (!panelOpen && mirrorEventTriggered && time < mirrorRevealAt) {
     mirrorXHistory.push({ time, x: camera.position.x });
     while (mirrorXHistory.length > 0 && mirrorXHistory[0].time < time - 1100) mirrorXHistory.shift();
-    const delayedTime = time - 350;
-    let delayedX = camera.position.x;
-    for (let i = mirrorXHistory.length - 1; i >= 0; i--) {
-      if (mirrorXHistory[i].time <= delayedTime) { delayedX = mirrorXHistory[i].x; break; }
-    }
-    const mirrorTargetX = THREE.MathUtils.clamp(2.55 + (delayedX - camera.position.x) * .5, 2.18, 2.92);
-    mirrorSilhouette.position.x = THREE.MathUtils.lerp(mirrorSilhouette.position.x, mirrorTargetX, Math.min(1, dt * 7));
-    const toMirror = new THREE.Vector3(2.55, 1.55, -3.75).sub(camera.position);
-    const facing = new THREE.Vector3(); camera.getWorldDirection(facing);
-    mirrorSilhouette.visible = toMirror.length() < 4.5 && facing.dot(toMirror.normalize()) > .94;
+    camera.getWorldDirection(chaseLookDirection);
+    const mirrorFrame = getMirrorEventFrame({
+      time, cameraX: camera.position.x, cameraZ: camera.position.z,
+      directionX: chaseLookDirection.x, directionZ: chaseLookDirection.z,
+      history: mirrorXHistory
+    });
+    mirrorSilhouette.position.x = THREE.MathUtils.lerp(mirrorSilhouette.position.x, mirrorFrame.targetX, Math.min(1, dt * 7));
+    mirrorSilhouette.visible = mirrorFrame.visible;
   } else if (!panelOpen && mirrorEventTriggered && time >= mirrorRevealAt) {
     mirrorSilhouette.visible = false;
     mirrorEventTriggered = false;
