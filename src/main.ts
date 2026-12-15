@@ -585,7 +585,10 @@ function renderStory() {
     ];
   }
   const dialogueBranch = getNpcDialogueBranch(state, step);
+  const conversationMemory = getNpcConversationMemory(state.storyDialogueHistory ?? [], step);
   body += `\n\n${dialogueBranch.line}`;
+  if (conversationMemory.line) body += `\n\n${conversationMemory.line}`;
+  if (conversationMemory.patternLine) body += `\n${conversationMemory.patternLine}`;
   options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));
   if(step===0){
     body += `\n\n${memory.openingLine}\n${memory.choiceLine}\n${memory.evidenceLine}`;
