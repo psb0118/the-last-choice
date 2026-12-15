@@ -517,8 +517,14 @@ test('NPC response timing reflects contradictions, relationship, and final choic
  assert.equal(openTrust.delayMs,360);
  const finalStay=getNpcResponseTiming('stay',0,0,[],[]);
  assert.equal(finalStay.delayMs,1050);
+ assert.ok(finalStay.headYawOffset > 0);
+ assert.ok(finalStay.bodyLean > 0);
  const truth=getNpcResponseTiming('truth',0,0,[],[]);
  assert.equal(truth.delayMs,720);
+ assert.ok(Math.abs(truth.headYawOffset) < 0.1);
+ const falseClaimPose=getNpcResponseTiming('claim-files',0,0,[],['photo']);
+ assert.ok(falseClaimPose.headYawOffset > 0.3);
+ assert.ok(falseClaimPose.headTilt < 0);
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcResponseTiming\(/);

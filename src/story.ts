@@ -656,6 +656,9 @@ export type NpcResponseChoice = 'trust' | 'truth' | 'doubt' | 'truth-final' | 's
 export type NpcResponseTiming = {
   delayMs: number;
   beatLine: string;
+  headYawOffset: number;
+  headTilt: number;
+  bodyLean: number;
 };
 
 /** Adds a short, choice-sensitive pause before the visitor answers. */
@@ -670,22 +673,22 @@ export function getNpcResponseTiming(
   const doubtScore = Math.max(Number.isFinite(doubt) ? doubt : 0, dailyChoices.filter(item => item.endsWith(':doubt')).length);
 
   if (choice === 'claim-files' && !inspected.includes('archive-files')) {
-    return { delayMs: 1250, beatLine: '그 사람은 대답하기 전, 기록철이 놓였던 자리를 잠시 바라봤다.' };
+    return { delayMs: 1250, beatLine: '그 사람은 대답하기 전, 기록철이 놓였던 자리를 잠시 바라봤다.', headYawOffset: 0.34, headTilt: -0.08, bodyLean: -0.025 };
   }
   if (choice === 'claim-first-photo' && inspected[0] !== 'photo') {
-    return { delayMs: 980, beatLine: '그 사람의 시선이 잠깐 바닥으로 향했다.' };
+    return { delayMs: 980, beatLine: '그 사람의 시선이 잠깐 바닥으로 향했다.', headYawOffset: 0.28, headTilt: 0.12, bodyLean: -0.02 };
   }
   if (choice === 'stay') {
-    return { delayMs: 1050, beatLine: '그 사람은 바로 대답하지 않았다. 복도에서 희미한 소리만 들렸다.' };
+    return { delayMs: 1050, beatLine: '그 사람은 바로 대답하지 않았다. 복도에서 희미한 소리만 들렸다.', headYawOffset: 0.2, headTilt: -0.06, bodyLean: 0.035 };
   }
   if ((choice === 'trust' && doubtScore >= trustScore + 2) || (choice === 'doubt' && trustScore >= doubtScore + 2)) {
-    return { delayMs: 900, beatLine: '그 사람은 네 대답을 듣고도 잠시 말을 잇지 못했다.' };
+    return { delayMs: 900, beatLine: '그 사람은 네 대답을 듣고도 잠시 말을 잇지 못했다.', headYawOffset: 0.3, headTilt: 0.1, bodyLean: 0.025 };
   }
   if (choice === 'truth' || choice === 'truth-final') {
-    return { delayMs: 720, beatLine: '그 사람은 잠시 생각을 정리한 뒤 입을 열었다.' };
+    return { delayMs: 720, beatLine: '그 사람은 잠시 생각을 정리한 뒤 입을 열었다.', headYawOffset: 0.06, headTilt: -0.04, bodyLean: 0 };
   }
   if (choice === 'trust' && trustScore >= doubtScore + 2) {
-    return { delayMs: 360, beatLine: '그 사람은 망설임 없이 고개를 끄덕였다.' };
+    return { delayMs: 360, beatLine: '그 사람은 망설임 없이 고개를 끄덕였다.', headYawOffset: -0.12, headTilt: -0.1, bodyLean: -0.035 };
   }
-  return { delayMs: 540, beatLine: '짧은 침묵이 흐른 뒤, 그 사람이 대답했다.' };
+  return { delayMs: 540, beatLine: '짧은 침묵이 흐른 뒤, 그 사람이 대답했다.', headYawOffset: 0.02, headTilt: 0.02, bodyLean: 0 };
 }
