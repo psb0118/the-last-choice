@@ -885,7 +885,17 @@ export function getNpcPreviousRunMemory(
     : previous.ending === 'escape'
       ? '“지난번에는 모든 답을 얻지 못한 채 문을 통과했어. 이번에도 같은 결정을 내릴지는 지켜보겠어.”'
       : '“지난번에는 이곳에 남기로 했지. 그런데도 다시 돌아왔네. 이번에는 무엇이 달라졌을까?”';
-  if (step === 0) return { line: endingLine, previousEnding: previous.ending };
+  if (step === 0) {
+    const priorApproach = previous.choice === 'help'
+      ? '지난번에는 문 앞의 사람에게 먼저 손을 내밀었지.'
+      : previous.choice === 'leave'
+        ? '지난번에는 문 앞의 사람에게서 물러섰지.'
+        : '지난번에는 네가 어떤 태도를 보였는지도 기억하고 있어.';
+    return {
+      line: endingLine + ' “그리고 핵심 흔적은 ' + previous.clues + '개를 찾았어. ' + priorApproach + ' 이번에는 첫날부터 달라질 수 있을까?”',
+      previousEnding: previous.ending
+    };
+  }
   const clueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
   const currentClues = clueIds.filter(id => inspected.includes(id)).length;
   if (step === 1) {

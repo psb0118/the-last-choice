@@ -353,6 +353,10 @@ function showDayBriefing() {
   const progress = getMissionProgress(state.day, state.dayInspected);
   ui.sleepTitle.textContent = `DAY ${String(state.day).padStart(2,'0')} — ${mission.title}`;
   ui.sleepCopy.textContent = `${mission.story}\n\n오늘의 임무: ${mission.required.map(id => ({photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모','archive-recorder':'오래된 녹음기','archive-files':'기록철'}[id] ?? id)).join(', ')} 조사하기.\n진행: ${progress.complete}/${progress.required}`;
+  if (state.day === 1 && getCompletedRuns() > 0) {
+    const returnMemory = getNpcPreviousRunMemory(getEndingHistory(), getCompletedRuns(), 0, [], 0, 0);
+    if (returnMemory.line) ui.sleepCopy.textContent += `\n\n문밖의 사람 · 이전 회차의 기억\n${returnMemory.line}`;
+  }
   const briefingText = ui.sleepCopy.textContent;
   ui.dayChoices.innerHTML = '';
   const prior = state.dailyChoices.find(item => item.startsWith(`${state.day}:`));

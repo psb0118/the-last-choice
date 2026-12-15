@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/state.ts';
-import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcResponseTiming } from '../src/story.ts';
+import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcResponseTiming } from '../src/story.ts';
 
 test('story chapter selection clamps to the available range', () => {
   const state = createInitialState();
@@ -124,4 +124,30 @@ test('ending applies the evidence-based final scene profile to the NPC and room'
   assert.match(main, /outsideFigure\.position\.x = outsideFigureStartX \+ finalScene\.xOffset/);
   assert.match(main, /figureHead\.rotation\.y = finalScene\.headYaw/);
   assert.match(main, /마지막 장면/);
+});
+
+
+test('the visitor recognizes the previous ending and the player approach on the first day of a new run', () => {
+  const truthRun = getNpcPreviousRunMemory([
+    { ending: 'truth', clues: 8, trust: 5, doubt: 1, choice: 'help' }
+  ], 1, 0, [], 0, 0);
+  assert.equal(truthRun.previousEnding, 'truth');
+  assert.match(truthRun.line, /진실에 도달했지/);
+  assert.match(truthRun.line, /핵심 흔적은 8개/);
+  assert.match(truthRun.line, /먼저 손을 내밀었지/);
+
+  const escapeRun = getNpcPreviousRunMemory([
+    { ending: 'escape', clues: 3, trust: 1, doubt: 4, choice: 'leave' }
+  ], 1, 0, [], 0, 0);
+  assert.match(escapeRun.line, /문을 통과했어/);
+  assert.match(escapeRun.line, /물러섰지/);
+  assert.equal(getNpcPreviousRunMemory([], 0, 0, [], 0, 0).line, '');
+});
+
+test('previous-run memory is shown in the next run DAY 01 briefing', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /state\.day === 1 && getCompletedRuns\(\) > 0/);
+  assert.match(main, /getNpcPreviousRunMemory\(getEndingHistory\(\), getCompletedRuns\(\), 0, \[\], 0, 0\)/);
+  assert.match(main, /이전 회차의 기억/);
 });
