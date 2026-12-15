@@ -145,6 +145,7 @@ test('room lighting keeps the flashlight dominant with a restrained ambient fill
 test('corridor blackout has a readable slow flicker before the permanent light-off state',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
  assert.match(source, /let hallwayBlackoutPending = false/);
  assert.match(source, /hallwayFlickerStartedAt = time/);
  assert.match(source, /blackoutElapsed >= 1120/);

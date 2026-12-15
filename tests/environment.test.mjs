@@ -24,7 +24,7 @@ test('panel readability blends lighting without changing horror state or flashli
   assert.ok(Math.abs(panel.playerLightIntensity - (15 - 7 / 9 * 2)) < 1e-9);
   assert.ok(Math.abs(panel.lampIntensity - (3.8 - 7 / 9 * .6)) < 1e-9);
   assert.equal(panel.ceilingLampIntensity, 1.35);
-  assert.ok(panel.hallwayLightIntensity >= normal.hallwayLightIntensity);
+  assert.ok(panel.hallwayLightIntensity <= normal.hallwayLightIntensity);
   const off = getEnvironmentFrameState({ ...base, flashlightEnabled: false, panelBlend: 1 });
   assert.equal(off.playerLightIntensity, 0);
 });
