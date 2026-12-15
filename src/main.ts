@@ -183,7 +183,7 @@ let locked = false, gameActive = false, paused = false, inspecting = false, choo
 let mouseDebug = '마우스: 대기';
 let ignoreNextMouseDelta = true;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
-let nextOmenAt = getAmbientOmenDelay(state.day, Math.random(), true), omenLightUntil = 0;
+let nextOmenAt = 0, omenLightUntil = 0;
 let hallwayBlackout = false;
 let hallwayBlackoutPending = false;
 let hallwayFlickerStartedAt = Number.NEGATIVE_INFINITY;
@@ -1403,7 +1403,7 @@ function tick(time: number) {
     metaTitleUntil = time + 4200;
     document.title = 'THE LAST CHOICE — YOU ARE STILL HERE';
   }
-  if (!panelOpen && state.day >= 5 && falseDoorDay !== state.day
+  if (!panelOpen && !corridorShadow.visible && !chaseActive && state.day >= 5 && falseDoorDay !== state.day
     && camera.position.z < -7.4 && camera.position.z > -12.2
     && camera.position.x > -1.25 && camera.position.x < 1.25) {
     falseDoorDay = state.day;
@@ -1415,7 +1415,7 @@ function tick(time: number) {
     corridorFalseDoor.visible = false;
   }
 
-  if (!panelOpen && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
+  if (!panelOpen && !corridorShadow.visible && !chaseActive && !corridorFalseDoor.visible && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
     archiveEventDay = state.day;
     archivePresence.visible = true;
     archivePresenceUntil = time + 1450;
@@ -1497,7 +1497,7 @@ function tick(time: number) {
   lamp.color.setHex(atmosphere.roomLightColor);
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
   roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
-  if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && !chaseActive && time >= nextOmenAt) {
+  if (gameActive && !paused && modal.getActive() === 'none' && !storyVisible && !chaseActive && !corridorShadow.visible && !archivePresence.visible && !corridorFalseDoor.visible && !mirrorEventTriggered && time >= nextOmenAt) {
     const omenIndex = getAmbientOmenIndex(Math.random());
     if (omenIndex === 0) {
       audio.playDoorCreak(-0.6);
@@ -1529,7 +1529,8 @@ ui.start.addEventListener('click', () => {
   closePanel(ui.intro);
   audio.resumeFromGesture();
   audio.startAmbient();
-  nextClockTickAt = performance.now() + 1100;
+  nextClockTickAt = performance.now() + getClockTickDelay(environmentStage, Math.random());
+  nextOmenAt = performance.now() + getAmbientOmenDelay(state.day, Math.random(), true);
   if (state.ending !== null) {
     state = createInitialState();
     npcSprintCount = 0;

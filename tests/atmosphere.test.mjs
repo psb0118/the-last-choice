@@ -30,7 +30,9 @@ test('selective soft shadows are enabled with a low-cost map and dynamic casters
 
 test('first core clue causes an immediate physical corridor shadow event', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /let nextOmenAt = getAmbientOmenDelay\(state\.day, Math\.random\(\), true\)/);
+  assert.match(main, /let nextOmenAt = 0/);
+  assert.match(main, /nextOmenAt = performance\.now\(\) \+ getAmbientOmenDelay\(state\.day, Math\.random\(\), true\)/);
+  assert.match(main, /nextClockTickAt = performance\.now\(\) \+ getClockTickDelay\(environmentStage, Math\.random\(\)\)/);
   assert.match(main, /isFirstCoreInspection/);
   assert.match(main, /firstInspectionOmenPending = true/);
   assert.match(main, /corridorShadow\.position\.set\(-0\.35, 0, -8\.8\)/);
@@ -50,6 +52,7 @@ test('the first corridor creak omen plays the matching door creak cue', async ()
 test('environmental omens use visible or audible events instead of explanatory subtitles', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /getAmbientOmenIndex\(Math\.random\(\)\)/);
+  assert.match(main, /!corridorShadow\.visible && !archivePresence\.visible && !corridorFalseDoor\.visible && !mirrorEventTriggered/);
   assert.match(main, /audio\.playDoorCreak\(-0\.6\)/);
   assert.match(main, /corridorShadow\.visible = true/);
   assert.doesNotMatch(main, /showMessage\(omens\[omenIndex\]\)/);
