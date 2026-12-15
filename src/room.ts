@@ -58,7 +58,11 @@ export function createRoom(
   colliders: THREE.Box3[],
   interactables: RoomInteractable[]
 ) {
+const surfaceTextureCache = new Map<'plaster' | 'wood' | 'fabric', THREE.DataTexture>();
+
 function makeSurfaceTexture(kind: 'plaster' | 'wood' | 'fabric'): THREE.DataTexture {
+  const cached = surfaceTextureCache.get(kind);
+  if (cached) return cached;
   const size = 128;
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -92,7 +96,9 @@ function makeSurfaceTexture(kind: 'plaster' | 'wood' | 'fabric'): THREE.DataText
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 2;
   texture.needsUpdate = true;
+  surfaceTextureCache.set(kind, texture);
   return texture;
 }
 const materials = {

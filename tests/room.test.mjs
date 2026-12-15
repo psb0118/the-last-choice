@@ -99,3 +99,12 @@ test('exit door has small hardware details and creak audio is panned', async () 
   assert.match(audio, /panner\.pan\.setValueAtTime/);
   assert.match(main, /audio\.playDoorCreak\(-0\.82\)/);
 });
+
+
+test('procedural surface textures are cached and use modest anisotropic filtering', async () => {
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  assert.match(room, /surfaceTextureCache = new Map/);
+  assert.match(room, /if \(cached\) return cached/);
+  assert.match(room, /texture\.anisotropy = 2/);
+  assert.match(room, /surfaceTextureCache\.set\(kind, texture\)/);
+});
