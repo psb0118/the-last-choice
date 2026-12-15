@@ -44,11 +44,16 @@ export function createGameAudio() {
       const presenceGain = context.createGain();
       const lfoDepth = context.createGain();
       ambientOscillator.type = 'sine';
-      ambientOscillator.frequency.setValueAtTime(72 + returnProfile.frequencyOffset, now);
+      ambientOscillator.frequency.setValueAtTime(72, now);
       ambientSecondOscillator.type = 'triangle';
-      ambientSecondOscillator.frequency.setValueAtTime(73.5 + returnProfile.frequencyOffset * 1.08, now);
+      ambientSecondOscillator.frequency.setValueAtTime(73.5, now);
       ambientPresenceOscillator.type = 'sine';
-      ambientPresenceOscillator.frequency.setValueAtTime(147 + returnProfile.frequencyOffset * 1.6, now);
+      ambientPresenceOscillator.frequency.setValueAtTime(147, now);
+      if (returnProfile.frequencyOffset > 0) {
+        ambientOscillator.frequency.setTargetAtTime(72 + returnProfile.frequencyOffset, now, 0.01);
+        ambientSecondOscillator.frequency.setTargetAtTime(73.5 + returnProfile.frequencyOffset * 1.08, now, 0.01);
+        ambientPresenceOscillator.frequency.setTargetAtTime(147 + returnProfile.frequencyOffset * 1.6, now, 0.01);
+      }
       ambientLfo.type = 'sine';
       ambientLfo.frequency.setValueAtTime(0.11, now);
       lfoDepth.gain.setValueAtTime(0.42, now);
