@@ -413,7 +413,7 @@ export type NpcConversationMemory = {
 export function getNpcConversationMemory(history: readonly string[], step: number): NpcConversationMemory {
   const safeHistory = history.filter(item => /^(0|1|2):(truth|trust|doubt|truth-final|stay)$/.test(item));
   const previousStep = step - 1;
-  const previousChoice = safeHistory.findLast(item => item.startsWith(`${previousStep}:`))?.split(':')[1];
+  const previousChoice = [...safeHistory].reverse().find(item => item.startsWith(`${previousStep}:`))?.split(':')[1];
   const firstChoice = safeHistory.find(item => item.startsWith('0:'))?.split(':')[1];
   const secondChoice = safeHistory.find(item => item.startsWith('1:'))?.split(':')[1];
 
