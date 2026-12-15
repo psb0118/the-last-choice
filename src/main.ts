@@ -15,7 +15,6 @@ import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from './h
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 import { createNpcController } from './npc.ts';
-import { getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, shouldMaintainNpcGaze } from './npc.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
