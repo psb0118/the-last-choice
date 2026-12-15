@@ -730,6 +730,20 @@ test('pursuer chooses between watching, hiding response, noise investigation, an
  assert.equal(pursue.approachSpeed,7.4);
 });
 
+test('remembered sound sensitivity scales recharge attraction chance safely',()=>{
+ assert.equal(getPursuerNoiseChance(1),0.28);
+ assert.ok(getPursuerNoiseChance(1.2)>getPursuerNoiseChance(1));
+ assert.equal(getPursuerNoiseChance(Infinity),0.28);
+ assert.equal(getPursuerNoiseChance(100),0.42);
+});
+
+test('patient pursuer plays one counter-cue only after a sustained hide',()=>{
+ assert.equal(shouldPlayPursuerCounterCue('patient',649),false);
+ assert.equal(shouldPlayPursuerCounterCue('patient',650),true);
+ assert.equal(shouldPlayPursuerCounterCue('standard',900),false);
+ assert.equal(shouldPlayPursuerCounterCue('observer',900),false);
+});
+
 test('remembered interceptor and observer profiles change pursuit decisions',()=>{
  const interceptor=getPursuerDecision({distance:3,memoryStyle:'interceptor'});
  const standard=getPursuerDecision({distance:3,memoryStyle:'standard'});
