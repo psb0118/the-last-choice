@@ -33,12 +33,12 @@ if (getCompletedRuns() >= 1) introCopy.textContent = '다시 돌아왔군요. �
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
-scene.fog = new THREE.FogExp2(0x090b10, 0.018);
-const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 80);
+scene.fog = new THREE.FogExp2(0x090b10, 0.045);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 80);
 camera.position.set(0, 1.65, 3.35);
 camera.rotation.order = 'YXZ';
 // A soft, shadow-free inspection light follows the camera so nearby objects remain readable.
-const playerLight = new THREE.SpotLight(0xffdfb5, 24, 15, 0.68, 0.62, 1.0);
+const playerLight = new THREE.SpotLight(0xffdfb5, 14, 9, 0.52, 0.78, 1.0);
 playerLight.position.set(0, 0, 0);
 playerLight.target.position.set(0, 0, -1);
 camera.add(playerLight, playerLight.target);
@@ -49,19 +49,26 @@ const PITCH_LIMIT = Math.PI / 2 - 0.08;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 0.9;
 $('#game').prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 1.3));
-const moon = new THREE.DirectionalLight(0x899bbd, 1.05);
-moon.position.set(-4, 7, 3); moon.castShadow = false; moon.intensity = 1.15;
+scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 0.22));
+const moon = new THREE.DirectionalLight(0x899bbd, 0.12);
+moon.position.set(-4, 7, 3);
+moon.castShadow = true;
+moon.shadow.mapSize.set(512, 512);
+moon.shadow.camera.left = -18; moon.shadow.camera.right = 18;
+moon.shadow.camera.top = 18; moon.shadow.camera.bottom = -18;
+moon.shadow.camera.near = 0.5; moon.shadow.camera.far = 38;
+moon.shadow.bias = -0.00025; moon.shadow.normalBias = 0.025;
 scene.add(moon);
-const lamp = new THREE.PointLight(0xffc184, 10.5, 9, 1.7);
+const lamp = new THREE.PointLight(0xffc184, 3.6, 7, 1.7);
 lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
-// Low-power fill light lifts the desk and chair side without flattening the warm key light.
-const roomFillLight = new THREE.PointLight(0xc3c9d2, 1.8, 7.5, 2);
+// Minimal fill preserves object silhouettes without flattening the flashlight contrast.
+const roomFillLight = new THREE.PointLight(0xc3c9d2, 0.08, 4.5, 2);
 roomFillLight.position.set(2.55, 2.15, 0.65);
 scene.add(roomFillLight);
 
@@ -74,6 +81,12 @@ const centerScreen = new THREE.Vector2(0, 0);
 applyDailyRoomChanges(scene, state.day);
 applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorFalseDoor } = room;
+// Keep real-time shadows selective for Iris Xe-class GPUs: dynamic figures and the exit door cast;
+// room geometry receives them. A single 512px directional shadow map limits the cost.
+scene.traverse(object => { if ((object as THREE.Mesh).isMesh) (object as THREE.Mesh).receiveShadow = true; });
+for (const caster of [outsideFigure, corridorShadow, mirrorSilhouette, doorPivot]) {
+  caster.traverse(object => { if ((object as THREE.Mesh).isMesh) (object as THREE.Mesh).castShadow = true; });
+}
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let archiveEventDay = 0;
 let archivePresenceUntil = 0;
@@ -82,6 +95,8 @@ let corridorReactionUntil = 0;
 let corridorHeadTarget = 0;
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
+let firstInspectionOmenPending = false;
+let firstInspectionOmenTriggered = false;
 let mirrorEventTriggered = false;
 let mirrorRevealPending = false;
 let mirrorEndTonePlayed = false;
@@ -121,7 +136,7 @@ let locked = false, gameActive = false, paused = false, inspecting = false, choo
 let mouseDebug = '마우스: 대기';
 let ignoreNextMouseDelta = true;
 let lastTime = 0, lastRender = 0, messageTimer = 0, cinematicUntil = 0;
-let nextOmenAt = 28000, omenLightUntil = 0;
+let nextOmenAt = 8000, omenLightUntil = 0;
 let hallwayBlackout = false;
 let hallwayBlackoutPending = false;
 let hallwayFlickerStartedAt = Number.NEGATIVE_INFINITY;
@@ -231,6 +246,17 @@ function closePanel(panel: HTMLElement) {
     mirrorRevealAt = performance.now() + 2500;
     mirrorSilhouette.visible = true;
   }
+  if (target === 'inspect' && firstInspectionOmenPending && !firstInspectionOmenTriggered) {
+    firstInspectionOmenPending = false;
+    firstInspectionOmenTriggered = true;
+    corridorShadow.position.set(-0.35, 0, -8.8);
+    corridorShadow.rotation.y = 0.18;
+    corridorShadowHead.rotation.y = -0.25;
+    corridorShadow.visible = true;
+    corridorReactionUntil = performance.now() + 1450;
+    showMessage('복도 끝의 그림자가, 네가 움직이기 전에 먼저 움직였다.');
+    audio.playTone(66, 0.42, -0.68, 'sine');
+  }
 }
 function renderNotebook() {
   const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문', 'drawer-paper': '서랍 속 메모', 'archive-recorder':'오래된 녹음기', 'archive-files':'분류되지 않은 기록철' };
@@ -327,8 +353,11 @@ function inspect(target: typeof interactables[number]) {
   }
   openPanel(ui.inspect);
   state.inspectionCounts ??= {};
+  const coreEvidenceIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const isFirstCoreInspection = coreEvidenceIds.includes(target.id) && !state.inspected.some(id => coreEvidenceIds.includes(id));
   state.inspectionCounts[target.id] = Math.min(100, (state.inspectionCounts[target.id] ?? 0) + 1);
   state.inspected = [...new Set([...state.inspected, target.id])];
+  if (isFirstCoreInspection) firstInspectionOmenPending = true;
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
   save();
   updateCampaignHud();
@@ -1073,19 +1102,19 @@ function tick(time: number) {
   if (scene.fog instanceof THREE.FogExp2) {
     const atmosphere = getDayAtmosphere(state.day);
     const clueFog = environmentStage >= 1 ? 0.003 : 0;
-    const targetFog = Math.min(0.036, atmosphere.fogDensity + clueFog);
+    const targetFog = Math.min(0.068, 0.045 + dayPressure * 0.012 + clueFog);
     scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, Math.min(1, dt * .65));
   }
   const stressFlash = time < lightStressUntil ? (Math.sin(time * .043) > .15 ? 0.22 : 1) : 1;
   const slowPulse = state.day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((state.day - 3) * .012) : 1;
   const stageLightAngle = environmentStage >= 2 ? 0.48 : 0.68;
-  const normalPlayerAngle = Math.max(0.42, stageLightAngle - dayPressure * 0.08);
-  const normalPlayerIntensity = (24 - dayPressure * 4) * stressFlash * slowPulse;
-  const baseLampIntensity = 10 - dayPressure * 2.8;
+  const normalPlayerAngle = Math.max(0.34, Math.min(0.56, stageLightAngle - 0.12 - dayPressure * 0.04));
+  const normalPlayerIntensity = (14 - dayPressure * 2.5) * stressFlash * slowPulse;
+  const baseLampIntensity = 3.6 - dayPressure * 0.7;
   const normalLampIntensity = baseLampIntensity + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (environmentStage >= 1 ? Math.sin(time * .006) * .35 : 0);
   const normalCeilingIntensity = environmentStage === 1
-    ? 4.6 + Math.sin(time * .013) * .14 + Math.sin(time * .037) * .06 + Math.sin(time * .0047) * .08
-    : environmentStage >= 2 ? 3.8 + Math.sin(time * .009) * .42 + Math.sin(time * .031) * .1 : 4.6;
+    ? 1.15 + Math.sin(time * .013) * .06 + Math.sin(time * .037) * .025
+    : environmentStage >= 2 ? 0.82 + Math.sin(time * .009) * .12 + Math.sin(time * .031) * .04 : 1.25;
   const blackoutElapsed = time - hallwayFlickerStartedAt;
   if (hallwayBlackoutPending && blackoutElapsed >= 1120) {
     hallwayBlackoutPending = false;
@@ -1100,12 +1129,12 @@ function tick(time: number) {
     : time < omenLightUntil ? 0.65 : (3.0 - dayPressure * 1.2) + Math.sin(time * .0007) * .18;
   panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
   const blend = panelLightingBlend;
-  playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.68, blend);
-  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 24 - dayPressure * 4, blend);
-  lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, baseLampIntensity, blend);
-  ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 4.6, blend);
-  roomFillLight.intensity = 1.8 - dayPressure * 0.45;
-  const readableHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : 3.0 - dayPressure * 1.2;
+  playerLight.angle = THREE.MathUtils.lerp(normalPlayerAngle, 0.58, blend);
+  playerLight.intensity = THREE.MathUtils.lerp(normalPlayerIntensity, 15 - dayPressure * 2, blend);
+  lamp.intensity = THREE.MathUtils.lerp(normalLampIntensity, 3.8 - dayPressure * 0.6, blend);
+  ceilingLamp.intensity = THREE.MathUtils.lerp(normalCeilingIntensity, 1.35, blend);
+  roomFillLight.intensity = 0.08;
+  const readableHallwayIntensity = choiceDarkness || hallwayBlackout ? 0 : 0.85 - dayPressure * 0.25;
   hallwayLight.intensity = THREE.MathUtils.lerp(normalHallwayIntensity, readableHallwayIntensity, blend);
 
   // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.
