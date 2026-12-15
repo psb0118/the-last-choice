@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -670,6 +670,8 @@ function renderStory() {
       if(option.kind==='trust'){state.trust+=2;}
       if(option.kind==='doubt'){state.doubt+=2;}
       if(option.kind==='truth'||option.kind==='truth-final'){state.truth=true;state.storyChoices.push('truth');}
+      state.storyDialogueHistory ??= [];
+      state.storyDialogueHistory.push(`${step}:${option.kind}`);
       if(step<2){
         state.storyStep=step+1;save();renderStory();return;
       }
@@ -689,6 +691,7 @@ function choose(value: 'help' | 'leave') {
   state.storyStep = 0;
   state.truth = false;
   state.storyChoices = [];
+  state.storyDialogueHistory = [];
   state.ending = null;
   state.completedRunRecorded = false;
   storyStep = 0;

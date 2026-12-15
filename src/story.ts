@@ -402,3 +402,46 @@ export function getNpcDialogueBranch(
       : ['기록을 완성하고 문을 통과한다.', '그 사람과 함께 나간다.', '문을 닫고 이곳에 남는다.']
   };
 }
+
+
+export type NpcConversationMemory = {
+  line: string;
+  patternLine: string;
+};
+
+/** Responds to the player's previous dialogue choice, including repeated patterns. */
+export function getNpcConversationMemory(history: readonly string[], step: number): NpcConversationMemory {
+  const safeHistory = history.filter(item => /^(0|1|2):(truth|trust|doubt|truth-final|stay)$/.test(item));
+  const previousStep = step - 1;
+  const previousChoice = safeHistory.findLast(item => item.startsWith(`${previousStep}:`))?.split(':')[1];
+  const firstChoice = safeHistory.find(item => item.startsWith('0:'))?.split(':')[1];
+  const secondChoice = safeHistory.find(item => item.startsWith('1:'))?.split(':')[1];
+
+  if (step === 1) {
+    const lines: Record<string, string> = {
+      truth: '“내가 누구인지부터 물었지. 이름보다 네가 확인할 수 있는 사실부터 말해 볼게.”',
+      trust: '“믿어도 되냐고 물었어. 그 질문을 피하지 않을게. 다만 믿으라고 강요하진 않겠어.”',
+      doubt: '“거울 속의 나냐고 물었지. 그렇게 생각한 이유를 먼저 듣고 싶어.”'
+    };
+    return { line: lines[previousChoice ?? ''] ?? '“아까 네가 고른 질문을 기억해. 그 질문부터 이어서 답할게.”', patternLine: '' };
+  }
+
+  if (step === 2) {
+    const lines: Record<string, string> = {
+      truth: '“기록을 직접 확인하겠다고 했지. 마지막으로 남은 사실도 숨기지 않을게.”',
+      trust: '“내가 이 반복에서 나가고 싶은지 물었지. 나 역시 끝을 원하지만, 네 선택을 대신할 순 없어.”',
+      doubt: '“잊고 싶다고 했어. 하지만 잊는 것과 끝내는 건 같은 일이 아니야.”'
+    };
+    const repeated = firstChoice && secondChoice && firstChoice === secondChoice;
+    const patternLine = repeated
+      ? firstChoice === 'truth'
+        ? '“두 번 모두 사실을 확인하는 쪽을 골랐네. 말보다 기록을 믿는다는 뜻으로 받아들일게.”'
+        : firstChoice === 'trust'
+          ? '“두 번 모두 내게 답을 구했어. 이번에는 네가 스스로 답을 정해도 돼.”'
+          : '“두 번 모두 한 걸음 물러섰지. 그 거리를 존중하지만, 이제 마지막 선택이 남았어.”'
+      : '';
+    return { line: lines[previousChoice ?? ''] ?? '“앞선 대답을 기억하고 있어. 그 말에서 이어서 마지막 이야기를 할게.”', patternLine };
+  }
+
+  return { line: '', patternLine: '' };
+}

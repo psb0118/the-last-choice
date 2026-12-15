@@ -8,6 +8,8 @@ export type StoryState = {
   completedRunRecorded: boolean;
   storyStep: number;
   storyChoices: StoryDecision[];
+  /** Optional for compatibility with existing v4 saves. */
+  storyDialogueHistory?: string[];
   truth: boolean;
   ending: StoryEnding;
   day: number;
@@ -21,7 +23,7 @@ export const SAVE_KEY = 'the-last-choice-campaign-v4';
 export const COMPLETED_RUNS_KEY = 'the-last-choice-completed-runs-v1';
 export const createInitialState = (): StoryState => ({
   version: 4, choice: null, inspected: [], completedRunRecorded: false,
-  storyStep: 0, storyChoices: [], truth: false, ending: null,
+  storyStep: 0, storyChoices: [], storyDialogueHistory: [], truth: false, ending: null,
   day: 1, dayInspected: [], dailyChoices: [], trust: 0, doubt: 0, morningBriefed: false
 });
 function isValidState(value: unknown): value is StoryState {
@@ -33,6 +35,7 @@ function isValidState(value: unknown): value is StoryState {
     && typeof v.completedRunRecorded === 'boolean'
     && Number.isInteger(v.storyStep) && Number(v.storyStep) >= 0 && Number(v.storyStep) <= 4
     && Array.isArray(v.storyChoices) && v.storyChoices.every(item => item === 'truth' || item === 'hide')
+    && (v.storyDialogueHistory === undefined || (Array.isArray(v.storyDialogueHistory) && v.storyDialogueHistory.every(item => typeof item === 'string' && /^(0|1|2):(truth|trust|doubt|truth-final|stay)$/.test(item))))
     && typeof v.truth === 'boolean'
     && (v.ending === null || v.ending === 'truth' || v.ending === 'escape' || v.ending === 'stay')
     && Number.isInteger(v.day) && Number(v.day) >= 1 && Number(v.day) <= 10

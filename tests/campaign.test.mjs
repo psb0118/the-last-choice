@@ -358,3 +358,24 @@ test('final NPC dialogue and option labels branch from earlier player choices an
  assert.match(source,/getNpcDialogueBranch\(state, step\)/);
  assert.match(source,/dialogueBranch\.optionLabels/);
 });
+
+
+test('NPC conversation remembers the previous answer and recognizes repeated choice patterns', async () => {
+ const {getNpcConversationMemory}=await import('../src/story.ts');
+ assert.match(getNpcConversationMemory(['0:truth'],1).line,/누구인지부터/);
+ assert.match(getNpcConversationMemory(['0:trust'],1).line,/믿어도 되냐고/);
+ assert.match(getNpcConversationMemory(['0:doubt'],1).line,/거울 속의 나냐고/);
+ assert.match(getNpcConversationMemory(['0:truth','1:truth'],2).line,/기록을 직접 확인/);
+ assert.match(getNpcConversationMemory(['0:truth','1:truth'],2).patternLine,/두 번 모두 사실/);
+ assert.match(getNpcConversationMemory(['0:trust','1:trust'],2).patternLine,/두 번 모두 내게 답/);
+ assert.match(getNpcConversationMemory(['0:doubt','1:doubt'],2).patternLine,/두 번 모두 한 걸음/);
+ assert.equal(getNpcConversationMemory([],0).line,'');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcConversationMemory\(state\.storyDialogueHistory \?\? \[\], step\)/);
+ assert.match(main,/state\.storyDialogueHistory\.push/);
+ assert.match(main,/state\.storyDialogueHistory = \[\]/);
+ assert.match(state,/storyDialogueHistory\?: string\[\]/);
+ assert.match(state,/v\.storyDialogueHistory === undefined/);
+});
