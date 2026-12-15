@@ -1372,6 +1372,9 @@ ui.start.addEventListener('click', () => {
   nextClockTickAt = performance.now() + 1100;
   if (state.ending !== null) {
     state = createInitialState();
+    flashlightBattery = 100;
+    flashlightEnabled = true;
+    lastRechargePulseAt = 0;
     save();
     storyStep = 0;
   }
