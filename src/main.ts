@@ -1211,7 +1211,7 @@ function tick(time: number) {
   // A brief impossible doorway appears in the corridor from DAY 05 onward.
   // It never blocks the player; looking directly at it does not trigger a forced scare.
   if (!panelOpen && state.day >= 6 && corridorLoopUsedDay !== state.day
-    && Math.abs(doorPivot.rotation.y) > 1.0 && camera.position.z < -17.25
+    && camera.position.z < -13.6 && camera.position.z > -15.3
     && camera.position.x > -1.35 && camera.position.x < 1.35) {
     corridorLoopUsedDay = state.day;
     camera.position.set(-0.55, 1.65, -8.15);
