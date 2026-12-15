@@ -152,6 +152,7 @@ let npcRepeatedInspectionCount = Object.values(state.inspectionCounts ?? {}).red
 const npcInspectionHistory = new Map<string, number>(Object.entries(state.inspectionCounts ?? {}));
 let activePursuerSpeedMultiplier = 1;
 let activePursuerNoiseMultiplier = 1;
+let activePursuerMemoryStyle: 'standard'|'interceptor'|'sound-hunter'|'patient'|'observer' = 'standard';
 let activePursuerHideDurationMs = 1250;
 let chaseHideRecorded = false;
 let rechargeSessionActive = false;
@@ -1106,6 +1107,7 @@ function tick(time: number) {
     const rememberedResponse = getPursuerMemoryResponse(state.pursuerMemory ?? {});
     activePursuerSpeedMultiplier = rememberedResponse.speedMultiplier;
     activePursuerNoiseMultiplier = rememberedResponse.noiseMultiplier;
+    activePursuerMemoryStyle = rememberedResponse.style;
     activePursuerHideDurationMs = rememberedResponse.hideDurationMs;
     corridorShadow.position.set(camera.position.x, 0, rememberedResponse.spawnZ);
     corridorShadow.rotation.y = Math.PI;
@@ -1235,7 +1237,8 @@ function tick(time: number) {
         stopCount: npcStopCount,
         elapsedMs: time - chaseStartedAt,
         speedMultiplier: activePursuerSpeedMultiplier,
-        noiseMultiplier: activePursuerNoiseMultiplier
+        noiseMultiplier: activePursuerNoiseMultiplier,
+        memoryStyle: activePursuerMemoryStyle
       });
       const approachSpeed = decision.approachSpeed;
       const step = Math.min(distance - 0.72, approachSpeed * dt);
