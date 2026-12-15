@@ -16,7 +16,7 @@ test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill',
   assert.match(main, /getAtmosphereFogTarget\(state\.day, environmentStage\)/);
   assert.equal(getAtmosphereFogTarget(1, 0), 0.018);
   assert.ok(Math.abs(getAtmosphereFogTarget(4, 1) - 0.026) < 1e-9);
-  assert.equal(getAtmosphereFogTarget(10, 2), 0.037);
+  assert.ok(Math.abs(getAtmosphereFogTarget(10, 2) - 0.037) < 1e-9);
 });
 
 test('selective soft shadows are enabled with a low-cost map and dynamic casters', async () => {

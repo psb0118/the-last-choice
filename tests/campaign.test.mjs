@@ -588,7 +588,7 @@ test('NPC avoids repeating the same answer when the player repeats a dialogue ch
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcRepetitionMemory\(state\.storyDialogueHistory \?\? \[\], step, state\.inspected\)/);
  assert.match(main,/repetitionLine: repetitionMemory\.line/);
- assert.match(main,/conversationMemory\.patternLine && !repetitionMemory\.line/);
+ assert.match(main,/patternLine: conversationMemory\.patternLine/);
 });
 
 

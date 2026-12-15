@@ -9,7 +9,7 @@ export function composeNpcDialogueBody(input:NpcDialogueBodyInput):string {
  const add=(value:string|undefined)=>{if(value?.trim()) lines.push(value.trim());};
  add(input.baseBody); add(input.branchLine);
  if(input.step===0) { add(input.previousRunLine || input.replyLine); add(input.openingLine); add(input.choiceLine); }
- else if(input.step===1) { add(input.conversationLine || input.repetitionLine); add(input.consistencyLine || input.claimLine || input.orderLine || input.habitLine || input.actionLine || input.recordLine || input.attentionLine); }
- else { add(input.conversationLine || input.repetitionLine); add(input.claimLine || input.orderLine || input.maintenanceLine || input.consistencyLine || input.habitLine); add(input.finalLine); }
+ else if(input.step===1) { add(input.repetitionLine || input.patternLine || input.conversationLine); add(input.consistencyLine || input.claimLine || input.orderLine || input.habitLine || input.actionLine || input.recordLine || input.attentionLine); }
+ else { add(input.repetitionLine || input.patternLine || input.conversationLine); add(input.claimLine || input.orderLine || input.maintenanceLine || input.consistencyLine || input.habitLine); add(input.finalLine); }
  return lines.join('\n\n');
 }

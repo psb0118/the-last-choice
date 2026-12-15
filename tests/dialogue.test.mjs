@@ -15,3 +15,9 @@ test('NPC dialogue preserves the maintenance contradiction or explicit evidence 
  const claim=composeNpcDialogueBody({step:2,baseBody:'마지막 질문',branchLine:'분기',claimLine:'기록철 주장을 확인',maintenanceLine:'다른 단서',finalLine:'마지막 선택'});
  assert.match(claim,/기록철 주장을 확인/); assert.doesNotMatch(claim,/다른 단서/);
 });
+
+test('repeated-choice memory takes priority over a generic previous-answer reminder',()=>{
+ const body=composeNpcDialogueBody({step:1,baseBody:'기본',branchLine:'분기',conversationLine:'일반 답변',repetitionLine:'반복 선택 기억',patternLine:'선택 패턴'});
+ assert.match(body,/반복 선택 기억/);
+ assert.doesNotMatch(body,/일반 답변|선택 패턴/);
+});
