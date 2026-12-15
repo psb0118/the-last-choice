@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
-import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getMemoryRoomTrace, getPursuerNoiseChance, shouldPlayPursuerCounterCue } from '../src/campaign.ts';
+import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getMemoryRoomTrace, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from '../src/campaign.ts';
 
 test('campaign contains ten distinct daily missions',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
@@ -792,4 +792,16 @@ test('pursuer memory response clamps malformed saved values',()=>{
  const safe=getPursuerMemoryResponse({sprintCount:Infinity,noiseCount:-5,hideSuccessCount:NaN});
  assert.equal(safe.style,'standard');
  assert.equal(safe.spawnZ,-14.25);
+});
+
+
+test('decorative props only begin drifting after remaining unseen, with a bounded offset',()=>{
+ assert.equal(getUnobservedPropDriftProgress(0),0);
+ assert.equal(getUnobservedPropDriftProgress(1599),0);
+ assert.equal(getUnobservedPropDriftProgress(1600),0);
+ assert.ok(getUnobservedPropDriftProgress(3850)>0.49);
+ assert.equal(getUnobservedPropDriftProgress(6100),1);
+ assert.equal(getUnobservedPropDriftProgress(9000),1);
+ assert.equal(getUnobservedPropDriftProgress(Infinity),0);
+ assert.equal(getUnobservedPropDriftProgress(NaN),0);
 });

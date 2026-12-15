@@ -283,3 +283,9 @@ export function getCorridorReaction(
             : '복도 옆에서 시선이 느껴졌다.');
   return { x,z,rotationY,headTurn,armSpread,durationMs,message };
 }
+
+/** Gradually shifts a decorative prop only after it has stayed outside the view for a while. */
+export function getUnobservedPropDriftProgress(awayMs:number):number {
+  if (!Number.isFinite(awayMs)) return 0;
+  return Math.max(0, Math.min(1, (awayMs - 1600) / 4500));
+}

@@ -10,7 +10,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -88,6 +88,18 @@ const centerScreen = new THREE.Vector2(0, 0);
 applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
 applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorShadowLegs, corridorFalseDoor } = room;
+// Decorative props drift only while outside the player's view.
+type DriftingProp = { object: THREE.Object3D; baseZ: number; maxZ: number; maxRotationZ: number; awaySince: number; progress: number };
+const paperScrap = scene.getObjectByName('paper-scrap-a')!;
+const bedsideCable = scene.getObjectByName('bedside-cable-loop')!;
+const driftingProps: DriftingProp[] = [
+  { object: paperScrap, baseZ: paperScrap.position.z, maxZ: -0.12, maxRotationZ: 0.16, awaySince: -1, progress: 0 },
+  { object: bedsideCable, baseZ: bedsideCable.position.z, maxZ: 0.085, maxRotationZ: -0.2, awaySince: -1, progress: 0 },
+];
+const propWorldPosition = new THREE.Vector3();
+const propToCamera = new THREE.Vector3();
+const propViewDirection = new THREE.Vector3();
+let nextPropObservationCheckAt = 0;
 // Keep real-time shadows selective for Iris Xe-class GPUs: dynamic figures and the exit door cast;
 // room geometry receives them. A single 512px directional shadow map limits the cost.
 scene.traverse(object => { if ((object as THREE.Mesh).isMesh) (object as THREE.Mesh).receiveShadow = true; });
@@ -952,6 +964,26 @@ function tick(time: number) {
       }
     } else { rechargeSessionActive = false; }
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
+    // Check at 10 Hz; a generous view cone freezes movement as soon as the player looks back.
+    if (time >= nextPropObservationCheckAt) {
+      nextPropObservationCheckAt = time + 100;
+      camera.getWorldDirection(propViewDirection);
+      for (const prop of driftingProps) {
+        prop.object.getWorldPosition(propWorldPosition);
+        propToCamera.subVectors(propWorldPosition, camera.position);
+        const distance = propToCamera.length();
+        const observed = distance < 6.5 && distance > 0.001
+          && propViewDirection.dot(propToCamera.multiplyScalar(1 / distance)) > 0.86;
+        if (observed) {
+          prop.awaySince = -1;
+          continue;
+        }
+        if (prop.awaySince < 0) prop.awaySince = time;
+        prop.progress = Math.max(prop.progress, getUnobservedPropDriftProgress(time - prop.awaySince));
+        prop.object.position.z = prop.baseZ + prop.maxZ * prop.progress;
+        prop.object.rotation.z = prop.maxRotationZ * prop.progress;
+      }
+    }
     npcIsSprinting = actuallyMoved && keys.has('ShiftLeft');
     if (npcIsSprinting && !npcWasSprinting) { npcSprintCount += 1; recordPursuerHabit('sprintCount'); }
     if (wasMoving && !actuallyMoved) { npcStopReactionUntil = time + 1050; npcStopCount += 1; recordPursuerHabit('stopCount'); }
