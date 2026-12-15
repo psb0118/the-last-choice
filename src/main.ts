@@ -544,6 +544,7 @@ let storyStep = state.storyStep;
 
 function renderStory() {
   const step=state.storyStep;
+  const maintenanceMemory = getNpcMaintenanceMemory(state.inspected);
   const memory=getNpcMemory(state);
   const actionMemory=getNpcActionMemory(npcSprintCount,npcStopCount,npcInspectionCount,npcRepeatedInspectionCount);
   // The visitor's silhouette quietly reflects the accumulated relationship.
@@ -608,7 +609,6 @@ function renderStory() {
   const claimMemory = getNpcClaimMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const orderMemory = getNpcOrderMemory(state.inspected, state.storyDialogueHistory ?? [], step);
   const habitMemory = getNpcHabitMemory(state.inspectionCounts ?? {}, state.inspected);
-  const maintenanceMemory = getNpcMaintenanceMemory(state.inspected);
   body += `\n\n${dialogueBranch.line}`;
   if (conversationMemory.line) body += `\n\n${conversationMemory.line}`;
   if (repetitionMemory.line) body += `\n\n${repetitionMemory.line}`;
