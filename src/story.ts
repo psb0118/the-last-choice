@@ -290,6 +290,24 @@ export function getEndingPresentation(ending: Exclude<StoryEnding, null>) {
 }
 
 
+
+const coreClueNames: Record<string, string> = {
+  photo: '사진', clock: '시계', note: '쪽지', mirror: '거울',
+  'boarded-window': '막힌 창문', 'drawer-paper': '서랍 속 메모',
+  'archive-recorder': '녹음기', 'archive-files': '기록철'
+};
+
+/** Compares the first core clue inspected this run with the previous run's recorded habit. */
+export function getNpcHabitChangeLine(previousFirst: string | undefined, currentFirst: string): string {
+  const previousName = previousFirst ? coreClueNames[previousFirst] : undefined;
+  const currentName = coreClueNames[currentFirst];
+  if (!previousName || !currentName) return '';
+  if (previousFirst === currentFirst) {
+    return `\n\n문밖의 사람 · 익숙한 행동\n“이번에도 ${currentName}부터 확인했네. 지난번과 같은 순서야.”`;
+  }
+  return `\n\n문밖의 사람 · 달라진 행동\n“지난번에는 ${previousName}부터 살폈지. 그런데 이번에는 ${currentName}이 먼저였어. 일부러 순서를 바꾼 건가?”`;
+}
+
 export type NpcBehavior = {
   avoidGaze: boolean;
   evidenceCaution: boolean;

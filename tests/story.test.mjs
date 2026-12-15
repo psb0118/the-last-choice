@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/state.ts';
-import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcResponseTiming } from '../src/story.ts';
+import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcHabitChangeLine, getNpcResponseTiming } from '../src/story.ts';
 
 test('story chapter selection clamps to the available range', () => {
   const state = createInitialState();
@@ -175,4 +175,26 @@ test('ending history records first and most-inspected core clues without guessin
   assert.match(state, /inspectionCounts\?\./);
   assert.match(state, /firstInspected\?: string/);
   assert.match(state, /mostInspected\?: string/);
+});
+
+
+test('NPC notices whether the player changes the first clue inspected on a new run', () => {
+  const changed = getNpcHabitChangeLine('mirror', 'photo');
+  assert.match(changed, /지난번에는 거울부터 살폈지/);
+  assert.match(changed, /이번에는 사진이 먼저였어/);
+
+  const repeated = getNpcHabitChangeLine('mirror', 'mirror');
+  assert.match(repeated, /이번에도 거울부터 확인했네/);
+  assert.equal(getNpcHabitChangeLine(undefined, 'photo'), '');
+  assert.equal(getNpcHabitChangeLine('unknown-object', 'photo'), '');
+});
+
+test('first-clue comparison is triggered only on the first core clue inspection', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /firstCoreClueThisRun = state\.inspected\.find/);
+  assert.match(main, /isFirstCoreInspection = !firstCoreClueThisRun/);
+  assert.match(main, /previousFirstCoreClue = getEndingHistory\(\)\.slice\(-1\)\[0\]\?\.firstInspected/);
+  assert.match(main, /if \(isFirstCoreInspection && previousFirstCoreClue\)/);
+  assert.match(main, /getNpcHabitChangeLine\(previousFirstCoreClue, target\.id\)/);
 });
