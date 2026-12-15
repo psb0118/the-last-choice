@@ -6,15 +6,23 @@ export type AmbientHorrorEvent = {
   nextAt: number;
 };
 
+export function canTriggerAmbientHorrorEvent(input: {
+  gameActive: boolean; paused: boolean; modalOpen: boolean; storyVisible: boolean;
+  chaseActive: boolean; corridorShadowVisible: boolean; archivePresenceVisible: boolean;
+  falseDoorVisible: boolean; mirrorEventActive: boolean; time: number; nextAt: number;
+}): boolean {
+  return input.gameActive && !input.paused && !input.modalOpen && !input.storyVisible && !input.chaseActive
+    && !input.corridorShadowVisible && !input.archivePresenceVisible && !input.falseDoorVisible
+    && !input.mirrorEventActive && input.time >= input.nextAt;
+}
+
 export function getAmbientHorrorEvent(input: {
   gameActive: boolean; paused: boolean; modalOpen: boolean; storyVisible: boolean;
   chaseActive: boolean; corridorShadowVisible: boolean; archivePresenceVisible: boolean;
   falseDoorVisible: boolean; mirrorEventActive: boolean; time: number; nextAt: number;
   day: number; randomValue: number; delayRandomValue: number;
 }): AmbientHorrorEvent | null {
-  if (!input.gameActive || input.paused || input.modalOpen || input.storyVisible || input.chaseActive
-    || input.corridorShadowVisible || input.archivePresenceVisible || input.falseDoorVisible
-    || input.mirrorEventActive || input.time < input.nextAt) return null;
+  if (!canTriggerAmbientHorrorEvent(input)) return null;
   const index = getAmbientOmenIndex(input.randomValue);
   const events: AmbientHorrorEvent['kind'][] = ['corridor-creak','corridor-footsteps','light-shift','distant-tone'];
   const durations = [1050,850,1100,0];
@@ -22,11 +30,15 @@ export function getAmbientHorrorEvent(input: {
     nextAt: input.time + getAmbientOmenDelay(input.day, input.delayRandomValue) };
 }
 
+export function canPlayClockTick(input: { gameActive: boolean; paused: boolean; modalOpen: boolean; time: number; nextAt: number; }): boolean {
+  return input.gameActive && !input.paused && !input.modalOpen && input.time >= input.nextAt;
+}
+
 export function getClockTickCue(input: {
   gameActive: boolean; paused: boolean; modalOpen: boolean; time: number;
   nextAt: number; environmentStage: number; randomValue: number;
 }): { strength: number; nextAt: number } | null {
-  if (!input.gameActive || input.paused || input.modalOpen || input.time < input.nextAt) return null;
+  if (!canPlayClockTick(input)) return null;
   const stage = Number.isFinite(input.environmentStage) ? Math.max(0, Math.min(2, Math.floor(input.environmentStage))) : 0;
   const strength = stage >= 2 ? 1.4 : stage >= 1 ? 1.15 : 0.85;
   return { strength, nextAt: input.time + getClockTickDelay(stage, input.randomValue) };

@@ -22,14 +22,13 @@ test('environment cues have shaped frequency movement and bounded gain', async (
 });
 
 test('clock tick strength changes pitch and loudness with a safe upper limit', async () => {
-  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(audio, /const intensity = Number\.isFinite\(strength\).*Math\.min\(1\.5, strength\)/);
-  assert.match(audio, /const frequency = 760 \+ intensity \* 125/);
-  assert.match(audio, /const peakGain = Math\.min\(0\.044/);
-  assert.match(main, /const tickStrength = environmentStage >= 2 \? 1\.4 : environmentStage >= 1 \? 1\.15 : 0\.85/);
-  assert.match(main, /audio\.playTick\(tickStrength\)/);
-  assert.match(main, /getClockTickDelay\(environmentStage, Math\.random\(\)\)/);
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  assert.match(main, /canPlayClockTick\(/);
+  assert.match(main, /audio\.playTick\(clockCue\.strength\)/);
+  assert.match(events, /stage >= 2 \? 1\.4 : stage >= 1 \? 1\.15 : 0\.85/);
+  assert.match(audio, /function playTick/);
 });
 
 

@@ -78,10 +78,12 @@ test('maintenance annex includes a targetable breaker switch and day-reactive pr
 test('corridor false doorway is a real scene object but is non-blocking and day-gated', async () => {
   const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
   assert.match(room, /corridor-false-door/);
   assert.match(room, /corridorFalseDoor\.visible = false/);
   assert.match(room, /corridorFalseDoor\s*\n\s*};/);
-  assert.match(main, /state\.day >= 5 && falseDoorDay !== state\.day/);
+  assert.match(main, /canStartFalseDoorEvent\(/);
+  assert.match(events, /input\.day >= 5 && input\.falseDoorDay !== input\.day/);
   assert.match(main, /falseDoorUntil = time \+ 2200/);
   assert.match(main, /corridorFalseDoor\.visible = false/);
 });

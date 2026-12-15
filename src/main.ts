@@ -13,7 +13,7 @@ import { getGazeBlinkPosition, getPursuerExitReason, hasPursuerHideSucceeded, ge
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse, getPursuerNoiseChance, shouldPlayPursuerCounterCue, getUnobservedPropDriftProgress } from './campaign';
 import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
-import { getAmbientHorrorEvent, getClockTickCue, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
+import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canTriggerAmbientHorrorEvent, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
 import { getEnvironmentFrameState } from './environment.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
@@ -1350,10 +1350,12 @@ function tick(time: number) {
     mirrorXHistory.length = 0;
     if (!mirrorEndTonePlayed) { audio.playTone(46, .32, 0, 'sawtooth'); mirrorEndTonePlayed = true; }
   }
-  const clockCue = getClockTickCue({ gameActive, paused, modalOpen: modal.getActive() !== 'none', time, nextAt: nextClockTickAt, environmentStage, randomValue: Math.random() });
-  if (clockCue) {
-    audio.playTick(clockCue.strength);
-    nextClockTickAt = clockCue.nextAt;
+  if (canPlayClockTick({ gameActive, paused, modalOpen: modal.getActive() !== 'none', time, nextAt: nextClockTickAt })) {
+    const clockCue = getClockTickCue({ gameActive, paused, modalOpen: false, time, nextAt: nextClockTickAt, environmentStage, randomValue: Math.random() });
+    if (clockCue) {
+      audio.playTick(clockCue.strength);
+      nextClockTickAt = clockCue.nextAt;
+    }
   }
   const atmosphere = getDayAtmosphere(state.day);
   const blackoutElapsed = time - hallwayFlickerStartedAt;
@@ -1389,12 +1391,13 @@ function tick(time: number) {
   lamp.color.setHex(atmosphere.roomLightColor);
   ceilingLamp.color.setHex(atmosphere.roomLightColor);
   roomFillLight.color.setHex(atmosphere.band === 'calm' ? 0xc3c9d2 : atmosphere.band === 'cold' ? 0xb9c4d4 : 0xaeb9cc);
-  const ambientEvent = getAmbientHorrorEvent({
-    gameActive, paused, modalOpen: modal.getActive() !== 'none', storyVisible, chaseActive,
+  const ambientGate = { gameActive, paused, modalOpen: modal.getActive() !== 'none', storyVisible, chaseActive,
     corridorShadowVisible: corridorShadow.visible, archivePresenceVisible: archivePresence.visible,
     falseDoorVisible: corridorFalseDoor.visible, mirrorEventActive: mirrorEventTriggered,
-    time, nextAt: nextOmenAt, day: state.day, randomValue: Math.random(), delayRandomValue: Math.random()
-  });
+    time, nextAt: nextOmenAt };
+  const ambientEvent = canTriggerAmbientHorrorEvent(ambientGate)
+    ? getAmbientHorrorEvent({ ...ambientGate, day: state.day, randomValue: Math.random(), delayRandomValue: Math.random() })
+    : null;
   if (ambientEvent) {
     if (ambientEvent.kind === 'corridor-creak') {
       audio.playDoorCreak(-0.6);
