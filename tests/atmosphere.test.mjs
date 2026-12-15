@@ -54,7 +54,8 @@ test('selected campaign days activate a sprint-escapable corridor pursuit with a
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /\[4, 7, 9\]\.includes\(state\.day\)/);
   assert.match(main, /chaseActive = true/);
-  assert.match(main, /const approachSpeed = hidingNow \? 0 : isObserved \? 0\.16 : 7\.4 \+ noiseBoost/);
+  assert.match(main, /const decision = getPursuerDecision\(/);
+  assert.match(main, /const approachSpeed = decision\.approachSpeed/);
   assert.match(main, /approachSpeed \* dt/);
   assert.match(main, /camera\.position\.z > -4\.65/);
   assert.match(main, /state\.dayInspected = \[\]/);
