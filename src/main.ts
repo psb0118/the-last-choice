@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -584,6 +584,9 @@ function renderStory() {
       {label:'문을 닫고 이곳에 남는다.',kind:'stay'}
     ];
   }
+  const dialogueBranch = getNpcDialogueBranch(state, step);
+  body += `\n\n${dialogueBranch.line}`;
+  options = options.map((option, index) => ({ ...option, label: dialogueBranch.optionLabels[index] ?? option.label }));
   if(step===0){
     body += `\n\n${memory.openingLine}\n${memory.choiceLine}\n${memory.evidenceLine}`;
   } else if(step===1){

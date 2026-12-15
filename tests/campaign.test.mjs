@@ -336,3 +336,25 @@ test('NPC final conversation recalls the player\'s observed movement and inspect
   assert.match(source,/npcInspectionCount \+= 1/);
   assert.match(source,/actionMemory\.actionLine/);
 });
+
+
+test('final NPC dialogue and option labels branch from earlier player choices and collected evidence', async () => {
+ const {getNpcDialogueBranch}=await import('../src/story.ts');
+ const base={choice:'help',dailyChoices:['1:trust','2:trust','3:trust'],trust:3,doubt:0,inspected:['photo','clock']};
+ const compassionate=getNpcDialogueBranch(base,1);
+ assert.equal(compassionate.branch,'compassionate');
+ assert.match(compassionate.line,/나도 숨기지 않고/);
+ assert.match(compassionate.optionLabels[2],/함께 나가자/);
+ const guarded=getNpcDialogueBranch({...base,choice:'leave',dailyChoices:['1:doubt'],trust:0,doubt:1},1);
+ assert.equal(guarded.branch,'guarded');
+ assert.match(guarded.optionLabels[0],/직접 판단/);
+ const investigator=getNpcDialogueBranch({...base,inspected:['photo','clock','note','mirror','boarded-window','drawer-paper']},2);
+ assert.equal(investigator.branch,'investigator');
+ assert.match(investigator.optionLabels[0],/모든 기록/);
+ const uncertain=getNpcDialogueBranch({...base,dailyChoices:[],trust:0,doubt:0},0);
+ assert.equal(uncertain.branch,'uncertain');
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ assert.match(source,/getNpcDialogueBranch\(state, step\)/);
+ assert.match(source,/dialogueBranch\.optionLabels/);
+});

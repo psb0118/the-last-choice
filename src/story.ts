@@ -328,3 +328,77 @@ export function getNpcActionMemory(sprintCount: number, stopCount: number, inspe
   if (stops > 0) return { actionLine: '“몇 번이나 걸음을 멈췄어. 그때마다 무언가를 듣고 있었던 거겠지.”' };
   return { actionLine: '“천천히 주변을 살피며 움직였어. 서두르기보다 이 방을 이해하려고 했지.”' };
 }
+
+
+export type NpcDialogueBranch = {
+  branch: 'compassionate' | 'guarded' | 'investigator' | 'uncertain';
+  line: string;
+  optionLabels: string[];
+};
+
+/** Personalizes the visitor's final dialogue and prompts from the player's earlier choices. */
+export function getNpcDialogueBranch(
+  state: Pick<StoryState, 'choice' | 'dailyChoices' | 'trust' | 'doubt' | 'inspected'>,
+  step: number
+): NpcDialogueBranch {
+  const trustChoices = state.dailyChoices.filter(item => item.endsWith(':trust')).length;
+  const doubtChoices = state.dailyChoices.filter(item => item.endsWith(':doubt')).length;
+  const clueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const clueCount = clueIds.filter(id => state.inspected.includes(id)).length;
+  const trust = Math.max(state.trust, trustChoices);
+  const doubt = Math.max(state.doubt, doubtChoices);
+  const branch = clueCount >= 6 ? 'investigator'
+    : state.choice === 'help' && trust > doubt ? 'compassionate'
+      : state.choice === 'leave' || doubt > trust ? 'guarded'
+        : 'uncertain';
+  if (branch === 'investigator') {
+    return {
+      branch,
+      line: step === 0
+        ? '“이번에는 감으로 답하지 않았어. 기록을 모아 직접 확인하려 했지.”'
+        : step === 1
+          ? '“증거를 충분히 모았으니, 이제 내 말보다 기록을 먼저 믿겠지.”'
+          : '“네가 모은 기록은 네 손에 있어. 마지막 판단도 네가 내려.”',
+      optionLabels: step === 1
+        ? ['기록의 서로 다른 부분을 대조하겠어.', '아직 설명되지 않은 부분이 있어.', '네가 알고 있는 마지막 사실을 말해.']
+        : ['모든 기록을 확인하고 문을 통과한다.', '기록을 함께 읽고 나가자.', '판단을 미루고 이곳에 남는다.']
+    };
+  }
+  if (branch === 'compassionate') {
+    return {
+      branch,
+      line: step === 0
+        ? '“처음부터 나를 혼자 두지 않으려 했지. 그 마음이 지금도 같은지 알고 싶어.”'
+        : step === 1
+          ? '“네가 내 말을 들어 준 건 기억해. 이번에는 나도 숨기지 않고 말할게.”'
+          : '“서로를 믿는다고 해서 모든 일이 사라지진 않아. 그래도 함께 결정할 수는 있어.”',
+      optionLabels: step === 1
+        ? ['네가 숨긴 일을 나에게도 알려 줘.', '잠시 이곳의 일을 잊고 싶어.', '혼자 두지 않을게. 함께 나가자.']
+        : ['기록을 확인하고 진실을 마주한다.', '네 손을 잡고 함께 나간다.', '여기서 잠시 더 이야기한다.']
+    };
+  }
+  if (branch === 'guarded') {
+    return {
+      branch,
+      line: step === 0
+        ? '“처음부터 나를 믿지 않았지. 그 선택을 탓하진 않아. 다만 네가 무엇을 두려워하는지는 알고 싶어.”'
+        : step === 1
+          ? '“네가 거리를 둔 이유를 알 것 같아. 이제는 말보다 확인할 수 있는 것을 보여 줄게.”'
+          : '“끝까지 의심해도 괜찮아. 마지막 선택은 네가 책임지면 돼.”',
+      optionLabels: step === 1
+        ? ['증거를 보여 줘. 직접 판단하겠어.', '더는 듣지 않겠어.', '네 말을 한 번만 더 들어 보겠어.']
+        : ['남은 기록을 확인하고 나간다.', '확인할 수 있는 사실부터 함께 살핀다.', '문을 닫고 이곳에 남는다.']
+    };
+  }
+  return {
+    branch,
+    line: step === 0
+      ? '“네 선택은 한쪽으로 기울지 않았어. 그래서 마지막 대답이 더 궁금해.”'
+      : step === 1
+        ? '“아직 네가 무엇을 믿는지 모르겠어. 이번에는 네가 먼저 정해 줘.”'
+        : '“정답을 고를 필요는 없어. 다만 네가 무엇을 선택했는지는 남게 될 거야.”',
+    optionLabels: step === 1
+      ? ['기록을 더 확인하겠어.', '이야기를 여기서 끝내고 싶어.', '네 입장에서 설명해 줘.']
+      : ['기록을 완성하고 문을 통과한다.', '그 사람과 함께 나간다.', '문을 닫고 이곳에 남는다.']
+  };
+}
