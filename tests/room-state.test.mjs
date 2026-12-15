@@ -22,7 +22,7 @@ test('room state combines day, choice, repeated-inspection, and return layers', 
   close(scene.getObjectByName('photo-frame').rotation.z, -0.035 + 0.018 - 0.022 * strength, 'photo combined offset');
   close(scene.getObjectByName('mirror-frame').position.x, 2.55 + 0.035 * strength, 'mirror trace offset');
   close(scene.getObjectByName('note').rotation.z, 0.055, 'note day rotation');
-  close(scene.getObjectByName('note').rotation.x, 0.055 * strength, 'note inspection trace');
+  close(scene.getObjectByName('note').rotation.x, 0.055 * 0.45, 'note inspection trace');
   close(scene.getObjectByName('paper-scrap-b').position.x, 1.55 - 4 * 0.012, 'room return paper offset');
   close(scene.getObjectByName('bedside-adapter').position.x, -2.98 + 4 * 0.012, 'room return adapter offset');
   assert.equal(scene.getObjectByName('memory-trace-photo').visible, true);
