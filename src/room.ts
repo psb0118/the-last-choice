@@ -132,6 +132,20 @@ export function applyRoomReturnChanges(scene: THREE.Scene, returnCount: number, 
     adapter.position.z = -2.62 - count * 0.008;
     adapter.rotation.y = count * 0.018;
   }
+
+  // The room's lighting and chair subtly lose their original alignment after each return.
+  // All offsets are bounded and reset to the authored layout when count is zero.
+  const ceilingLight = scene.getObjectByName('bedroom-ceiling-light') as THREE.PointLight | null;
+  if (ceilingLight) {
+    ceilingLight.position.x = -2.5 + count * 0.018;
+    ceilingLight.position.z = -1.1 - count * 0.012;
+    ceilingLight.intensity = 4.0 - count * 0.045;
+  }
+  const hallwayLight = scene.getObjectByName('hallway-light') as THREE.PointLight | null;
+  if (hallwayLight) hallwayLight.intensity = 3.2 - count * 0.025;
+
+  const chair = scene.getObjectByName('desk-chair-memory-group');
+  if (chair) chair.rotation.y = count * 0.012;
 }
 
 export function createRoom(
@@ -510,6 +524,18 @@ box('desk-chair-rear-leg-b', [.09, .48, .09], [2.83, .22, 1.34], materials.wood)
 box('desk-chair-back-rail', [.56, .07, .045], [2.55, .57, 1.35], materials.woodEdge, false);
 box('desk-chair-side-brace-a', [.055, .07, .34], [2.27, .35, 1.12], materials.woodEdge, false);
 box('desk-chair-side-brace-b', [.055, .07, .34], [2.83, .35, 1.12], materials.woodEdge, false);
+const deskChairMemoryGroup = new THREE.Group();
+deskChairMemoryGroup.name = 'desk-chair-memory-group';
+deskChairMemoryGroup.position.set(2.55, 0, 1.12);
+scene.add(deskChairMemoryGroup);
+for (const partName of [
+  'desk-chair-seat','desk-chair-back','desk-chair-leg-a','desk-chair-leg-b',
+  'desk-chair-rear-leg-a','desk-chair-rear-leg-b','desk-chair-back-rail',
+  'desk-chair-side-brace-a','desk-chair-side-brace-b'
+]) {
+  const part = scene.getObjectByName(partName);
+  if (part) deskChairMemoryGroup.attach(part);
+}
 const note = box('note', [.42, .03, .32], [2.55, .945, .35], new THREE.MeshStandardMaterial({ color: 0xb8a98b }), false);
 addInteractable(note, 'note', '접힌 쪽지', '쪽지에는 “사진의 숫자를 앞에 쓰고, 시계에 적힌 분을 뒤에 붙여라”라고 적혀 있다. 세 단서를 연결하면 세 자리 숫자가 된다.');
 // Door at the end of the hall.
@@ -574,7 +600,9 @@ const knob = pointLight(0xffc77b, 1.1, [.78, 1.25, -15.5], 2);
 addInteractable(door, 'door', '복도 끝의 잠긴 문', '문에는 세 자리 숫자 잠금장치가 달려 있다. 방 안에서 찾은 단서를 조합해야 할 것 같다.', 'puzzle');
 
 const ceilingLamp = pointLight(0xffc184, 4.0, [-2.5, 2.8, -1.1], 9);
+ceilingLamp.name = 'bedroom-ceiling-light';
 const hallwayLight = pointLight(0x8999bd, 3.2, [0, 2.5, -8.8], 8);
+hallwayLight.name = 'hallway-light';
 pointLight(0x8791a8, 1.45, [4.9, 2.5, -10], 6.5);
 pointLight(0xa5b3c8, 1.25, [10.4, 2.65, -11.8], 5.2);
 void knob;

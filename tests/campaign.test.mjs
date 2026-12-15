@@ -820,4 +820,10 @@ test('room return state is saved, bounded, and reset for a new day', async()=>{
  assert.match(roomSource,/export function applyRoomReturnChanges/);
  assert.match(roomSource,/paper\.position\.z = 0\.72 - leaning \* 0\.1 \+ count \* 0\.015/);
  assert.match(roomSource,/adapter\.position\.x = -2\.98 \+ count \* 0\.012/);
+ assert.match(roomSource,/ceilingLight\.position\.x = -2\.5 \+ count \* 0\.018/);
+ assert.match(roomSource,/ceilingLight\.intensity = 4\.0 - count \* 0\.045/);
+ assert.match(roomSource,/hallwayLight\.intensity = 3\.2 - count \* 0\.025/);
+ assert.match(roomSource,/chair\.rotation\.y = count \* 0\.012/);
+ assert.match(roomSource,/desk-chair-memory-group/);
+ assert.match(roomSource,/desk-chair-side-brace-b/);
 });
