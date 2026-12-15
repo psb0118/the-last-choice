@@ -15,9 +15,9 @@ test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill',
 
 test('selective soft shadows are enabled with a low-cost map and dynamic casters', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /renderer\.shadowMap\.enabled = true/);
+  assert.match(main, /renderer\.shadowMap\.enabled = gameSettings\.quality === 'balanced'/);
   assert.match(main, /renderer\.shadowMap\.type = THREE\.PCFSoftShadowMap/);
-  assert.match(main, /moon\.castShadow = true/);
+  assert.match(main, /moon\.castShadow = gameSettings\.quality === 'balanced'/);
   assert.match(main, /moon\.shadow\.mapSize\.set\(512, 512\)/);
   assert.match(main, /\[outsideFigure, corridorShadow, mirrorSilhouette, doorPivot\]/);
 });
@@ -141,4 +141,17 @@ test('procedural foley is used for footsteps and manual dynamo charging', async 
   assert.match(main, /audio\.playDynamoCrank/);
   assert.match(audio, /function playFootstepImpact/);
   assert.match(audio, /function playDynamoCrank/);
+});
+
+
+test('player settings are persistent and control graphics, sensitivity, and field of view', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
+  assert.match(main, /saveGameSettings\(gameSettings\)/);
+  assert.match(main, /camera\.rotation\.y -= dx \* mouseSensitivity/);
+  assert.match(main, /camera\.fov = gameSettings\.fov/);
+  assert.match(main, /renderer\.setPixelRatio\(Math\.min\(devicePixelRatio, performanceMode \? 0\.7 : 0\.9\)\)/);
+  assert.match(ui, /id="settings-quality"/);
+  assert.match(ui, /id="settings-sensitivity"/);
+  assert.match(ui, /id="settings-fov"/);
 });
