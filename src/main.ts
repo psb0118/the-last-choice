@@ -17,6 +17,7 @@ import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, 
 import { createNpcController } from './npc.ts';
 import { registerGameInput } from './input.ts';
 import { getInteractionRoute, isCorrectPuzzleCode, updateDailyChoice } from './interaction.ts';
+import { getCoreClueCount, isFirstCoreClueInspection } from './investigation.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -423,9 +424,7 @@ function inspect(target: typeof interactables[number]) {
   if (route === 'puzzle') { openPuzzle(); return; }
   if (route === 'sleep') { attemptSleep(); return; }
   inspecting = true; ui.inspectTitle.textContent = target.title;
-  const coreClueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
-  const firstCoreClueThisRun = state.inspected.find(id => coreClueIds.includes(id));
-  const isFirstCoreInspection = !firstCoreClueThisRun && coreClueIds.includes(target.id);
+  const isFirstCoreInspection = isFirstCoreClueInspection(target.id, state.inspected);
   const previousFirstCoreClue = getEndingHistory().slice(-1)[0]?.firstInspected;
   const dailyEvent = getDailyRoomEvent(state.day, target.id);
   ui.inspectCopy.textContent = dailyEvent ? `${target.copy}\n\n${dailyEvent}` : target.copy;
@@ -444,7 +443,7 @@ function inspect(target: typeof interactables[number]) {
   updateCampaignHud();
   if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;
   if (target.id === 'mirror') { mirrorRevealPending = true; mirrorSilhouette.visible = false; }
-  const foundCount = state.inspected.filter(id => ['photo','clock','note','mirror','boarded-window'].includes(id)).length;
+  const foundCount = getCoreClueCount(state.inspected, ['photo','clock','note','mirror','boarded-window']);
   if (foundCount >= 2 && environmentStage < 1) environmentStage = 1;
   if (foundCount >= 4 && environmentStage < 2) environmentStage = 2;
   document.exitPointerLock();
