@@ -212,7 +212,9 @@ test('choice-driven room details are deterministic and based on accumulated dail
  assert.match(source, /choice\.endsWith\(':doubt'\)/);
  assert.match(source, /paper-scrap-a/);
  assert.match(source, /bedside-cable-loop/);
- assert.match(mainSource, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
+ const roomStateSource = await readFile(new URL('../src/room-state.ts', import.meta.url), 'utf8');
+ assert.match(mainSource, /applyRoomState\(scene, state\)/);
+ assert.match(roomStateSource, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
 });
 
 
