@@ -637,10 +637,10 @@ function renderStory() {
     ui.storyEyebrow.textContent='ENDING · '+presentation.subtitle.toUpperCase();
     ui.storyTitle.textContent=presentation.title;
     ui.storyCopy.textContent=presentation.description
-      + '\\n\\n플레이 기록'
-      + `\\n발견한 핵심 단서: ${result.clueCount}/8`
-      + `\\n아침 선택: ${result.choiceCount}/10 · 신뢰 ${result.trustCount} · 의심 ${result.doubtCount}`
-      + `\\n결말에 영향을 준 기록: ${result.reason}`;
+      + '\n\n플레이 기록'
+      + `\n발견한 핵심 단서: ${result.clueCount}/8`
+      + `\n아침 선택: ${result.choiceCount}/10 · 신뢰 ${result.trustCount} · 의심 ${result.doubtCount}`
+      + `\n결말에 영향을 준 기록: ${result.reason}`;
     // Each ending changes the room's final lighting and the visitor's position.
     if(ending==='truth'){
       scene.background = new THREE.Color(0x555448);
@@ -669,7 +669,7 @@ function renderStory() {
     credits.addEventListener('click',()=>{
       ui.storyEyebrow.textContent='THE LAST CHOICE · CREDITS';
       ui.storyTitle.textContent='만든 사람보다, 남긴 선택';
-      ui.storyCopy.textContent='THE LAST CHOICE\\n심리 공포 게임\\n\\n기획 · 개발 · 이야기 · 사운드\\nTHE LAST CHOICE PROJECT\\n\\n'+presentation.creditLine+'\\n\\n플레이해 주셔서 감사합니다.';
+      ui.storyCopy.textContent='THE LAST CHOICE\n심리 공포 게임\n\n기획 · 개발 · 이야기 · 사운드\nTHE LAST CHOICE PROJECT\n\n'+presentation.creditLine+'\n\n플레이해 주셔서 감사합니다.';
     });
     const archive=document.createElement('button');
     archive.className='secondary';
@@ -683,7 +683,7 @@ function renderStory() {
       const recent=history.slice().reverse().slice(0,8).map(item=>`#${item.run} · ${names[item.ending]} · 단서 ${item.clues}/8 · 신뢰 ${item.trust}/의심 ${item.doubt}`);
       ui.storyEyebrow.textContent='ENDING ARCHIVE';
       ui.storyTitle.textContent='엔딩 도감';
-      ui.storyCopy.textContent='발견한 결말\\n'+catalogue.join('\\n')+'\\n\\n최근 플레이\\n'+(recent.length?recent.join('\\n'):'아직 완료한 플레이가 없다.');
+      ui.storyCopy.textContent='발견한 결말\n'+catalogue.join('\n')+'\n\n최근 플레이\n'+(recent.length?recent.join('\n'):'아직 완료한 플레이가 없다.');
     });
     const again=document.createElement('button');
     again.textContent='새로운 선택으로 다시 시작';
@@ -708,7 +708,7 @@ function renderStory() {
       ui.storyOptions.querySelectorAll('button').forEach(item => {
         (item as HTMLButtonElement).disabled = true;
       });
-      ui.storyCopy.textContent += `\\n\\n${response.beatLine}`;
+      ui.storyCopy.textContent += `\n\n${response.beatLine}`;
       // React physically during the answer pause; the next story step resets this pose.
       npcTargetHeadYaw += response.headYawOffset;
       npcTargetHeadTilt += response.headTilt;

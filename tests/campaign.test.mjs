@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
 import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from '../src/campaign.ts';
 
@@ -610,4 +611,27 @@ test('NPC remembers the previous playthrough ending and compares current progres
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcPreviousRunMemory\(getEndingHistory\(\), getCompletedRuns\(\), step/);
  assert.match(main,/if \(previousRunMemory\.line\) body \+=/);
+});
+
+
+test('ending history run numbers remain unique after the 30-record history limit', () => {
+  assert.equal(getNextEndingRunNumber([], 0), 1);
+  const firstThirty = Array.from({ length: 30 }, (_, index) => ({ run: index + 1 }));
+  assert.equal(getNextEndingRunNumber(firstThirty, 30), 31);
+  const retainedAfterSixty = Array.from({ length: 30 }, (_, index) => ({ run: index + 31 }));
+  assert.equal(getNextEndingRunNumber(retainedAfterSixty, 60), 61);
+  assert.equal(getNextEndingRunNumber([{ run: 40 }], 3), 41);
+  assert.equal(getNextEndingRunNumber([{ run: 4 }], 9), 10);
+  assert.equal(getNextEndingRunNumber([], -5), 1);
+  assert.equal(getNextEndingRunNumber([], Number.NaN), 1);
+});
+
+test('ending, credits, archive, and NPC response text use actual newline escapes', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /\\\\n/);
+  assert.match(source, /presentation\.description\s*\+\s*'\\n\\n플레이 기록'/);
+  assert.match(source, /ui\.storyCopy\.textContent='THE LAST CHOICE\\n심리 공포 게임/);
+  assert.match(source, /ui\.storyCopy\.textContent='발견한 결말\\n'/);
+  assert.match(source, /ui\.storyCopy\.textContent \+= `\\n\\n\$\{response\.beatLine\}`/);
 });

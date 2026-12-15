@@ -102,13 +102,27 @@ export function getEndingHistory(): EndingHistoryRecord[] {
   } catch { return []; }
 }
 
+export function getNextEndingRunNumber(
+  history: readonly Pick<EndingHistoryRecord, 'run'>[],
+  completedRuns: number
+): number {
+  const highestHistoryRun = history.reduce(
+    (highest, item) => Number.isSafeInteger(item.run) && item.run > highest ? item.run : highest,
+    0
+  );
+  const safeCompletedRuns = Number.isSafeInteger(completedRuns) && completedRuns >= 0
+    ? completedRuns
+    : 0;
+  return Math.max(highestHistoryRun, safeCompletedRuns) + 1;
+}
+
 export function recordEndingHistory(state: StoryState): EndingHistoryRecord[] {
   if (!state.ending || state.completedRunRecorded) return getEndingHistory();
   const history = getEndingHistory();
   const clueIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
   const record: EndingHistoryRecord = {
     ending: state.ending,
-    run: history.length + 1,
+    run: getNextEndingRunNumber(history, getCompletedRuns()),
     day: state.day,
     clues: clueIds.filter(id => state.inspected.includes(id)).length,
     trust: state.trust,
