@@ -86,25 +86,29 @@ test('corridor and outside figures use irregular human silhouettes rather than c
 test('corridor pursuer has articulated arm and leg gait plus independent irregular head motion', async () => {
   const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const chase = await readFile(new URL('../src/chase.ts', import.meta.url), 'utf8');
   assert.match(room, /corridor-shadow-arms/);
   assert.match(room, /corridor-shadow-legs/);
-  assert.match(main, /const gait = Math\.sin\(chasePhase \* 9\.2\)/);
+  assert.match(main, /getPursuerAnimationPose\(/);
   assert.match(main, /corridorShadowArms\.children\.forEach/);
   assert.match(main, /corridorShadowLegs\.children\.forEach/);
-  assert.match(main, /const headSnap = chaseHeadSnapDirection \* 0\.34/);
+  assert.match(chase, /Math\.sin\(phase \* 9\.2\)/);
+  assert.match(chase, /headSnap = .*0\.34/);
   assert.match(main, /corridorShadowHead\.rotation\.z = THREE\.MathUtils\.lerp/);
 });
 
 
 test('the pursuer nearly freezes when watched and approaches faster outside the players view', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const chase = await readFile(new URL('../src/chase.ts', import.meta.url), 'utf8');
   assert.match(main, /camera\.getWorldDirection\(chaseLookDirection\)/);
   assert.match(main, /const facingDot = \(chaseLookDirection\.x \* -dx \+ chaseLookDirection\.z \* -dz\) \/ distance/);
   assert.match(main, /const isObserved = facingDot > 0\.72/);
   assert.match(main, /const decision = getPursuerDecision\(/);
   assert.match(main, /const approachSpeed = decision\.approachSpeed/);
-  assert.match(main, /const gaitWeight = decision\.gaitWeight/);
-  assert.match(main, /const headTarget = isObserved \?/);
+  assert.match(main, /decision\.gaitWeight/);
+  assert.match(main, /getPursuerAnimationPose\(/);
+  assert.match(chase, /observed \? Math\.sin\(phase \* 1\.3\)/);
 });
 
 
@@ -122,7 +126,7 @@ test('the pursuer can be evaded by staying still, switching off the flashlight, 
   assert.match(main, /const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove/);
   assert.match(main, /const decision = getPursuerDecision\(/);
   assert.match(main, /const approachSpeed = decision\.approachSpeed/);
-  assert.match(main, /hidingElapsedMs >= activePursuerHideDurationMs/);
+  assert.match(main, /hasPursuerHideSucceeded\(hidingNow, hidingElapsedMs, activePursuerHideDurationMs\)/);
   assert.match(main, /chaseHideStartedAt === 0/);
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
