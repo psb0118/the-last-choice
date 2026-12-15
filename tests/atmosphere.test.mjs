@@ -158,3 +158,17 @@ test('player settings are persistent and control graphics, sensitivity, and fiel
   assert.match(ui, /id="settings-sensitivity"/);
   assert.match(ui, /id="settings-fov"/);
 });
+
+
+test('pursuer stores player habits and applies the remembered response on later encounters', async () => {
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
+ assert.match(main,/recordPursuerHabit\('sprintCount'\)/);
+ assert.match(main,/recordPursuerHabit\('stopCount'\)/);
+ assert.match(main,/recordPursuerHabit\('noiseCount'\)/);
+ assert.match(main,/recordPursuerHabit\('hideSuccessCount'\)/);
+ assert.match(main,/getPursuerMemoryResponse\(state\.pursuerMemory/);
+ assert.match(main,/rememberedResponse\.spawnZ/);
+ assert.match(main,/activePursuerHideDurationMs/);
+ assert.match(state,/pursuerMemory\?: PursuerMemory/);
+});

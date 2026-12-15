@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
-import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision } from '../src/campaign.ts';
+import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse } from '../src/campaign.ts';
 
 test('campaign contains ten distinct daily missions',()=>{
  assert.equal(DAILY_MISSIONS.length,10);
@@ -734,4 +734,29 @@ test('pursuer decision safely clamps invalid and extreme player habit values',()
  const safe=getPursuerDecision({distance:NaN,sprintCount:Infinity,stopCount:-8,elapsedMs:NaN});
  assert.equal(safe.mode,'pursue');
  assert.equal(safe.approachSpeed,7.4);
+});
+
+
+test('pursuer remembers player habits and changes the next encounter profile',()=>{
+ const standard=getPursuerMemoryResponse();
+ const sprinter=getPursuerMemoryResponse({sprintCount:4});
+ const noisy=getPursuerMemoryResponse({noiseCount:3});
+ const hider=getPursuerMemoryResponse({hideSuccessCount:1});
+ const watcher=getPursuerMemoryResponse({stopCount:4});
+ assert.equal(standard.style,'standard');
+ assert.equal(sprinter.style,'interceptor');
+ assert.ok(sprinter.spawnZ>standard.spawnZ);
+ assert.ok(sprinter.speedMultiplier>standard.speedMultiplier);
+ assert.equal(noisy.style,'sound-hunter');
+ assert.ok(noisy.noiseMultiplier>1);
+ assert.equal(hider.style,'patient');
+ assert.ok(hider.hideDurationMs>standard.hideDurationMs);
+ assert.ok(hider.spawnZ<standard.spawnZ);
+ assert.equal(watcher.style,'observer');
+});
+
+test('pursuer memory response clamps malformed saved values',()=>{
+ const safe=getPursuerMemoryResponse({sprintCount:Infinity,noiseCount:-5,hideSuccessCount:NaN});
+ assert.equal(safe.style,'standard');
+ assert.equal(safe.spawnZ,-14.25);
 });

@@ -10,7 +10,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
-import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision } from './campaign';
+import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getPursuerDecision, getPursuerMemoryResponse } from './campaign';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -145,11 +145,16 @@ let npcLastInspectAt = Number.NEGATIVE_INFINITY;
 let npcRecentInspectCount = 0;
 let npcIsSprinting = false;
 let npcWasSprinting = false;
-let npcSprintCount = 0;
-let npcStopCount = 0;
-let npcInspectionCount = 0;
-let npcRepeatedInspectionCount = 0;
-const npcInspectionHistory = new Map<string, number>();
+let npcSprintCount = state.pursuerMemory?.sprintCount ?? 0;
+let npcStopCount = state.pursuerMemory?.stopCount ?? 0;
+let npcInspectionCount = Object.values(state.inspectionCounts ?? {}).reduce((sum,count)=>sum+count,0);
+let npcRepeatedInspectionCount = Object.values(state.inspectionCounts ?? {}).reduce((sum,count)=>sum+Math.max(0,count-1),0);
+const npcInspectionHistory = new Map<string, number>(Object.entries(state.inspectionCounts ?? {}));
+let activePursuerSpeedMultiplier = 1;
+let activePursuerNoiseMultiplier = 1;
+let activePursuerHideDurationMs = 1250;
+let chaseHideRecorded = false;
+let rechargeSessionActive = false;
 let choiceDarkness = false;
 let choiceDarknessTimer = 0;
 
@@ -205,6 +210,11 @@ const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 12.5, mi
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 
 function save() { saveState(state); }
+function recordPursuerHabit(key: 'sprintCount'|'stopCount'|'noiseCount'|'hideSuccessCount') {
+  state.pursuerMemory ??= { sprintCount:0, stopCount:0, noiseCount:0, hideSuccessCount:0 };
+  state.pursuerMemory[key] = Math.min(100, state.pursuerMemory[key] + 1);
+  save();
+}
 function updateCampaignHud() {
   const progress=getMissionProgress(state.day,state.dayInspected);
   const normalTitle = `THE LAST CHOICE · DAY ${String(state.day).padStart(2, '0')}`;
@@ -921,6 +931,7 @@ function tick(time: number) {
       }
     }
     if (keys.has('KeyR') && flashlightBattery < 100) {
+      if (!rechargeSessionActive) { rechargeSessionActive = true; recordPursuerHabit('noiseCount'); }
       flashlightBattery = rechargeFlashlightBattery(flashlightBattery, dt);
       if (time - lastRechargePulseAt >= 460) {
         lastRechargePulseAt = time;
@@ -931,11 +942,11 @@ function tick(time: number) {
           audio.playFootstepEcho(0.62);
         }
       }
-    }
+    } else { rechargeSessionActive = false; }
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
     npcIsSprinting = actuallyMoved && keys.has('ShiftLeft');
-    if (npcIsSprinting && !npcWasSprinting) npcSprintCount += 1;
-    if (wasMoving && !actuallyMoved) { npcStopReactionUntil = time + 1050; npcStopCount += 1; }
+    if (npcIsSprinting && !npcWasSprinting) { npcSprintCount += 1; recordPursuerHabit('sprintCount'); }
+    if (wasMoving && !actuallyMoved) { npcStopReactionUntil = time + 1050; npcStopCount += 1; recordPursuerHabit('stopCount'); }
     npcWasSprinting = npcIsSprinting;
     if (actuallyMoved) {
       if (footstepEchoTimer) { window.clearTimeout(footstepEchoTimer); footstepEchoTimer = 0; }
@@ -1091,7 +1102,12 @@ function tick(time: number) {
     chaseLookedAwayAt = 0;
     chaseBlinkUsed = false;
     chaseHideStartedAt = 0;
-    corridorShadow.position.set(camera.position.x, 0, -14.25);
+    chaseHideRecorded = false;
+    const rememberedResponse = getPursuerMemoryResponse(state.pursuerMemory ?? {});
+    activePursuerSpeedMultiplier = rememberedResponse.speedMultiplier;
+    activePursuerNoiseMultiplier = rememberedResponse.noiseMultiplier;
+    activePursuerHideDurationMs = rememberedResponse.hideDurationMs;
+    corridorShadow.position.set(camera.position.x, 0, rememberedResponse.spawnZ);
     corridorShadow.rotation.y = Math.PI;
     corridorShadowHead.rotation.y = 0.42;
     corridorShadow.scale.setScalar(1.08);
@@ -1183,7 +1199,8 @@ function tick(time: number) {
       const hidingNow = !flashlightEnabled && !isObserved && !playerTryingToMove && time >= chaseNoiseBoostUntil;
       if (hidingNow) {
         if (chaseHideStartedAt === 0) chaseHideStartedAt = time;
-        if (time - chaseHideStartedAt >= 1250) {
+        if (time - chaseHideStartedAt >= activePursuerHideDurationMs) {
+          if (!chaseHideRecorded) { chaseHideRecorded = true; recordPursuerHabit('hideSuccessCount'); }
           chaseActive = false;
           corridorShadow.visible = false;
           corridorShadow.position.y = 0;
@@ -1216,7 +1233,9 @@ function tick(time: number) {
         distance,
         sprintCount: npcSprintCount,
         stopCount: npcStopCount,
-        elapsedMs: time - chaseStartedAt
+        elapsedMs: time - chaseStartedAt,
+        speedMultiplier: activePursuerSpeedMultiplier,
+        noiseMultiplier: activePursuerNoiseMultiplier
       });
       const approachSpeed = decision.approachSpeed;
       const step = Math.min(distance - 0.72, approachSpeed * dt);
