@@ -406,3 +406,24 @@ test('NPC notices consistency or contradiction between daily choices and dialogu
  assert.match(main,/getNpcConsistencyMemory\(state\.dailyChoices, state\.storyDialogueHistory \?\? \[\], step\)/);
  assert.match(main,/if \(consistencyMemory\.line\)/);
 });
+
+
+test('NPC verifies an explicit evidence claim against actual inspected records', async () => {
+ const {getNpcClaimMemory}=await import('../src/story.ts');
+ const falseClaim=getNpcClaimMemory(['photo','clock'],['1:claim-files'],2);
+ assert.equal(falseClaim.verdict,'contradicted');
+ assert.match(falseClaim.line,/조사 기록에는 그 흔적이 없어/);
+ assert.match(falseClaim.line,/단정하진 않겠어/);
+ const trueClaim=getNpcClaimMemory(['photo','archive-files'],['1:claim-files'],2);
+ assert.equal(trueClaim.verdict,'verified');
+ assert.match(trueClaim.line,/네 말을 믿을게/);
+ assert.equal(getNpcClaimMemory(['archive-files'],[],2).verdict,'none');
+ assert.equal(getNpcClaimMemory([],['1:claim-files'],1).verdict,'none');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcClaimMemory\(state\.inspected, state\.storyDialogueHistory \?\? \[\], step\)/);
+ assert.match(main,/kind:'claim-files'/);
+ assert.match(main,/if \(claimMemory\.line\)/);
+ assert.match(state,/claim-files/);
+});

@@ -411,7 +411,7 @@ export type NpcConversationMemory = {
 
 /** Responds to the player's previous dialogue choice, including repeated patterns. */
 export function getNpcConversationMemory(history: readonly string[], step: number): NpcConversationMemory {
-  const safeHistory = history.filter(item => /^(0|1|2):(truth|trust|doubt|truth-final|stay)$/.test(item));
+  const safeHistory = history.filter(item => /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files)$/.test(item));
   const previousStep = step - 1;
   const previousChoice = [...safeHistory].reverse().find(item => item.startsWith(`${previousStep}:`))?.split(':')[1];
   const firstChoice = safeHistory.find(item => item.startsWith('0:'))?.split(':')[1];
@@ -501,4 +501,27 @@ export function getNpcConsistencyMemory(
   }
 
   return { line: '', pattern: 'none' };
+}
+
+
+export type NpcClaimMemory = {
+  line: string;
+  verdict: 'verified' | 'contradicted' | 'none';
+};
+
+/** Checks an explicit player claim against collected evidence, never guesses intent. */
+export function getNpcClaimMemory(inspected: readonly string[], dialogueHistory: readonly string[], step: number): NpcClaimMemory {
+  if (step !== 2 || !dialogueHistory.includes('1:claim-files')) {
+    return { line: '', verdict: 'none' };
+  }
+  if (inspected.includes('archive-files')) {
+    return {
+      line: '“기록철을 확인했다는 말은 사실이야. 네가 직접 살펴본 흔적이 남아 있어. 이번에는 네 말을 믿을게.”',
+      verdict: 'verified'
+    };
+  }
+  return {
+    line: '“기록철을 이미 확인했다고 했지. 하지만 네가 남긴 조사 기록에는 그 흔적이 없어. 일부러 속였다고 단정하진 않겠어. 기억이 섞였을 수도 있으니까.”',
+    verdict: 'contradicted'
+  };
 }
