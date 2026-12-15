@@ -66,7 +66,6 @@ scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 0.22));
 const moon = new THREE.DirectionalLight(0x899bbd, 0.12);
 moon.castShadow = gameSettings.quality === 'balanced';
 moon.position.set(-4, 7, 3);
-moon.castShadow = true;
 moon.shadow.mapSize.set(512, 512);
 moon.shadow.camera.left = -18; moon.shadow.camera.right = 18;
 moon.shadow.camera.top = 18; moon.shadow.camera.bottom = -18;
@@ -1058,7 +1057,7 @@ function tick(time: number) {
   }
   const panelOpen = gameActive && modal.getActive() !== 'none';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
-  const targetFov = pressureActive ? 52 : environmentStage >= 2 ? 55 : 58;
+  const targetFov = pressureActive ? Math.max(48, gameSettings.fov - 6) : environmentStage >= 2 ? Math.max(50, gameSettings.fov - 3) : gameSettings.fov;
   const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
   if (Math.abs(nextFov - camera.fov) > 0.01) {
     camera.fov = nextFov;
