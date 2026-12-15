@@ -16,7 +16,7 @@ test('environment cues have shaped frequency movement and bounded gain', async (
   assert.match(audio, /band\.frequency\.exponentialRampToValueAtTime\(940, now \+ 0\.78\)/);
   assert.match(audio, /linearRampToValueAtTime\(0\.013, now \+ 0\.2\)/);
   assert.match(audio, /linearRampToValueAtTime\(0\.03, now \+ 0\.09\)/);
-  assert.match(audio, /linearRampToValueAtTime\(0\.024, now \+ 0\.022\)/);
+  assert.match(audio, /exponentialRampToValueAtTime\(0\.024, now \+ 0\.022\)/);
   assert.match(audio, /Math\.min\(0\.045, Number\.isFinite\(peakGain\)/);
 });
 
