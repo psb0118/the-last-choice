@@ -596,7 +596,7 @@ function renderStory() {
       {label:'문을 닫고 이곳에 남는다.',kind:'stay'}
     ];
     if (maintenanceMemory.discovered === 'both') {
-      options.unshift({label:'작업 일지와 차단기 기록이 서로 모순돼.',kind:'confront-maintenance'});
+      options.push({label:'작업 일지와 차단기 기록이 서로 모순돼.',kind:'confront-maintenance'});
     }
   }
   const dialogueBranch = getNpcDialogueBranch(state, step);
