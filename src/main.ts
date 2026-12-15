@@ -80,7 +80,7 @@ const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.
 const centerScreen = new THREE.Vector2(0, 0);
 applyDailyRoomChanges(scene, state.day);
 applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
-const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorFalseDoor } = room;
+const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorShadowLegs, corridorFalseDoor } = room;
 // Keep real-time shadows selective for Iris Xe-class GPUs: dynamic figures and the exit door cast;
 // room geometry receives them. A single 512px directional shadow map limits the cost.
 scene.traverse(object => { if ((object as THREE.Mesh).isMesh) (object as THREE.Mesh).receiveShadow = true; });
@@ -96,6 +96,8 @@ let chaseActive = false;
 let chaseEncounterDay = 0;
 let chaseStartedAt = 0;
 let corridorHeadTarget = 0;
+let chaseHeadSnapUntil = 0;
+let chaseHeadSnapDirection = 1;
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
 let firstInspectionOmenPending = false;
@@ -1063,10 +1065,18 @@ function tick(time: number) {
     if (camera.position.z > -4.65) {
       chaseActive = false;
       corridorShadow.visible = false;
+      corridorShadow.position.y = 0;
+      corridorShadowArms.children.forEach(pivot => { pivot.rotation.x = 0; });
+      corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
+      corridorShadowHead.rotation.set(0, 0, 0);
       audio.playFootstepEcho(-0.65);
     } else if (distance < 0.92 || time - chaseStartedAt > 9000) {
       chaseActive = false;
       corridorShadow.visible = false;
+      corridorShadow.position.y = 0;
+      corridorShadowArms.children.forEach(pivot => { pivot.rotation.x = 0; });
+      corridorShadowLegs.children.forEach(pivot => { pivot.rotation.x = 0; });
+      corridorShadowHead.rotation.set(0, 0, 0);
       camera.position.set(0, 1.65, -4.2);
       keys.clear();
       wasMoving = false;
@@ -1084,7 +1094,32 @@ function tick(time: number) {
       corridorShadow.position.x += (dx / distance) * step;
       corridorShadow.position.z += (dz / distance) * step;
       corridorShadow.rotation.y = Math.atan2(dx, dz);
-      corridorShadowHead.rotation.y = THREE.MathUtils.lerp(corridorShadowHead.rotation.y, 0, Math.min(1, dt * 3));
+      const chasePhase = (time - chaseStartedAt) / 1000;
+      const gait = Math.sin(chasePhase * 9.2);
+      const oppositeGait = Math.sin(chasePhase * 9.2 + Math.PI);
+      corridorShadow.position.y = Math.abs(gait) * 0.045;
+      corridorShadowArms.children.forEach((pivot, index) => {
+        pivot.rotation.x = (index === 0 ? gait : oppositeGait) * 0.38;
+      });
+      corridorShadowLegs.children.forEach((pivot, index) => {
+        pivot.rotation.x = (index === 0 ? oppositeGait : gait) * 0.27;
+      });
+      if (time >= chaseHeadSnapUntil) {
+        chaseHeadSnapDirection *= -1;
+        chaseHeadSnapUntil = time + 720 + Math.random() * 680;
+      }
+      const headDrift = Math.sin(chasePhase * 2.1) * 0.16;
+      const headSnap = chaseHeadSnapDirection * 0.34;
+      corridorShadowHead.rotation.y = THREE.MathUtils.lerp(
+        corridorShadowHead.rotation.y,
+        headDrift + headSnap,
+        Math.min(1, dt * 5.5)
+      );
+      corridorShadowHead.rotation.z = THREE.MathUtils.lerp(
+        corridorShadowHead.rotation.z,
+        Math.sin(chasePhase * 1.7) * 0.13,
+        Math.min(1, dt * 2.8)
+      );
     }
   }
   // A brief impossible doorway appears in the corridor from DAY 05 onward.

@@ -221,16 +221,38 @@ const corridorShoulders = new THREE.Mesh(new THREE.CapsuleGeometry(.105, .48, 3,
 corridorShoulders.rotation.z = Math.PI / 2;
 corridorShoulders.position.set(0, 1.25, 0);
 corridorShadow.add(corridorShoulders);
+const corridorShadowArms = new THREE.Group();
+corridorShadowArms.name = 'corridor-shadow-arms';
 for (const side of [-1, 1]) {
+  const pivot = new THREE.Group();
+  pivot.name = side < 0 ? 'corridor-shadow-arm-left' : 'corridor-shadow-arm-right';
+  pivot.position.set(side * .29, 1.23, side === -1 ? .015 : -.035);
+  pivot.rotation.z = side * -.13 + (side === -1 ? .12 : -.04);
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(.045, .075, .82, 7), corridorShadowMaterial);
-  arm.position.set(side * .29, .82, side === -1 ? .015 : -.035);
-  arm.rotation.z = side * -.13 + (side === -1 ? .12 : -.04);
-  corridorShadow.add(arm);
+  arm.position.y = -.39;
+  pivot.add(arm);
   const hand = new THREE.Mesh(new THREE.SphereGeometry(.065, 7, 6), corridorShadowMaterial);
   hand.scale.set(.72, 1.55, .72);
-  hand.position.set(side * .34, .39, side === -1 ? .02 : -.04);
-  corridorShadow.add(hand);
+  hand.position.y = -.83;
+  pivot.add(hand);
+  corridorShadowArms.add(pivot);
 }
+corridorShadow.add(corridorShadowArms);
+const corridorShadowLegs = new THREE.Group();
+corridorShadowLegs.name = 'corridor-shadow-legs';
+for (const side of [-1, 1]) {
+  const pivot = new THREE.Group();
+  pivot.name = side < 0 ? 'corridor-shadow-leg-left' : 'corridor-shadow-leg-right';
+  pivot.position.set(side * .105, .38, 0);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.065, .085, .78, 7), corridorShadowMaterial);
+  leg.position.y = -.37;
+  pivot.add(leg);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(.13, .09, .24), corridorShadowMaterial);
+  foot.position.set(0, -.75, .055);
+  pivot.add(foot);
+  corridorShadowLegs.add(pivot);
+}
+corridorShadow.add(corridorShadowLegs);
 const corridorShadowNeck = new THREE.Mesh(new THREE.CylinderGeometry(.055, .075, .25, 7), corridorShadowMaterial);
 corridorShadowNeck.position.set(.035, 1.39, 0);
 corridorShadowNeck.rotation.z = -.16;
@@ -472,6 +494,8 @@ void knob;
     archivePresence,
     corridorShadow,
     corridorShadowHead,
+    corridorShadowArms,
+    corridorShadowLegs,
     corridorFalseDoor
   };
 }

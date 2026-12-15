@@ -70,3 +70,16 @@ test('corridor and outside figures use irregular human silhouettes rather than c
   assert.match(room, /figureHeadShape\.scale\.set\(\.82, 1\.36, \.9\)/);
   assert.match(room, /new THREE\.CylinderGeometry\(\.045, \.078, \.86, 7\)/);
 });
+
+
+test('corridor pursuer has articulated arm and leg gait plus independent irregular head motion', async () => {
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(room, /corridor-shadow-arms/);
+  assert.match(room, /corridor-shadow-legs/);
+  assert.match(main, /const gait = Math\.sin\(chasePhase \* 9\.2\)/);
+  assert.match(main, /corridorShadowArms\.children\.forEach/);
+  assert.match(main, /corridorShadowLegs\.children\.forEach/);
+  assert.match(main, /const headSnap = chaseHeadSnapDirection \* 0\.34/);
+  assert.match(main, /corridorShadowHead\.rotation\.z = THREE\.MathUtils\.lerp/);
+});
