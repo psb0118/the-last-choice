@@ -1106,13 +1106,20 @@ function tick(time: number) {
       state.dayInspected.length,
       state.trust,
       state.doubt,
-      state.inspected.includes('desk-drawer')
+      state.inspected.includes('desk-drawer'),
+      {
+        sprintCount: npcSprintCount,
+        stopCount: npcStopCount,
+        repeatedInspectionCount: npcRepeatedInspectionCount,
+        repeatedInspectionTarget: [...npcInspectionHistory.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]
+      }
     );
     if (reaction) {
       corridorReactionDay = state.day;
       corridorShadow.position.set(reaction.x, 0, reaction.z);
       corridorShadow.rotation.y = reaction.rotationY;
       corridorShadowHead.rotation.y = 0;
+      corridorShadowArms.rotation.z = reaction.armSpread;
       corridorHeadTarget = reaction.headTurn;
       corridorShadow.scale.setScalar(0.92);
       corridorShadow.visible = true;
@@ -1126,6 +1133,7 @@ function tick(time: number) {
     if (time >= corridorReactionUntil) {
       corridorShadow.visible = false;
       corridorShadowHead.rotation.y = 0;
+      corridorShadowArms.rotation.z = 0;
       corridorShadow.rotation.y = 0;
     }
   }

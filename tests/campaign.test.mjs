@@ -690,3 +690,20 @@ test('optional archive and maintenance investigations exist without changing the
  assert.match(campaignSource, /id:'maintenance-cassette'/);
  assert.match(campaignSource, /'photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'/);
 });
+
+
+test('corridor NPC changes its position and posture to match observed player habits',()=>{
+ const base=getCorridorReaction(5,3);
+ const repeated=getCorridorReaction(5,3,0,0,false,{repeatedInspectionCount:3,repeatedInspectionTarget:'desk-drawer'});
+ const sprinting=getCorridorReaction(5,3,0,0,false,{sprintCount:3});
+ const stopping=getCorridorReaction(5,3,0,0,false,{stopCount:3});
+ assert.ok(base && repeated && sprinting && stopping);
+ assert.notEqual(repeated.x,base.x);
+ assert.notEqual(repeated.headTurn,base.headTurn);
+ assert.ok(repeated.durationMs>base.durationMs);
+ assert.ok(sprinting.z>base.z);
+ assert.notEqual(sprinting.rotationY,base.rotationY);
+ assert.ok(stopping.z<base.z);
+ assert.ok(stopping.durationMs>base.durationMs);
+ assert.notEqual(stopping.armSpread,base.armSpread);
+});

@@ -96,31 +96,73 @@ export function getDailyRoomEvent(day:number,id:string):string|null {
  return events[day]?.find(event=>event.id===id)?.copy ?? null;
 }
 
+export type NpcHabitProfile = {
+  sprintCount?: number;
+  stopCount?: number;
+  repeatedInspectionCount?: number;
+  repeatedInspectionTarget?: string;
+};
 export type CorridorReaction = {
   x:number;
   z:number;
   rotationY:number;
   headTurn:number;
+  armSpread:number;
   durationMs:number;
   message:string;
 };
-/** The visitor's distance and body language reflect the player's accumulated choices. */
+/** The visitor's distance and body language reflect choices and observed habits. */
 export function getCorridorReaction(
   day:number,
   dayInspectedCount:number,
   trust:number=0,
   doubt:number=0,
-  noticedDrawer:boolean=false
+  noticedDrawer:boolean=false,
+  habits:NpcHabitProfile={}
 ):CorridorReaction|null {
   if(day<2 || day>10) return null;
+  const safeCount=(value:number|undefined)=>Number.isFinite(value) ? Math.max(0,Math.min(20,Math.floor(value!))) : 0;
+  const sprints=safeCount(habits.sprintCount);
+  const stops=safeCount(habits.stopCount);
+  const repeats=safeCount(habits.repeatedInspectionCount);
   const rushed=dayInspectedCount<2;
   const trusting=trust>doubt;
   const doubtful=doubt>trust;
-  const xBase=rushed ? 0.68 : 1.38;
-  const zBase=rushed ? -8.75 : -9.75;
-  const x=trusting ? xBase+0.12 : doubtful ? xBase-0.16 : xBase;
-  const z=trusting ? zBase-0.28 : doubtful ? zBase+0.24 : zBase;
-  const message=noticedDrawer
+  let xBase=rushed ? 0.68 : 1.38;
+  let zBase=rushed ? -8.75 : -9.75;
+  let rotationY=trusting ? 0 : doubtful ? 0.58 : 0.22;
+  let headTurn=trusting ? -0.18 : doubtful ? 0.62 : 0.12;
+  let armSpread=0;
+  let durationMs=day>=8 ? 1650 : 1250;
+  let habitLine='';
+  // Repeatedly examining the same clue makes the visitor appear on that side of the corridor.
+  if(repeats>=2) {
+    if(habits.repeatedInspectionTarget==='desk-drawer' || habits.repeatedInspectionTarget==='drawer-paper') {
+      xBase=-0.72; zBase=-9.35; rotationY=0.82; headTurn=-0.46;
+    } else if(habits.repeatedInspectionTarget==='mirror') {
+      xBase=1.48; zBase=-10.35; rotationY=-0.42; headTurn=0.58;
+    } else {
+      xBase=0.12; zBase=-10.15; rotationY=0.42; headTurn=-0.36;
+    }
+    armSpread=0.14;
+    durationMs+=450;
+    habitLine='같은 흔적을 반복해서 살피는 습관을 기억한 듯, 인물이 그 물건이 있는 쪽으로 몸을 기울였다.';
+  } else if(sprints>=2) {
+    // Frequent sprinting makes the silhouette wait closer to the player's approach.
+    xBase=-0.48; zBase=-8.15; rotationY=0.74; headTurn=-0.54;
+    armSpread=0.22;
+    durationMs+=250;
+    habitLine='서둘러 지나가는 움직임을 기억한 듯, 인물이 복도 가까운 쪽에 서 있었다.';
+  } else if(stops>=2) {
+    // Frequent pauses make the visitor keep its distance and hold a longer stare.
+    xBase=1.42; zBase=-10.55; rotationY=-0.28; headTurn=0.72;
+    armSpread=-0.12;
+    durationMs+=550;
+    habitLine='걸음을 멈추던 순간들을 기억한 듯, 인물이 멀리서 움직이지 않고 서 있었다.';
+  }
+  const x=xBase+(trusting ? 0.12 : doubtful ? -0.16 : 0);
+  const z=zBase+(trusting ? -0.28 : doubtful ? 0.24 : 0);
+  const message=habitLine || (noticedDrawer
     ? (trusting
       ? '복도 끝의 사람이 책상 쪽을 한 번 돌아본 뒤, 당신을 바라봤다.'
       : doubtful
@@ -134,12 +176,6 @@ export function getCorridorReaction(
           ? '방을 살피지 않았는데도, 누군가는 당신을 먼저 알아봤다.'
           : day>=7
             ? '복도 옆 어둠이 잠깐 사람의 형태를 띠었다.'
-            : '복도 옆에서 시선이 느껴졌다.';
-  return {
-    x,z,
-    rotationY:trusting ? 0 : doubtful ? 0.58 : 0.22,
-    headTurn:trusting ? -0.18 : doubtful ? 0.62 : 0.12,
-    durationMs:day>=8 ? 1650 : 1250,
-    message
-  };
+            : '복도 옆에서 시선이 느껴졌다.');
+  return { x,z,rotationY,headTurn,armSpread,durationMs,message };
 }
