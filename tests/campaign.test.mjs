@@ -181,7 +181,7 @@ test('camera composition uses a slightly narrower default view while preserving 
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
  assert.match(source, /new THREE\.PerspectiveCamera\(58, innerWidth \/ innerHeight, 0\.1, 80\)/);
- assert.match(source, /const targetFov = pressureActive \? 52 : environmentStage >= 2 \? 55 : 58/);
+ assert.match(source, /const targetFov = pressureActive \? Math\.max\(48, gameSettings\.fov - 6\) : environmentStage >= 2 \? Math\.max\(50, gameSettings\.fov - 3\) : gameSettings\.fov/);
  assert.match(source, /npcTargetZ = outsideFigureStartZ \+ \(memory\.pose === 'open' \? -0\.38 : memory\.pose === 'guarded' \? 0\.28 : 0\)/);
  assert.match(source, /if \(npcMoodActive && storyVisible\)/);
  assert.match(source, /figureHead\.rotation\.y = THREE\.MathUtils\.lerp/);
