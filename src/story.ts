@@ -684,7 +684,7 @@ export function getNpcReplyMemory(
   if (choice === 'claim-first-photo') {
     return inspected[0] === 'photo'
       ? { line: '“맞아. 사진이 처음이었지. 그 뒤에 네가 무엇을 발견했는지도 순서대로 기억하고 있어.”', tone: 'measured', length: 'medium' }
-      : { line: '“처음 확인한 건 사진이 아니라 ${({clock:'시계',note:'쪽지',mirror:'거울','boarded-window':'창문','drawer-paper':'서랍 속 메모','archive-recorder':'녹음기','archive-files':'기록철'} as Record<string,string>)[inspected[0]] ?? '다른 흔적'}였어. 기억은 달라질 수 있지만 기록은 그대로 남아.”', tone: 'guarded', length: 'medium' };
+      : { line: `“처음 확인한 건 사진이 아니라 ${({ clock: "시계", note: "쪽지", mirror: "거울", "boarded-window": "창문", "drawer-paper": "서랍 속 메모", "archive-recorder": "녹음기", "archive-files": "기록철" } as Record<string, string>)[inspected[0]] ?? "다른 흔적"}였어. 기억은 달라질 수 있지만 기록은 그대로 남아.”`, tone: 'guarded', length: 'medium' };
   }
   if (choice === 'trust') {
     if (doubtScore >= trustScore + 2) {
