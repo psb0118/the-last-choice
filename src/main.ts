@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
-import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
+import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
 import { createGameAudio } from './audio';
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
@@ -100,6 +100,9 @@ const propWorldPosition = new THREE.Vector3();
 const propToCamera = new THREE.Vector3();
 const propViewDirection = new THREE.Vector3();
 let nextPropObservationCheckAt = 0;
+// A corridor visit arms a one-time room-return change for the current day.
+let hasLeftBedroom = false;
+let roomReturnTrackingDay = state.day;
 // Keep real-time shadows selective for Iris Xe-class GPUs: dynamic figures and the exit door cast;
 // room geometry receives them. A single 512px directional shadow map limits the cost.
 scene.traverse(object => { if ((object as THREE.Mesh).isMesh) (object as THREE.Mesh).receiveShadow = true; });
@@ -225,6 +228,7 @@ const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 function applyRoomVisualState() {
   applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
   applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
+  applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
   const drawer = scene.getObjectByName('desk-drawer');
   if (drawer && drawerOpen && !drawerAnimating) drawer.position.z = 0.66;
 }
@@ -555,6 +559,9 @@ function attemptSleep() {
   ui.sleepAction.disabled=false;
   ui.sleepAction.onclick=()=>{
     state.day=Math.min(10,state.day+1);
+    state.roomReturnCount = 0;
+    hasLeftBedroom = false;
+    roomReturnTrackingDay = state.day;
     flashlightBattery = 100;
     flashlightEnabled = true;
     lastRechargePulseAt = 0;
@@ -964,6 +971,19 @@ function tick(time: number) {
       }
     } else { rechargeSessionActive = false; }
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
+    if (roomReturnTrackingDay !== state.day) {
+      roomReturnTrackingDay = state.day;
+      hasLeftBedroom = false;
+      state.roomReturnCount = 0;
+      applyRoomReturnChanges(scene, 0, state.dailyChoices);
+    }
+    if (camera.position.z < -5.0) hasLeftBedroom = true;
+    else if (hasLeftBedroom && camera.position.z > -3.4) {
+      hasLeftBedroom = false;
+      state.roomReturnCount = Math.min(8, (state.roomReturnCount ?? 0) + 1);
+      applyRoomReturnChanges(scene, state.roomReturnCount, state.dailyChoices);
+      save();
+    }
     // Check at 10 Hz; a generous view cone freezes movement as soon as the player looks back.
     if (time >= nextPropObservationCheckAt) {
       nextPropObservationCheckAt = time + 100;

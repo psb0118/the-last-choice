@@ -805,3 +805,18 @@ test('decorative props only begin drifting after remaining unseen, with a bounde
  assert.equal(getUnobservedPropDriftProgress(Infinity),0);
  assert.equal(getUnobservedPropDriftProgress(NaN),0);
 });
+
+
+test('room return state is saved, bounded, and reset for a new day', async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const stateSource=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
+ const mainSource=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const roomSource=await readFile(new URL('../src/room.ts',import.meta.url),'utf8');
+ assert.match(stateSource,/roomReturnCount\?: number/);
+ assert.match(stateSource,/Number\(v\.roomReturnCount\) <= 8/);
+ assert.match(mainSource,/state\.roomReturnCount = Math\.min\(8, \(state\.roomReturnCount \?\? 0\) \+ 1\)/);
+ assert.match(mainSource,/state\.roomReturnCount = 0/);
+ assert.match(roomSource,/export function applyRoomReturnChanges/);
+ assert.match(roomSource,/paper\.position\.z = 0\.72 - leaning \* 0\.1 \+ count \* 0\.015/);
+ assert.match(roomSource,/adapter\.position\.x = -2\.98 \+ count \* 0\.012/);
+});

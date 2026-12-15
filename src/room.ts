@@ -115,6 +115,25 @@ export function applyChoiceRoomChanges(scene: THREE.Scene, day: number, dailyCho
   if (archiveFile) archiveFile.rotation.x = leaning * 0.025;
 }
 
+export function applyRoomReturnChanges(scene: THREE.Scene, returnCount: number, dailyChoices: readonly string[] = []): void {
+  const count = Number.isFinite(returnCount) ? Math.max(0, Math.min(8, Math.floor(returnCount))) : 0;
+  const trust = dailyChoices.filter(choice => choice.endsWith(':trust')).length;
+  const doubt = dailyChoices.filter(choice => choice.endsWith(':doubt')).length;
+  const leaning = trust > doubt ? 1 : doubt > trust ? -1 : 0;
+  const paper = scene.getObjectByName('paper-scrap-b');
+  const adapter = scene.getObjectByName('bedside-adapter');
+  if (paper) {
+    paper.position.x = 1.55 - count * 0.012;
+    paper.position.z = 0.72 - leaning * 0.1 + count * 0.015;
+    paper.rotation.y = 0.31 - count * 0.025;
+  }
+  if (adapter) {
+    adapter.position.x = -2.98 + count * 0.012;
+    adapter.position.z = -2.62 - count * 0.008;
+    adapter.rotation.y = count * 0.018;
+  }
+}
+
 export function createRoom(
   scene: THREE.Scene,
   colliders: THREE.Box3[],
