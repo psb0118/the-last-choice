@@ -36,6 +36,10 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
   const archiveFile = scene.getObjectByName('archive-files');
   const maintenanceLog = scene.getObjectByName('maintenance-log');
   const breakerSwitch = scene.getObjectByName('maintenance-breaker-switch');
+  const mirrorFrame = scene.getObjectByName('mirror-frame');
+  const mirror = scene.getObjectByName('mirror');
+  const deskDrawer = scene.getObjectByName('desk-drawer');
+  const photoFrame = photo;
   if (photo) photo.rotation.z = day >= 8 ? -0.035 : 0;
   if (photoImage) photoImage.rotation.z = day >= 8 ? -0.035 : 0;
   if (clockHand) clockHand.rotation.z = day >= 5 ? (day - 4) * 0.045 : 0;
