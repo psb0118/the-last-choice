@@ -124,6 +124,13 @@ export type NpcMaintenanceMemory = {
   discovered: 'none' | 'log' | 'breaker' | 'both';
 };
 
+export function getNpcMaintenanceConfrontation(inspected: readonly string[], trust: number, doubt: number): string {
+  if (!inspected.includes('maintenance-log') || !inspected.includes('maintenance-breaker')) return '';
+  if (trust > doubt) return '“두 기록이 맞지 않는다는 건 알아. 내가 감추려던 건 전원 문제가 아니라, 누가 그 기록을 남겼는지였어. 네가 직접 찾아냈으니 이제 더는 피하지 않을게.”';
+  if (doubt > trust) return '“맞아. 두 기록은 같은 상황을 설명하지 않아. 네가 의심한 게 옳았어. 하지만 기록을 바꾼 사람이 나라고 단정할 수는 없어. 마지막 페이지를 확인해 봐.”';
+  return '“그 모순을 알아챘구나. 두 기록 중 하나는 사실과 달라. 어느 쪽이 거짓인지 아직 말할 수 없어. 다만 그 차이가 이 방의 반복과 연결돼 있어.”';
+}
+
 /** Connects the two maintenance records only when the player actually inspected them. */
 export function getNpcMaintenanceMemory(inspected: readonly string[]): NpcMaintenanceMemory {
   const hasLog = inspected.includes('maintenance-log');
@@ -442,7 +449,7 @@ export type NpcConversationMemory = {
 
 /** Responds to the player's previous dialogue choice, including repeated patterns. */
 export function getNpcConversationMemory(history: readonly string[], step: number): NpcConversationMemory {
-  const safeHistory = history.filter(item => /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files)$/.test(item));
+  const safeHistory = history.filter(item => /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo|confront-maintenance)$/.test(item));
   const previousStep = step - 1;
   const previousChoice = [...safeHistory].reverse().find(item => item.startsWith(`${previousStep}:`))?.split(':')[1];
   const firstChoice = safeHistory.find(item => item.startsWith('0:'))?.split(':')[1];
@@ -755,7 +762,7 @@ export function getNpcRepetitionMemory(
   if (step < 2) return { line: '', repeatedChoice: null, repeatCount: 0 };
   const safeHistory = dialogueHistory
     .map(item => {
-      const match = /^(\d+):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo)$/.exec(item);
+      const match = /^(\d+):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo|confront-maintenance)$/.exec(item);
       return match ? { step: Number(match[1]), choice: match[2] } : null;
     })
     .filter((item): item is { step: number; choice: string } => item !== null && item.step < step);
@@ -828,7 +835,7 @@ export function getNpcPreviousRunMemory(
   return { line: '“' + direction + ' 지난번의 결말이 이번에도 반복될지는 네 선택에 달렸어.”', previousEnding: previous.ending };
 }
 
-export type NpcResponseChoice = 'trust' | 'truth' | 'doubt' | 'truth-final' | 'stay' | 'claim-files' | 'claim-first-photo';
+export type NpcResponseChoice = 'trust' | 'truth' | 'doubt' | 'truth-final' | 'stay' | 'claim-files' | 'claim-first-photo' | 'confront-maintenance';
 export type NpcResponseTiming = {
   delayMs: number;
   beatLine: string;
@@ -848,6 +855,9 @@ export function getNpcResponseTiming(
   const trustScore = Math.max(Number.isFinite(trust) ? trust : 0, dailyChoices.filter(item => item.endsWith(':trust')).length);
   const doubtScore = Math.max(Number.isFinite(doubt) ? doubt : 0, dailyChoices.filter(item => item.endsWith(':doubt')).length);
 
+  if (choice === 'confront-maintenance') {
+    return { delayMs: 1050, beatLine: '그 사람의 시선이 잠깐 흔들렸다. 두 기록을 떠올리는 듯 말없이 고개를 숙였다.', headYawOffset: 0.38, headTilt: -0.16, bodyLean: -0.045 };
+  }
   if (choice === 'claim-files' && !inspected.includes('archive-files')) {
     return { delayMs: 1250, beatLine: '그 사람은 대답하기 전, 기록철이 놓였던 자리를 잠시 바라봤다.', headYawOffset: 0.34, headTilt: -0.08, bodyLean: -0.025 };
   }

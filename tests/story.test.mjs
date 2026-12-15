@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/state.ts';
-import { getStoryChapter, getStoryEnding } from '../src/story.ts';
+import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getNpcResponseTiming } from '../src/story.ts';
 
 test('story chapter selection clamps to the available range', () => {
   const state = createInitialState();
@@ -47,4 +47,28 @@ test('NPC connects maintenance records only after the player inspects them', asy
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /getNpcMaintenanceMemory\(state\.inspected\)/);
   assert.match(main, /step === 2 && maintenanceMemory\.line/);
+});
+
+
+test('maintenance confrontation is available only with both records and changes the NPC reply', () => {
+  assert.equal(getNpcMaintenanceConfrontation(['maintenance-log'], 0, 0), '');
+  const both = ['maintenance-log', 'maintenance-breaker'];
+  const balanced = getNpcMaintenanceConfrontation(both, 0, 0);
+  const trusting = getNpcMaintenanceConfrontation(both, 3, 0);
+  const doubtful = getNpcMaintenanceConfrontation(both, 0, 3);
+  assert.match(balanced, /두 기록 중 하나는 사실과 달라/);
+  assert.match(trusting, /더는 피하지 않을게/);
+  assert.match(doubtful, /네가 의심한 게 옳았어/);
+  assert.notEqual(trusting, doubtful);
+  assert.ok(getNpcResponseTiming('confront-maintenance', 0, 0).delayMs > 0);
+});
+
+test('final conversation exposes the maintenance confrontation only after both records are inspected', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /maintenanceMemory\.discovered === 'both'/);
+  assert.match(main, /kind:'confront-maintenance'/);
+  assert.match(main, /getNpcMaintenanceConfrontation\(state\.inspected, state\.trust, state\.doubt\)/);
+  const state = await readFile(new URL('../src/state.ts', import.meta.url), 'utf8');
+  assert.match(state, /confront-maintenance/);
 });

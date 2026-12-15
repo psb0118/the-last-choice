@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcMaintenanceMemory, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -565,7 +565,7 @@ function renderStory() {
   ui.storyOptions.innerHTML='';
   let speaker='문밖의 사람';
   let body='';
-  let options:{label:string;kind:'trust'|'truth'|'doubt'|'truth-final'|'stay'|'claim-files'|'claim-first-photo'}[]=[];
+  let options:{label:string;kind:'trust'|'truth'|'doubt'|'truth-final'|'stay'|'claim-files'|'claim-first-photo'|'confront-maintenance'}[]=[];
   if(step===0){
     body='“열흘이나 걸렸네. 네가 매일 아침 내린 선택을 나는 전부 기억하고 있어.”\n\n“이제 묻고 싶겠지. 내가 누구냐고.”';
     options=[
@@ -595,6 +595,9 @@ function renderStory() {
       {label:'그 사람의 손을 잡고 함께 나간다.',kind:'trust'},
       {label:'문을 닫고 이곳에 남는다.',kind:'stay'}
     ];
+    if (maintenanceMemory.discovered === 'both') {
+      options.unshift({label:'작업 일지와 차단기 기록이 서로 모순돼.',kind:'confront-maintenance'});
+    }
   }
   const dialogueBranch = getNpcDialogueBranch(state, step);
   const conversationMemory = getNpcConversationMemory(state.storyDialogueHistory ?? [], step);
@@ -726,6 +729,13 @@ function renderStory() {
           state.storyStep=step+1;save();renderStory();return;
         }
         if(option.kind==='stay'){finish('stay');return;}
+        if(option.kind==='confront-maintenance'){
+          state.doubt += 2;
+          finish('truth-final');
+          const confrontation = getNpcMaintenanceConfrontation(state.inspected, state.trust, state.doubt);
+          ui.storyCopy.textContent += `\n\n문밖의 사람: ${confrontation}`;
+          return;
+        }
         finish(option.kind==='trust'?'trust':'truth-final');
       }, response.delayMs);
     });
