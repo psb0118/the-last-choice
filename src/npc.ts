@@ -187,6 +187,13 @@ export function createNpcController(options: NpcControllerOptions) {
     moodActive = false;
   }
 
+  function adjustMood(delta: Partial<NpcMoodTarget>) {
+    moodTarget = {
+      ...moodTarget,
+      ...Object.fromEntries(Object.entries(delta).filter(([, value]) => typeof value === 'number' && Number.isFinite(value)))
+    };
+  }
+
   function updateMood(dt: number, time: number, storyVisible: boolean, hasArchiveEvidence: boolean) {
     if (!moodActive || !storyVisible) return;
     const moodBlend = Math.min(1, dt * 1.8);
@@ -280,5 +287,5 @@ export function createNpcController(options: NpcControllerOptions) {
     figureHead.rotation.z = THREE.MathUtils.lerp(figureHead.rotation.z, moodTarget.headTilt + actionReaction.headTilt, proximityBlend);
   }
 
-  return { setMood, clearMood, updateMood, updatePresence };
+  return { setMood, clearMood, adjustMood, updateMood, updatePresence };
 }

@@ -45,3 +45,13 @@ test('NPC controller updates proximity and tracking only while gameplay is activ
   controller.updatePresence({ dt: 1 / 30, time: 1033, active: true, sprinting: true, stoppedRecently: false, inspectingRecently: false, repeatedInspections: 0 });
   assert.notEqual(parts.outsideFigure.position.z, -5);
 });
+
+test('NPC controller applies response beats to the current mood without resetting position', () => {
+  const parts = fixture();
+  const controller = createNpcController({ ...parts, startX: 0, startZ: -5 });
+  controller.setMood({ x: 0.2, z: -5.3, bodyTilt: 0.1, armTilt: -0.1, headYaw: 0.2, headTilt: -0.05 });
+  controller.adjustMood({ headYaw: 0.12, headTilt: -0.03, bodyTilt: 0.04 });
+  controller.updateMood(1 / 30, 1000, true, false);
+  assert.ok(parts.outsideFigure.position.x > 0);
+  assert.ok(parts.figureBody.rotation.z > 0.1);
+});

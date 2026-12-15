@@ -859,9 +859,11 @@ function renderStory() {
       });
       ui.storyCopy.textContent += `\n\n${response.beatLine}`;
       // React physically during the answer pause; the next story step resets this pose.
-      npcTargetHeadYaw += response.headYawOffset;
-      npcTargetHeadTilt += response.headTilt;
-      npcTargetBodyTilt += response.bodyLean;
+      npcController.adjustMood({
+        headYaw: response.headYawOffset,
+        headTilt: response.headTilt,
+        bodyTilt: response.bodyLean
+      });
       npcResponseTimer = window.setTimeout(() => {
         npcResponsePending = false;
         if(option.kind==='trust'){state.trust+=2;}
