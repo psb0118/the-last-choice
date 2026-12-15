@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createRoom, applyDailyRoomChanges } from '../src/room.ts';
+import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges } from '../src/room.ts';
 import { readFile } from 'node:fs/promises';
+
+function assertClose(actual, expected, label) {
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${label}: expected ${expected}, got ${actual}`);
+}
 
 function makeRoom() {
   const scene = new THREE.Scene();
@@ -107,4 +111,101 @@ test('procedural surface textures are cached and use modest anisotropic filterin
   assert.match(room, /if \(cached\) return cached/);
   assert.match(room, /texture\.anisotropy = 2/);
   assert.match(room, /surfaceTextureCache\.set\(kind, texture\)/);
+});
+
+
+test('repeated inspection trace survives morning choice reapply and day transition', () => {
+  const { scene } = makeRoom();
+  const counts = { mirror: 3 };
+  const choices = ['1:trust', '2:trust'];
+  const strength = 0.45 + 0.12;
+  const mirrorFrame = scene.getObjectByName('mirror-frame');
+  const mirror = scene.getObjectByName('mirror');
+
+  const assertMirrorTrace = (stage) => {
+    assertClose(mirrorFrame.rotation.y, -0.018 * strength, `${stage} mirror frame rotation`);
+    assertClose(mirrorFrame.position.x, 2.55 + 0.035 * strength, `${stage} mirror frame position`);
+    assertClose(mirror.rotation.y, -0.012 * strength, `${stage} mirror rotation`);
+    assertClose(mirror.position.x, 2.55 + 0.035 * strength, `${stage} mirror position`);
+    assert.equal(scene.getObjectByName('memory-trace-mirror').visible, true, `${stage} mirror fingerprint`);
+  };
+
+  applyDailyRoomChanges(scene, 2, counts);
+  applyChoiceRoomChanges(scene, 2, choices);
+  assertMirrorTrace('after morning choice');
+
+  applyDailyRoomChanges(scene, 4, counts);
+  applyChoiceRoomChanges(scene, 4, choices);
+  assertMirrorTrace('after day transition');
+});
+
+
+test('photo trace appears immediately and combines with choice tilt instead of being overwritten', () => {
+  const { scene } = makeRoom();
+  const choices = ['1:trust', '2:trust'];
+  const counts = { photo: 1 };
+  const photo = scene.getObjectByName('photo-frame');
+
+  applyDailyRoomChanges(scene, 9, counts);
+  applyChoiceRoomChanges(scene, 9, choices);
+  assertClose(photo.rotation.z, -0.035 + 0.018, 'photo without trace');
+
+  counts.photo = 2;
+  applyDailyRoomChanges(scene, 9, counts);
+  applyChoiceRoomChanges(scene, 9, choices);
+  assertClose(photo.rotation.z, -0.035 + 0.018 - 0.022 * 0.45, 'photo after second inspection');
+  assertClose(scene.getObjectByName('photo-image').rotation.z, -0.035 + 0.018, 'photo image choice tilt');
+  assert.equal(scene.getObjectByName('memory-trace-photo').visible, true, 'photo fingerprint');
+});
+
+
+test('note and archive-files traces apply together with day and choice offsets and reset cleanly', () => {
+  const { scene } = makeRoom();
+  const choices = ['1:trust', '2:trust'];
+  const strength = 0.45 + 0.12;
+  const note = scene.getObjectByName('note');
+  const archiveFile = scene.getObjectByName('archive-files');
+
+  applyDailyRoomChanges(scene, 5, { note: 3 });
+  applyChoiceRoomChanges(scene, 5, choices);
+  assertClose(note.rotation.z, 0.025, 'note day tilt');
+  assertClose(note.rotation.x, 0.055 * strength, 'note trace tilt');
+  assertClose(note.position.x, 2.55 + 0.045 * strength, 'note trace position');
+  assert.equal(scene.getObjectByName('memory-trace-note').visible, true, 'note fingerprint');
+  assert.equal(scene.getObjectByName('memory-trace-archive-files').visible, false, 'archive fingerprint hidden');
+
+  applyDailyRoomChanges(scene, 10, { 'archive-files': 3 });
+  applyChoiceRoomChanges(scene, 10, choices);
+  assertClose(archiveFile.rotation.y, 0.045 - 0.075 * strength, 'archive day and trace tilt');
+  assertClose(archiveFile.rotation.z, -0.035 - 0.03 * strength, 'archive day and trace roll');
+  assertClose(archiveFile.position.x, 6.95 + 0.04 * strength, 'archive trace position');
+  assertClose(archiveFile.rotation.x, 0.025, 'archive choice tilt');
+  assert.equal(scene.getObjectByName('memory-trace-archive-files').visible, true, 'archive fingerprint');
+  assert.equal(scene.getObjectByName('memory-trace-note').visible, false, 'note fingerprint hidden');
+  assertClose(note.rotation.x, 0, 'previous note trace cleared');
+  assertClose(note.position.x, 2.55, 'previous note position restored');
+});
+
+
+test('main reapplies room visual state after inspection, morning choice, and day transition', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const helper = main.slice(main.indexOf('function applyRoomVisualState()'), main.indexOf('\n}', main.indexOf('function applyRoomVisualState()')));
+  assert.match(helper, /applyDailyRoomChanges\(scene, state\.day, state\.inspectionCounts\)/);
+  assert.match(helper, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
+  assert.doesNotMatch(main, /applyDailyRoomChanges\(scene, state\.day\);/);
+
+  const inspectBlock = main.slice(main.indexOf('function inspect('), main.indexOf('function openPuzzle('));
+  const countAt = inspectBlock.indexOf('state.inspectionCounts[target.id] = Math.min(100');
+  const inspectApplyAt = inspectBlock.indexOf('applyRoomVisualState();');
+  const drawerAt = inspectBlock.indexOf("if (target.id === 'desk-drawer') animateDrawer();");
+  assert.ok(countAt >= 0 && inspectApplyAt > countAt, 'inspection should update trace right after the count increases');
+  assert.ok(drawerAt > inspectApplyAt, 'drawer animation should start after the trace update');
+
+  const briefingBlock = main.slice(main.indexOf('function showDayBriefing()'), main.indexOf('function attemptSleep()'));
+  assert.ok(briefingBlock.includes('applyRoomVisualState();'), 'morning choice should reapply room visual state');
+
+  const sleepBlock = main.slice(main.indexOf('function attemptSleep()'), main.indexOf('function beginDialogue()'));
+  const dayAdvanceAt = sleepBlock.indexOf('state.day=Math.min(10,state.day+1);');
+  const dayApplyAt = sleepBlock.indexOf('applyRoomVisualState();');
+  assert.ok(dayAdvanceAt >= 0 && dayApplyAt > dayAdvanceAt, 'day transition should reapply room visual state after advancing');
 });
