@@ -59,3 +59,14 @@ test('selected campaign days activate a sprint-escapable corridor pursuit with a
   assert.match(main, /state\.dayInspected = \[\]/);
   assert.match(main, /기록이 끊겼다\. 오늘의 흔적을 다시 확인해야 한다\./);
 });
+
+
+test('corridor and outside figures use irregular human silhouettes rather than capsule mannequins', async () => {
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  assert.match(room, /corridorShoulders/);
+  assert.match(room, /corridorShadowNeck/);
+  assert.match(room, /new THREE\.ConeGeometry\(\.29, 1\.02, 9, 1\)/);
+  assert.match(room, /figureShoulders/);
+  assert.match(room, /figureHeadShape\.scale\.set\(\.82, 1\.36, \.9\)/);
+  assert.match(room, /new THREE\.CylinderGeometry\(\.045, \.078, \.86, 7\)/);
+});
