@@ -15,6 +15,7 @@ import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from './h
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 import { createNpcController } from './npc.ts';
+import { registerGameInput } from './input.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -1475,76 +1476,34 @@ ui.settingsSensitivity.addEventListener('input', () => commitGameSettings({ mous
 ui.settingsFov.addEventListener('input', () => commitGameSettings({ fov: Number(ui.settingsFov.value) }));
 syncSettingsUI();
 applyGameSettings();
-function hasBlockingPanelOpen() { return modal.getActive() !== 'none'; }
-document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === renderer.domElement;
-  if (locked) {
-    paused = false;
-    closePanel(ui.pause);
-    ignoreNextMouseDelta = true;
-    lastTime = performance.now();
-    keys.clear();
-    return;
-  }
-
-  // Ctrl+Tab, browser focus changes, and manual pointer-lock release all stop
-  // gameplay until the player explicitly chooses Continue.
-  keys.clear();
-  lastTime = performance.now();
-  ignoreNextMouseDelta = true;
-  if (gameActive && !paused && !hasBlockingPanelOpen()) {
-    paused = true;
-    openPanel(ui.pause);
-  }
-});
-window.addEventListener('keydown', (event) => {
-  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft'].includes(event.code)) {
-    event.preventDefault();
-    keys.add(event.code);
-  }
-  if (event.code === 'KeyE' && gameActive && locked && modal.getActive() === 'none' && !paused && currentTarget && !inspecting && !choosing) inspect(currentTarget);
-  if (event.code === 'KeyF' && !event.repeat && gameActive && locked && modal.getActive() === 'none' && !paused) { event.preventDefault(); if (flashlightBattery > 0) flashlightEnabled = !flashlightEnabled; audio.playTone(flashlightEnabled ? 740 : 310, .07, 0, 'sine', .018); }
-  if (event.code === 'KeyR' && gameActive && locked && modal.getActive() === 'none' && !paused) { event.preventDefault(); keys.add('KeyR'); }
-  if (event.code === 'KeyN' && !event.repeat && gameActive && locked) { event.preventDefault(); toggleNotebook(); }
-  if (event.code === 'Escape') {
-    keys.clear();
-    if (modal.getActive() === 'notebook') { notebookOpen = false; closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); return; }
-    if (gameActive && modal.getActive() === 'none' && !inspecting && !choosing) { paused = true; openPanel(ui.pause); document.exitPointerLock(); }
-  }
-});
-window.addEventListener('keyup', event => keys.delete(event.code));
-// Capture mouse movement at document level while the renderer canvas owns pointer lock.
-document.addEventListener('mousemove', (event) => {
-  const hasLock = document.pointerLockElement === renderer.domElement;
-  const dx = event.movementX ?? 0;
-  const dy = event.movementY ?? 0;
-  mouseDebug = `마우스: 잠금=${hasLock ? '예' : '아니오'} dx=${dx} dy=${dy}`;
-  if (!hasLock || !gameActive || paused || inspecting || choosing) return;
-  if (ignoreNextMouseDelta) { ignoreNextMouseDelta = false; return; }
-  camera.rotation.y -= dx * mouseSensitivity;
-  camera.rotation.x -= dy * mouseSensitivity;
-  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -PITCH_LIMIT, PITCH_LIMIT);
-}, true);
-function resetInputAfterFocusChange() {
-  keys.clear();
-  lastTime = performance.now();
-  ignoreNextMouseDelta = true;
-}
-function handleFocusLoss() {
-  resetInputAfterFocusChange();
-  if (gameActive && !hasBlockingPanelOpen()) {
-    paused = true;
-    openPanel(ui.pause);
-  }
-}
-window.addEventListener('blur', handleFocusLoss);
-window.addEventListener('focus', resetInputAfterFocusChange);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) handleFocusLoss();
-  else resetInputAfterFocusChange();
-});
-renderer.domElement.addEventListener('click', () => {
-  if (gameActive && !locked && !paused && !inspecting && !choosing) renderer.domElement.requestPointerLock();
+registerGameInput({
+  canvas: renderer.domElement,
+  camera,
+  keys,
+  pitchLimit: PITCH_LIMIT,
+  getState: () => ({ locked, gameActive, paused, inspecting, choosing }),
+  setLocked: value => { locked = value; },
+  getCurrentTarget: () => currentTarget,
+  getMouseSensitivity: () => mouseSensitivity,
+  getActiveModal: () => modal.getActive(),
+  hasBlockingPanelOpen: () => modal.getActive() !== 'none',
+  consumeIgnoreNextMouseDelta: () => {
+    if (!ignoreNextMouseDelta) return false;
+    ignoreNextMouseDelta = false;
+    return true;
+  },
+  setIgnoreNextMouseDelta: value => { ignoreNextMouseDelta = value; },
+  onInspect: inspect,
+  onToggleFlashlight: () => {
+    if (flashlightBattery > 0) flashlightEnabled = !flashlightEnabled;
+    audio.playTone(flashlightEnabled ? 740 : 310, .07, 0, 'sine', .018);
+  },
+  onToggleNotebook: toggleNotebook,
+  onPause: () => { paused = true; openPanel(ui.pause); },
+  onResumeFromPointerLock: () => { paused = false; closePanel(ui.pause); },
+  onCloseNotebook: () => { notebookOpen = false; closePanel(ui.notebook); },
+  onResetClock: () => { lastTime = performance.now(); },
+  onMouseDebug: value => { mouseDebug = value; }
 });
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
