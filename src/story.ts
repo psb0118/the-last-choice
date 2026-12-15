@@ -124,11 +124,26 @@ export type NpcMaintenanceMemory = {
   discovered: 'none' | 'log' | 'breaker' | 'both';
 };
 
+export type MaintenanceDeduction = { title: string; line: string; confronted: boolean };
+
+/** Turns the two optional maintenance records into a notebook deduction, without counting it as a core clue. */
+export function getMaintenanceDeduction(inspected: readonly string[], dialogueHistory: readonly string[] = []): MaintenanceDeduction | null {
+  if (!inspected.includes('maintenance-log') || !inspected.includes('maintenance-breaker')) return null;
+  const confronted = dialogueHistory.includes('2:confront-maintenance');
+  return {
+    title: '전원 기록의 모순',
+    confronted,
+    line: confronted
+      ? '작업 일지의 정전 기록과 전원이 살아 있던 차단기 표시가 서로 맞지 않는다. 조명은 고장 난 것이 아니라 누군가 의도적으로 조작한 것이었다. 녹음기가 선택을 기록했고 기록철이 관찰자와 관찰 대상이 같다고 말한다. 조명을 조작한 시선도 방 안의 나와 분리된 존재가 아닐 수 있다.'
+      : '작업 일지에는 전원이 꺼졌다고 적혀 있지만, 차단기의 표시등은 계속 켜져 있었다. 실제 정전이 아니라 조명이 의도적으로 조작됐을 가능성이 있다. 마지막 대화에서 이 모순을 직접 확인할 수 있다.'
+  };
+}
+
 export function getNpcMaintenanceConfrontation(inspected: readonly string[], trust: number, doubt: number): string {
   if (!inspected.includes('maintenance-log') || !inspected.includes('maintenance-breaker')) return '';
-  if (trust > doubt) return '“두 기록이 맞지 않는다는 건 알아. 내가 감추려던 건 전원 문제가 아니라, 누가 그 기록을 남겼는지였어. 네가 직접 찾아냈으니 이제 더는 피하지 않을게.”';
-  if (doubt > trust) return '“맞아. 두 기록은 같은 상황을 설명하지 않아. 네가 의심한 게 옳았어. 하지만 기록을 바꾼 사람이 나라고 단정할 수는 없어. 마지막 페이지를 확인해 봐.”';
-  return '“그 모순을 알아챘구나. 두 기록 중 하나는 사실과 달라. 어느 쪽이 거짓인지 아직 말할 수 없어. 다만 그 차이가 이 방의 반복과 연결돼 있어.”';
+  if (trust > doubt) return '“네가 믿고 확인해 준 덕분에 말할 수 있겠어. 조명은 고장 난 게 아니야. 누군가 네 선택에 맞춰 스위치를 조작했어. 전원 표시등이 계속 켜져 있었던 게 증거야. 이 방은 단순히 고장 난 곳이 아니라, 네 반응을 기록하는 곳이었어.”';
+  if (doubt > trust) return '“네 의심이 맞아. 차단기 표시등은 켜져 있었어. 정전이 아니라 누군가 조명을 의도적으로 조작한 거야. 녹음기와 기록철까지 연결하면, 너를 관찰한 시선이 누구였는지도 짐작할 수 있겠지.”';
+  return '“그 모순은 실수가 아니야. 전원은 살아 있었고, 조명만 바뀌었어. 누군가 네 선택을 지켜보며 조명을 조작한 거지. 녹음기와 기록철을 함께 보면 그 시선의 정체에 가까워질 수 있어.”';
 }
 
 /** Connects the two maintenance records only when the player actually inspected them. */

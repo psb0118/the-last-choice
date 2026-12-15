@@ -8,7 +8,7 @@ import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
-import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
+import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation } from './story';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -238,6 +238,15 @@ function renderNotebook() {
   ui.notebookList.innerHTML = '';
   if (!found.length) { const li=document.createElement('li'); li.textContent='아직 기록된 단서가 없다.'; ui.notebookList.append(li); }
   for (const id of found) { const li=document.createElement('li'); const strong=document.createElement('strong'); strong.textContent=labels[id]; const p=document.createElement('p'); p.textContent=details[id]; li.append(strong,p); ui.notebookList.append(li); }
+  const maintenanceDeduction = getMaintenanceDeduction(state.inspected, state.storyDialogueHistory ?? []);
+  if (maintenanceDeduction) {
+    const item = document.createElement('li');
+    item.className = 'notebook-intrusion';
+    const mark = document.createElement('span'); mark.textContent = maintenanceDeduction.confronted ? '추론 완료 · 추가 기록' : '추가 추론 · 확인 필요';
+    const title = document.createElement('strong'); title.textContent = maintenanceDeduction.title;
+    const note = document.createElement('p'); note.textContent = maintenanceDeduction.line;
+    item.append(mark, title, note); ui.notebookList.append(item);
+  }
   // These entries are deliberately not saved: they appear in the notebook UI
   // without ever being added to the player's actual collected evidence.
   if (state.day >= 2 && found.length >= 1) {
@@ -730,10 +739,13 @@ function renderStory() {
         }
         if(option.kind==='stay'){finish('stay');return;}
         if(option.kind==='confront-maintenance'){
-          state.doubt += 2;
-          finish('truth-final');
+          state.truth = true;
+          if (!state.storyChoices.includes('truth')) state.storyChoices.push('truth');
           const confrontation = getNpcMaintenanceConfrontation(state.inspected, state.trust, state.doubt);
+          finish('truth-final');
+          const deduction = getMaintenanceDeduction(state.inspected, state.storyDialogueHistory ?? []);
           ui.storyCopy.textContent += `\n\n문밖의 사람: ${confrontation}`;
+          if (deduction) ui.storyCopy.textContent += `\n\n추가로 밝혀낸 사실 · ${deduction.title}\n${deduction.line}`;
           return;
         }
         finish(option.kind==='trust'?'trust':'truth-final');

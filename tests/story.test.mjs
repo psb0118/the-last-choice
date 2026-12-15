@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/state.ts';
-import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getNpcResponseTiming } from '../src/story.ts';
+import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcResponseTiming } from '../src/story.ts';
 
 test('story chapter selection clamps to the available range', () => {
   const state = createInitialState();
@@ -71,4 +71,30 @@ test('final conversation exposes the maintenance confrontation only after both r
   assert.match(main, /getNpcMaintenanceConfrontation\(state\.inspected, state\.trust, state\.doubt\)/);
   const state = await readFile(new URL('../src/state.ts', import.meta.url), 'utf8');
   assert.match(state, /confront-maintenance/);
+});
+
+
+test('maintenance contradiction becomes an optional notebook deduction and reveals the observation link when confronted', () => {
+  const records = ['maintenance-log', 'maintenance-breaker'];
+  assert.equal(getMaintenanceDeduction(['maintenance-log']), null);
+  const pending = getMaintenanceDeduction(records);
+  assert.ok(pending);
+  assert.equal(pending.confronted, false);
+  assert.match(pending.title, /전원 기록/);
+  assert.match(pending.line, /의도적으로 조작/);
+  const resolved = getMaintenanceDeduction(records, ['2:confront-maintenance']);
+  assert.ok(resolved);
+  assert.equal(resolved.confronted, true);
+  assert.match(resolved.line, /관찰자와 관찰 대상이 같다고/);
+  assert.match(resolved.line, /녹음기/);
+});
+
+test('maintenance confrontation promotes the discovered contradiction to the truth reveal without adding a ninth core clue', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /getMaintenanceDeduction\(state\.inspected, state\.storyDialogueHistory \?\? \[\]\)/);
+  assert.match(main, /state\.truth = true/);
+  assert.match(main, /state\.storyChoices\.push\('truth'\)/);
+  const story = await readFile(new URL('../src/story.ts', import.meta.url), 'utf8');
+  assert.match(story, /const clueIds = \['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'\]/);
 });
