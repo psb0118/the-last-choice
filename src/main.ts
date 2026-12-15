@@ -162,7 +162,7 @@ raycaster.far = 3.2;
 let currentTarget: typeof interactables[number] | null = null;
 let drawerOpen = false;
 let drawerAnimating = false;
-const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 7.55, minZ: -20.5, maxZ: 3.55 }, .28);
+const collision = createCollisionSystem(colliders, { minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55 }, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 
 function save() { saveState(state); }
