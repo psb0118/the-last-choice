@@ -6,6 +6,7 @@ import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, type RoomInt
 import { createGameAudio } from './audio';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
+import { getGazeBlinkPosition } from './chase';
 import { findInteractableAncestor } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction } from './campaign';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcBehavior, getNpcProximityBehavior, getNpcRememberedTrackingPose, getNpcActionReaction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, shouldMaintainNpcGaze, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
@@ -98,6 +99,8 @@ let chaseStartedAt = 0;
 let corridorHeadTarget = 0;
 let chaseHeadSnapUntil = 0;
 let chaseHeadSnapDirection = 1;
+let chaseLookedAwayAt = 0;
+let chaseBlinkUsed = false;
 const chaseLookDirection = new THREE.Vector3();
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
@@ -1020,6 +1023,8 @@ function tick(time: number) {
     chaseActive = true;
     chaseEncounterDay = state.day;
     chaseStartedAt = time;
+    chaseLookedAwayAt = 0;
+    chaseBlinkUsed = false;
     corridorShadow.position.set(camera.position.x, 0, -14.25);
     corridorShadow.rotation.y = Math.PI;
     corridorShadowHead.rotation.y = 0.42;
@@ -1094,6 +1099,18 @@ function tick(time: number) {
       camera.getWorldDirection(chaseLookDirection);
       const facingDot = (chaseLookDirection.x * -dx + chaseLookDirection.z * -dz) / distance;
       const isObserved = facingDot > 0.72;
+      if (!isObserved && chaseLookedAwayAt === 0) chaseLookedAwayAt = time;
+      if (isObserved && chaseLookedAwayAt > 0 && !chaseBlinkUsed && time - chaseLookedAwayAt >= 420) {
+        const blinkPosition = getGazeBlinkPosition(
+          camera.position.x, camera.position.z,
+          corridorShadow.position.x, corridorShadow.position.z
+        );
+        corridorShadow.position.x = blinkPosition.x;
+        corridorShadow.position.z = blinkPosition.z;
+        chaseBlinkUsed = true;
+        corridorShadowHead.rotation.y = 0.48;
+        audio.playTone(58, .38, 0.72, 'triangle');
+      }
       const approachSpeed = isObserved ? 0.16 : 7.4;
       const step = Math.min(distance - 0.72, approachSpeed * dt);
       corridorShadow.position.x += (dx / distance) * step;

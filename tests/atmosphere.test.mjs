@@ -54,7 +54,7 @@ test('selected campaign days activate a sprint-escapable corridor pursuit with a
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /\[4, 7, 9\]\.includes\(state\.day\)/);
   assert.match(main, /chaseActive = true/);
-  assert.match(main, /6\.1 \* dt/);
+  assert.match(main, /7\.4 \* dt/);
   assert.match(main, /camera\.position\.z > -4\.65/);
   assert.match(main, /state\.dayInspected = \[\]/);
   assert.match(main, /기록이 끊겼다\. 오늘의 흔적을 다시 확인해야 한다\./);
