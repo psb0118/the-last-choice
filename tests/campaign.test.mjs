@@ -133,10 +133,12 @@ test('render loop reuses cached interactable raycast objects and center pointer'
 test('room lighting keeps the flashlight dominant with a restrained ambient fill',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
  assert.match(source, /new THREE\.HemisphereLight\([^;]+0\.22\)/);
  assert.match(source, /const roomFillLight = new THREE\.PointLight\(0xc3c9d2, 0\.08, 4\.5, 2\)/);
  assert.match(source, /roomFillLight\.intensity = 0\.08/);
- assert.match(source, /ceilingLamp\.intensity = THREE\.MathUtils\.lerp\(normalCeilingIntensity, 1\.35, blend\)/);
+ assert.match(source, /ceilingLamp\.intensity = environment\.ceilingLampIntensity/);
+ assert.match(environment, /lerp\(normalCeilingIntensity, 1\.35, panelBlend\)/);
 });
 
 
@@ -146,7 +148,7 @@ test('corridor blackout has a readable slow flicker before the permanent light-o
  assert.match(source, /let hallwayBlackoutPending = false/);
  assert.match(source, /hallwayFlickerStartedAt = time/);
  assert.match(source, /blackoutElapsed >= 1120/);
- assert.match(source, /0\.22 \+ 0\.78 \* Math\.abs\(Math\.sin\(blackoutElapsed \* 0\.0085\)\)/);
+ assert.match(environment, /\.22 \+ \.78 \* Math\.abs\(Math\.sin\(blackoutElapsed \* \.0085\)\)/);
  assert.match(source, /audio\.playTone\(72, \.48, \.22, 'sine'\)/);
  assert.equal(source.includes("showMessage('뒤돌아본 순간, 복도 조명이 꺼졌다.'"), false);
 });
@@ -181,9 +183,11 @@ test('room surfaces use lightweight procedural plaster, wood, and fabric texture
 test('camera composition uses a slightly narrower default view while preserving close inspection focus',async()=>{
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
  const npc = await readFile(new URL('../src/npc.ts', import.meta.url), 'utf8');
  assert.match(source, /new THREE\.PerspectiveCamera\(58, innerWidth \/ innerHeight, 0\.1, 80\)/);
- assert.match(source, /const targetFov = pressureActive \? Math\.max\(48, gameSettings\.fov - 6\) : environmentStage >= 2 \? Math\.max\(50, gameSettings\.fov - 3\) : gameSettings\.fov/);
+ assert.match(source, /getEnvironmentFrameState\(/);
+ assert.match(environment, /input\.pressureActive \? Math\.max\(48, input\.baseFov - 6\) : stage >= 2 \? Math\.max\(50, input\.baseFov - 3\) : input\.baseFov/);
  assert.match(source, /npcController\.setMood\(/);
  assert.match(source, /npcController\.updateMood\(/);
  assert.match(npc, /moodTarget\.z/);
