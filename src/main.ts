@@ -87,6 +87,7 @@ const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.
 const centerScreen = new THREE.Vector2(0, 0);
 applyDailyRoomChanges(scene, state.day, state.inspectionCounts);
 applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
+applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorShadowLegs, corridorFalseDoor } = room;
 // Decorative props drift only while outside the player's view.
 type DriftingProp = { object: THREE.Object3D; baseZ: number; maxZ: number; maxRotationZ: number; awaySince: number; progress: number };

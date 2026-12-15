@@ -816,6 +816,7 @@ test('room return state is saved, bounded, and reset for a new day', async()=>{
  assert.match(stateSource,/Number\(v\.roomReturnCount\) <= 8/);
  assert.match(mainSource,/state\.roomReturnCount = Math\.min\(8, \(state\.roomReturnCount \?\? 0\) \+ 1\)/);
  assert.match(mainSource,/state\.roomReturnCount = 0/);
+ assert.match(mainSource,/applyRoomReturnChanges\(scene, state\.roomReturnCount \?\? 0, state\.dailyChoices\)/);
  assert.match(roomSource,/export function applyRoomReturnChanges/);
  assert.match(roomSource,/paper\.position\.z = 0\.72 - leaning \* 0\.1 \+ count \* 0\.015/);
  assert.match(roomSource,/adapter\.position\.x = -2\.98 \+ count \* 0\.012/);
