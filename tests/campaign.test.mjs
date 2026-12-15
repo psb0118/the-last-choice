@@ -680,15 +680,13 @@ test('maintenance annex receives optional day-specific anomalies without changin
 });
 
 
-test('optional archive and maintenance investigations exist without changing the eight mandatory ending clues', () => {
+test('optional archive and maintenance investigations exist without changing the eight mandatory ending clues', async () => {
  const { readFile } = await import('node:fs/promises');
- const room = readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
- const campaign = readFile(new URL('../src/campaign.ts', import.meta.url), 'utf8');
- return Promise.all([room, campaign]).then(([roomSource, campaignSource]) => {
-  for (const id of ['archive-cabinet','archive-intercom','maintenance-cassette']) assert.match(roomSource, new RegExp(`'\\$\{id\}'`));
-  assert.match(campaignSource, /id:'archive-intercom'/);
-  assert.match(campaignSource, /id:'archive-cabinet'/);
-  assert.match(campaignSource, /id:'maintenance-cassette'/);
-  assert.match(campaignSource, /'archive-recorder','archive-files'/);
- });
+ const roomSource = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+ const campaignSource = await readFile(new URL('../src/campaign.ts', import.meta.url), 'utf8');
+ for (const id of ['archive-cabinet','archive-intercom','maintenance-cassette']) assert.ok(roomSource.includes(`'${id}'`), `missing optional interactable ${id}`);
+ assert.match(campaignSource, /id:'archive-intercom'/);
+ assert.match(campaignSource, /id:'archive-cabinet'/);
+ assert.match(campaignSource, /id:'maintenance-cassette'/);
+ assert.match(campaignSource, /'photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'/);
 });
