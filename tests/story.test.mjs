@@ -33,7 +33,7 @@ test('NPC connects maintenance records only after the player inspects them', asy
 
   const log = getNpcMaintenanceMemory(['maintenance-log']);
   assert.equal(log.discovered, 'log');
-  assert.match(log.line, /조명이 고장 난 적이 없고/);
+  assert.match(log.line, /조명은 고장 난 적이 없고/);
 
   const breaker = getNpcMaintenanceMemory(['maintenance-breaker']);
   assert.equal(breaker.discovered, 'breaker');
