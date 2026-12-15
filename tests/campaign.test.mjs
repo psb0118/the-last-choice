@@ -427,3 +427,24 @@ test('NPC verifies an explicit evidence claim against actual inspected records',
  assert.match(main,/if \(claimMemory\.line\)/);
  assert.match(state,/claim-files/);
 });
+
+
+test('NPC checks the claimed first clue against the real inspection order', async () => {
+ const {getNpcOrderMemory}=await import('../src/story.ts');
+ const correct=getNpcOrderMemory(['photo','clock','note'],['1:claim-first-photo'],2);
+ assert.equal(correct.verdict,'verified');
+ assert.match(correct.line,/처음 살펴본 건 사진/);
+ const incorrect=getNpcOrderMemory(['clock','photo','note'],['1:claim-first-photo'],2);
+ assert.equal(incorrect.verdict,'contradicted');
+ assert.match(incorrect.line,/시계/);
+ assert.match(incorrect.line,/기억과 실제 순서가 다른/);
+ assert.equal(getNpcOrderMemory([],['1:claim-first-photo'],2).verdict,'contradicted');
+ assert.equal(getNpcOrderMemory(['photo'],[],2).verdict,'none');
+ assert.equal(getNpcOrderMemory(['photo'],['1:claim-first-photo'],1).verdict,'none');
+ const {readFile}=await import('node:fs/promises');
+ const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+ const state=await readFile(new URL('../src/state.ts',import.meta.url),'utf8');
+ assert.match(main,/getNpcOrderMemory\(state\.inspected, state\.storyDialogueHistory \?\? \[\], step\)/);
+ assert.match(main,/kind:'claim-first-photo'/);
+ assert.match(state,/claim-first-photo/);
+});

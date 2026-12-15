@@ -35,7 +35,7 @@ function isValidState(value: unknown): value is StoryState {
     && typeof v.completedRunRecorded === 'boolean'
     && Number.isInteger(v.storyStep) && Number(v.storyStep) >= 0 && Number(v.storyStep) <= 4
     && Array.isArray(v.storyChoices) && v.storyChoices.every(item => item === 'truth' || item === 'hide')
-    && (v.storyDialogueHistory === undefined || (Array.isArray(v.storyDialogueHistory) && v.storyDialogueHistory.every(item => typeof item === 'string' && /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files)$/.test(item))))
+    && (v.storyDialogueHistory === undefined || (Array.isArray(v.storyDialogueHistory) && v.storyDialogueHistory.every(item => typeof item === 'string' && /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo)$/.test(item))))
     && typeof v.truth === 'boolean'
     && (v.ending === null || v.ending === 'truth' || v.ending === 'escape' || v.ending === 'stay')
     && Number.isInteger(v.day) && Number(v.day) >= 1 && Number(v.day) <= 10

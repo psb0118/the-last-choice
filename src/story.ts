@@ -525,3 +525,36 @@ export function getNpcClaimMemory(inspected: readonly string[], dialogueHistory:
     verdict: 'contradicted'
   };
 }
+
+
+export type NpcOrderMemory = {
+  line: string;
+  verdict: 'verified' | 'contradicted' | 'none';
+};
+
+/** Verifies the player's claim about the first inspected object using saved inspection order. */
+export function getNpcOrderMemory(inspected: readonly string[], dialogueHistory: readonly string[], step: number): NpcOrderMemory {
+  if (step !== 2 || !dialogueHistory.includes('1:claim-first-photo')) {
+    return { line: '', verdict: 'none' };
+  }
+  if (inspected[0] === 'photo') {
+    return {
+      line: '“맞아. 네가 처음 살펴본 건 사진이었어. 그때부터 이 방의 기록을 따라가기 시작했지.”',
+      verdict: 'verified'
+    };
+  }
+  const firstLabels: Record<string, string> = {
+    clock: '시계',
+    note: '쪽지',
+    mirror: '거울',
+    'boarded-window': '못 박힌 창문',
+    'drawer-paper': '서랍 속 메모',
+    'archive-recorder': '녹음기',
+    'archive-files': '기록철'
+  };
+  const actualFirst = inspected[0] ? firstLabels[inspected[0]] ?? '다른 물건' : '아직 조사한 물건이 없었어';
+  return {
+    line: `“사진을 먼저 봤다고 했지만, 기록에는 ${actualFirst}이(가) 먼저 남아 있어. 네 기억과 실제 순서가 다른 것 같아.”`,
+    verdict: 'contradicted'
+  };
+}
