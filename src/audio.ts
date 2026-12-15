@@ -50,7 +50,7 @@ export function createGameAudio() {
     ambientGain.gain.setTargetAtTime(value ? 0.006 : 0.0001, now, 0.018);
   }
 
-  function playFootstepEcho(): void {
+  function playFootstepEcho(pan = 0): void {
     if (!enabled || !context) return;
     try {
       const now = context.currentTime;
@@ -65,10 +65,37 @@ export function createGameAudio() {
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.exponentialRampToValueAtTime(0.018, now + 0.018);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
-      panner.pan.setValueAtTime(0, now);
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
       oscillator.connect(filter); filter.connect(gain); gain.connect(panner); panner.connect(context.destination);
       oscillator.start(now); oscillator.stop(now + 0.22);
       oscillator.addEventListener('ended', () => { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); panner.disconnect(); }, { once: true });
+    } catch { /* Audio is optional. */ }
+  }
+
+  function playDoorCreak(pan = -0.75): void {
+    if (!enabled || !context) return;
+    try {
+      const now = context.currentTime;
+      const oscillator = context.createOscillator();
+      const filter = context.createBiquadFilter();
+      const gain = context.createGain();
+      const panner = context.createStereoPanner();
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(176, now);
+      oscillator.frequency.exponentialRampToValueAtTime(82, now + 0.62);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(620, now);
+      filter.Q.setValueAtTime(2.2, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.022, now + 0.09);
+      gain.gain.setValueAtTime(0.016, now + 0.34);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+      oscillator.connect(filter); filter.connect(gain); gain.connect(panner); panner.connect(context.destination);
+      oscillator.start(now); oscillator.stop(now + 0.75);
+      oscillator.addEventListener('ended', () => {
+        oscillator.disconnect(); filter.disconnect(); gain.disconnect(); panner.disconnect();
+      }, { once: true });
     } catch { /* Audio is optional. */ }
   }
 
@@ -130,7 +157,7 @@ export function createGameAudio() {
     }
   }
   return {
-    resumeFromGesture, startAmbient, setAmbientEnabled, playFootstepEcho, playWhisperCue, playTick, playTone,
+    resumeFromGesture, startAmbient, setAmbientEnabled, playFootstepEcho, playDoorCreak, playWhisperCue, playTick, playTone,
     setEnabled: (value: boolean) => { enabled = value; },
     getEnabled: () => enabled,
     getAmbientEnabled: () => ambientEnabled

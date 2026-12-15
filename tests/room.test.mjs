@@ -68,3 +68,36 @@ test('maintenance annex includes a targetable breaker switch and day-reactive pr
   const laterAngle = scene.getObjectByName('maintenance-breaker-switch').rotation.z;
   assert.notEqual(earlyAngle, laterAngle);
 });
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('corridor false doorway is a real scene object but is non-blocking and day-gated', async () => {
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(room, /corridor-false-door/);
+  assert.match(room, /corridorFalseDoor\.visible = false/);
+  assert.match(room, /corridorFalseDoor,/);
+  assert.match(main, /state\.day >= 5 && falseDoorDay !== state\.day/);
+  assert.match(main, /falseDoorUntil = time \+ 2200/);
+  assert.match(main, /corridorFalseDoor\.visible = false/);
+});
+
+test('procedural surfaces use denser texture detail and restrained bump mapping', async () => {
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  assert.match(room, /const size = 128/);
+  assert.match(room, /bumpScale: 0\.018/);
+  assert.match(room, /bumpScale: 0\.012/);
+});
+
+test('exit door has small hardware details and creak audio is panned', async () => {
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(room, /doorHandle/);
+  assert.match(room, /hingeY/);
+  assert.match(audio, /function playDoorCreak\(pan = -0\.75\)/);
+  assert.match(audio, /panner\.pan\.setValueAtTime/);
+  assert.match(main, /audio\.playDoorCreak\(-0\.82\)/);
+});

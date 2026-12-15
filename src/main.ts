@@ -73,13 +73,15 @@ const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.
 const centerScreen = new THREE.Vector2(0, 0);
 applyDailyRoomChanges(scene, state.day);
 applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
-const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead } = room;
+const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorFalseDoor } = room;
 let mirrorRevealAt = Number.POSITIVE_INFINITY;
 let archiveEventDay = 0;
 let archivePresenceUntil = 0;
 let corridorReactionDay = 0;
 let corridorReactionUntil = 0;
 let corridorHeadTarget = 0;
+let falseDoorDay = 0;
+let falseDoorUntil = 0;
 let mirrorEventTriggered = false;
 let mirrorRevealPending = false;
 let mirrorEndTonePlayed = false;
@@ -843,7 +845,7 @@ function tick(time: number) {
       if (wasMoving && !footstepEchoTimer) {
         footstepEchoTimer = window.setTimeout(() => {
           footstepEchoTimer = 0;
-          if (gameActive && !paused && !inspecting && !choosing && modal.getActive() === 'none') audio.playFootstepEcho();
+          if (gameActive && !paused && !inspecting && !choosing && modal.getActive() === 'none') audio.playFootstepEcho(Math.random() < 0.5 ? -0.72 : 0.72);
         }, 420);
       }
     }
@@ -1008,12 +1010,27 @@ function tick(time: number) {
     }
   }
 
+  // A brief impossible doorway appears in the corridor from DAY 05 onward.
+  // It never blocks the player; looking directly at it does not trigger a forced scare.
+  if (!panelOpen && state.day >= 5 && falseDoorDay !== state.day
+    && camera.position.z < -7.4 && camera.position.z > -12.2
+    && camera.position.x > -1.25 && camera.position.x < 1.25) {
+    falseDoorDay = state.day;
+    corridorFalseDoor.visible = true;
+    falseDoorUntil = time + 2200;
+    audio.playDoorCreak(-0.82);
+  }
+  if (corridorFalseDoor.visible && time >= falseDoorUntil) {
+    corridorFalseDoor.visible = false;
+  }
+
   if (!panelOpen && state.day >= 4 && state.day <= 9 && archiveEventDay !== state.day && camera.position.x > 3.15 && camera.position.z < -7 && camera.position.z > -13.2) {
     archiveEventDay = state.day;
     archivePresence.visible = true;
     archivePresenceUntil = time + 1450;
     showMessage('기록철 뒤에서 누군가 숨을 멈췄다.');
     audio.playTone(68, .7, .25, 'sine');
+    audio.playDoorCreak(0.82);
   }
   if (archivePresence.visible && time >= archivePresenceUntil) archivePresence.visible = false;
 

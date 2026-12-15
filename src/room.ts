@@ -59,19 +59,26 @@ export function createRoom(
   interactables: RoomInteractable[]
 ) {
 function makeSurfaceTexture(kind: 'plaster' | 'wood' | 'fabric'): THREE.DataTexture {
-  const size = 64;
+  const size = 128;
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const index = (y * size + x) * 4;
-      const grain = ((x * 17 + y * 31 + (x * y) % 23) % 19) - 9;
-      const plasterVariation = kind === 'plaster' ? grain : 0;
-      const woodVariation = kind === 'wood'
-        ? Math.round(Math.sin(y * 0.72 + Math.sin(x * 0.16) * 2) * 5) + grain
+      const hash = (x * 374761393 + y * 668265263) >>> 0;
+      const noise = ((Math.imul(hash ^ (hash >>> 13), 1274126177) >>> 0) % 23) - 11;
+      const broadWear = Math.round(Math.sin(x * 0.11 + Math.sin(y * 0.07) * 2.4) * 5);
+      const grain = noise + broadWear;
+      const plasterVariation = kind === 'plaster'
+        ? grain - (Math.sin(x * 0.035 + y * 0.021) > 0.92 ? 15 : 0)
         : 0;
-      const fabricVariation = kind === 'fabric' ? ((x % 4 === 0 || y % 4 === 0) ? -5 : 2) + grain : 0;
+      const woodVariation = kind === 'wood'
+        ? Math.round(Math.sin(y * 0.72 + Math.sin(x * 0.16) * 2) * 7) + noise
+        : 0;
+      const fabricVariation = kind === 'fabric'
+        ? ((x % 4 === 0 || y % 4 === 0) ? -7 : 2) + noise * 0.55
+        : 0;
       const variation = plasterVariation + woodVariation + fabricVariation;
-      const value = Math.max(0, Math.min(255, 224 + variation));
+      const value = Math.max(0, Math.min(255, 218 + variation));
       pixels[index] = value;
       pixels[index + 1] = value;
       pixels[index + 2] = value;
@@ -89,11 +96,11 @@ function makeSurfaceTexture(kind: 'plaster' | 'wood' | 'fabric'): THREE.DataText
   return texture;
 }
 const materials = {
-  wall: new THREE.MeshStandardMaterial({ color: 0x4b4640, roughness: 0.96, map: makeSurfaceTexture('plaster') }),
-  floor: new THREE.MeshStandardMaterial({ color: 0x292522, roughness: 0.93, map: makeSurfaceTexture('wood') }),
-  wood: new THREE.MeshStandardMaterial({ color: 0x39291f, roughness: 0.88, map: makeSurfaceTexture('wood') }),
-  dark: new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.75 }),
-  cloth: new THREE.MeshStandardMaterial({ color: 0x55504b, roughness: 1, map: makeSurfaceTexture('fabric') }),
+  wall: new THREE.MeshStandardMaterial({ color: 0x4b4640, roughness: 0.98, map: makeSurfaceTexture('plaster'), bumpMap: makeSurfaceTexture('plaster'), bumpScale: 0.018 }),
+  floor: new THREE.MeshStandardMaterial({ color: 0x292522, roughness: 0.96, map: makeSurfaceTexture('wood'), bumpMap: makeSurfaceTexture('wood'), bumpScale: 0.012 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x39291f, roughness: 0.92, map: makeSurfaceTexture('wood'), bumpMap: makeSurfaceTexture('wood'), bumpScale: 0.009 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.82 }),
+  cloth: new THREE.MeshStandardMaterial({ color: 0x55504b, roughness: 1, map: makeSurfaceTexture('fabric'), bumpMap: makeSurfaceTexture('fabric'), bumpScale: 0.01 }),
   metal: new THREE.MeshStandardMaterial({ color: 0x77716a, metalness: 0.65, roughness: 0.38 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x171b22, metalness: 0.45, roughness: 0.16 }),
   woodEdge: new THREE.MeshStandardMaterial({ color: 0x59402e, roughness: 0.76 }),
@@ -170,6 +177,30 @@ archiveHead.position.set(0, 1.85, 0);
 archivePresence.add(archiveHead);
 archivePresence.visible = false;
 scene.add(archivePresence);
+
+// A false doorway briefly appears in the corridor on later days. It is deliberately
+// non-colliding: it should disturb the player's sense of space, not block movement.
+const corridorFalseDoor = new THREE.Group();
+corridorFalseDoor.name = 'corridor-false-door';
+const falseDoorFrameMat = new THREE.MeshStandardMaterial({ color: 0x211a16, roughness: 0.96 });
+const falseDoorPanelMat = new THREE.MeshBasicMaterial({ color: 0x020305, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
+const falseDoorPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 2.05), falseDoorPanelMat);
+falseDoorPanel.rotation.y = Math.PI / 2;
+falseDoorPanel.position.set(-1.545, 1.12, -10.5);
+corridorFalseDoor.add(falseDoorPanel);
+for (const z of [-11.12, -9.88]) {
+  const jamb = new THREE.Mesh(new THREE.BoxGeometry(.09, 2.28, .09), falseDoorFrameMat);
+  jamb.position.set(-1.53, 1.14, z);
+  corridorFalseDoor.add(jamb);
+}
+const falseDoorHeader = new THREE.Mesh(new THREE.BoxGeometry(.09, .11, 1.32), falseDoorFrameMat);
+falseDoorHeader.position.set(-1.53, 2.28, -10.5);
+corridorFalseDoor.add(falseDoorHeader);
+const falseDoorThreshold = new THREE.Mesh(new THREE.BoxGeometry(.12, .055, 1.25), materials.woodEdge);
+falseDoorThreshold.position.set(-1.5, .035, -10.5);
+corridorFalseDoor.add(falseDoorThreshold);
+corridorFalseDoor.visible = false;
+scene.add(corridorFalseDoor);
 
 // A non-colliding corridor silhouette makes the world react even when the player
 // skips optional inspection. It appears briefly at a distance based on daily attention.
@@ -338,6 +369,15 @@ const doorPivot = new THREE.Group();
 doorPivot.position.set(-1.08, 1.35, -15.82); scene.add(doorPivot);
 const door = new THREE.Mesh(new THREE.BoxGeometry(2.16, 2.7, .12), materials.wood);
 door.position.set(1.08, 0, 0); door.castShadow = false; doorPivot.add(door);
+// Small hardware gives the exit a recognizable scale and a more believable silhouette.
+const doorHandle = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), materials.brass);
+doorHandle.position.set(.28, -.06, .105);
+doorPivot.add(doorHandle);
+for (const hingeY of [-.92, .92]) {
+  const hinge = new THREE.Mesh(new THREE.BoxGeometry(.055, .2, .035), materials.metal);
+  hinge.position.set(.075, hingeY, .085);
+  doorPivot.add(hinge);
+}
 const doorCollider = new THREE.Box3(new THREE.Vector3(-1.08, 0, -15.9), new THREE.Vector3(1.08, 2.7, -15.74));
 colliders.push(doorCollider);
 // The person stays mostly hidden behind the right side of the exit wall.
@@ -388,6 +428,7 @@ void knob;
     hallwayLight,
     archivePresence,
     corridorShadow,
-    corridorShadowHead
+    corridorShadowHead,
+    corridorFalseDoor
   };
 }
