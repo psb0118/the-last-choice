@@ -16,7 +16,8 @@ import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcActionMemory, getNpcDialogueBranch, getNpcConversationMemory, getNpcConsistencyMemory, getNpcClaimMemory, getNpcOrderMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 import { createNpcController } from './npc.ts';
 import { registerGameInput } from './input.ts';
-import { getInteractionRoute, isCorrectPuzzleCode, updateDailyChoice } from './interaction.ts';
+import { getInteractionRoute, isCorrectPuzzleCode } from './interaction.ts';
+import { applyMorningChoice, getMorningChoice, hasMorningChoice } from './morning.ts';
 import { getCoreClueCount, isFirstCoreClueInspection } from './investigation.ts';
 import { getSleepGate, getAdvancedDayState } from './sleep.ts';
 
@@ -478,8 +479,8 @@ function showDayBriefing() {
   }
   const briefingText = ui.sleepCopy.textContent;
   ui.dayChoices.innerHTML = '';
-  const prior = state.dailyChoices.find(item => item.startsWith(`${state.day}:`));
-  const selectedValue = prior?.split(':')[1] as 'trust'|'doubt'|undefined;
+  const selectedValue = getMorningChoice(state.dailyChoices, state.day);
+  const hasSelectedChoice = hasMorningChoice(state.dailyChoices, state.day);
   const addChoice = (label:string, value:'trust'|'doubt') => {
     const button=document.createElement('button');
     const isSelected = selectedValue === value;
@@ -488,7 +489,7 @@ function showDayBriefing() {
     button.classList.toggle('selected', isSelected);
     button.setAttribute('aria-pressed', String(isSelected));
     button.addEventListener('click',()=>{
-      const update = updateDailyChoice(state.dailyChoices, state.day, value, state.trust, state.doubt);
+      const update = applyMorningChoice(state.dailyChoices, state.day, value, state.trust, state.doubt);
       if (!update.changed) return;
       state.dailyChoices = update.dailyChoices;
       state.trust = update.trust;

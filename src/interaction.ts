@@ -13,21 +13,4 @@ export function isCorrectPuzzleCode(value: string, expected = '317'): boolean {
   return value.trim() === expected;
 }
 
-/** Applies or replaces today's trust/doubt choice while keeping counters consistent. */
-export function updateDailyChoice(entries: string[], day: number, value: DailyChoice, trust: number, doubt: number) {
-  const prefix = `${day}:`;
-  const currentIndex = entries.findIndex(item => item.startsWith(prefix));
-  const currentValue = currentIndex >= 0 ? entries[currentIndex].slice(prefix.length) : null;
-  if (currentValue === value) return { dailyChoices: entries, trust, doubt, changed: false };
-  let nextTrust = trust;
-  let nextDoubt = doubt;
-  if (currentValue === 'trust') nextTrust = Math.max(0, nextTrust - 1);
-  if (currentValue === 'doubt') nextDoubt = Math.max(0, nextDoubt - 1);
-  if (value === 'trust') nextTrust += 1;
-  else nextDoubt += 1;
-  const dailyChoices = [...entries];
-  const entry = `${day}:${value}`;
-  if (currentIndex >= 0) dailyChoices[currentIndex] = entry;
-  else dailyChoices.push(entry);
-  return { dailyChoices, trust: nextTrust, doubt: nextDoubt, changed: true };
-}
+export { updateDailyChoice } from './morning.ts';
