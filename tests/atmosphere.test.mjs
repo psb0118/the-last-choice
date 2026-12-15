@@ -205,3 +205,15 @@ test('distant footsteps only occur after stillness in the bedroom and stop durin
   assert.match(main, /audio\.playDistantFootsteps\(Math\.random\(\) < 0\.5 \? -0\.82 : 0\.82\)/);
   assert.match(main, /nextDistantFootstepAt = 0/);
 });
+
+
+test('distant footsteps shift away when the player looks toward the last sound and pan along a short path', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
+  assert.match(main, /lookingTowardLastSound/);
+  assert.match(main, /if \(lookingTowardLastSound\) side = side === 1 \? -1 : 1/);
+  assert.match(main, /lastDistantFootstepSourceZ \+ 0\.42/);
+  assert.match(main, /getDistantFootstepPan\(camera\.position\.x, camera\.position\.z, camera\.rotation\.y, startX, startZ\)/);
+  assert.match(main, /audio\.playDistantFootsteps\(startPan, endPan\)/);
+  assert.match(audio, /panner\.pan\.linearRampToValueAtTime\(Math\.max\(-0\.9, Math\.min\(0\.9, endPan\)\), now \+ 0\.36\)/);
+});

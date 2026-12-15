@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { getDistantFootstepDelay } from '../src/audio.ts';
+import { getDistantFootstepDelay, getDistantFootstepPan } from '../src/audio.ts';
 
 test('ambient drone uses a softly detuned second tone and slow pitch modulation', async () => {
   const audio = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
@@ -52,4 +52,17 @@ test('distant footsteps use delayed, low-volume paired impacts and bounded timin
   assert.match(audio, /exponentialRampToValueAtTime\(0\.0055, now \+ 0\.014\)/);
   assert.match(audio, /filter\.frequency\.setValueAtTime\(310, now\)/);
   assert.match(audio, /playDistantFootsteps/);
+});
+
+
+test('distant footsteps pan from a world position relative to the player camera', () => {
+  const right = getDistantFootstepPan(0, 0, 0, 2, 0);
+  const left = getDistantFootstepPan(0, 0, 0, -2, 0);
+  const behind = getDistantFootstepPan(0, 0, 0, 0, 2);
+  const turned = getDistantFootstepPan(0, 0, Math.PI / 2, 2, 0);
+  assert.ok(right > 0.85);
+  assert.ok(left < -0.85);
+  assert.ok(Math.abs(behind) < 0.001);
+  assert.ok(Math.abs(turned) < 0.001);
+  assert.equal(getDistantFootstepPan(0, 0, 0, Infinity, 2), 0);
 });

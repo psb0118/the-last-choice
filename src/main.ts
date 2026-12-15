@@ -3,7 +3,7 @@ import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyDailyRoomChanges, applyChoiceRoomChanges, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
-import { createGameAudio, getDistantFootstepDelay } from './audio';
+import { createGameAudio, getDistantFootstepDelay, getDistantFootstepPan } from './audio';
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { drainFlashlightBattery, rechargeFlashlightBattery, shouldPursuerReactToNoise } from './flashlight.ts';
 import { createCollisionSystem } from './collision';
@@ -191,6 +191,10 @@ let notebookOpen = false;
 let footstepAccumulator = 0;
 let wasMoving = false;
 let nextDistantFootstepAt = 0;
+let lastDistantFootstepSide: -1 | 0 | 1 = 0;
+let lastDistantFootstepSourceX = 0;
+let lastDistantFootstepSourceZ = 0;
+let hasDistantFootstepSource = false;
 let footstepEchoTimer = 0;
 let panelAudioSnapshot: { enabled: boolean; ambientEnabled: boolean } | null = null;
 let nextClockTickAt = 0;
@@ -1034,7 +1038,31 @@ function tick(time: number) {
     } else if (nextDistantFootstepAt === 0) {
       nextDistantFootstepAt = time + getDistantFootstepDelay(Math.random(), true);
     } else if (time >= nextDistantFootstepAt) {
-      audio.playDistantFootsteps(Math.random() < 0.5 ? -0.82 : 0.82);
+      let side: -1 | 1 = lastDistantFootstepSide === 0
+        ? (Math.random() < 0.5 ? -1 : 1)
+        : lastDistantFootstepSide;
+      if (hasDistantFootstepSource) {
+        const dx = lastDistantFootstepSourceX - camera.position.x;
+        const dz = lastDistantFootstepSourceZ - camera.position.z;
+        const distance = Math.max(0.001, Math.hypot(dx, dz));
+        const facingX = -Math.sin(camera.rotation.y);
+        const facingZ = -Math.cos(camera.rotation.y);
+        const lookingTowardLastSound = (facingX * dx + facingZ * dz) / distance > 0.32;
+        if (lookingTowardLastSound) side = side === 1 ? -1 : 1;
+      }
+      const startZ = hasDistantFootstepSource && side === lastDistantFootstepSide
+        ? Math.min(1.1, lastDistantFootstepSourceZ + 0.42)
+        : -2.35;
+      const startX = side * 2.82;
+      const endX = side * 2.12;
+      const endZ = Math.min(1.55, startZ + 0.52);
+      const startPan = getDistantFootstepPan(camera.position.x, camera.position.z, camera.rotation.y, startX, startZ);
+      const endPan = getDistantFootstepPan(camera.position.x, camera.position.z, camera.rotation.y, endX, endZ);
+      audio.playDistantFootsteps(startPan, endPan);
+      lastDistantFootstepSide = side;
+      lastDistantFootstepSourceX = endX;
+      lastDistantFootstepSourceZ = endZ;
+      hasDistantFootstepSource = true;
       nextDistantFootstepAt = time + getDistantFootstepDelay(Math.random());
     }
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');

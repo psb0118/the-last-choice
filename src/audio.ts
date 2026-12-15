@@ -1,3 +1,12 @@
+export function getDistantFootstepPan(playerX: number, playerZ: number, cameraYaw: number, sourceX: number, sourceZ: number): number {
+  if (![playerX, playerZ, cameraYaw, sourceX, sourceZ].every(Number.isFinite)) return 0;
+  const dx = sourceX - playerX;
+  const dz = sourceZ - playerZ;
+  if (Math.hypot(dx, dz) < 0.001) return 0;
+  const relativeBearing = Math.atan2(dx, -dz) - cameraYaw;
+  return Math.max(-0.9, Math.min(0.9, Math.sin(relativeBearing) * 0.9));
+}
+
 export function getDistantFootstepDelay(randomValue: number, first = false): number {
   const value = Number.isFinite(randomValue) ? Math.max(0, Math.min(1, randomValue)) : 0.5;
   return first ? 5200 + value * 4200 : 16000 + value * 10000;
@@ -131,7 +140,7 @@ export function createGameAudio() {
     } catch { /* Audio is optional. */ }
   }
 
-  function playDistantFootsteps(pan = 0): void {
+  function playDistantFootsteps(startPan = 0, endPan = startPan): void {
     if (!enabled || !context) return;
     try {
       const now = context.currentTime;
@@ -156,7 +165,8 @@ export function createGameAudio() {
       gain.gain.exponentialRampToValueAtTime(0.0042, now + 0.21);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
       const panner = context.createStereoPanner();
-      panner.pan.setValueAtTime(Math.max(-0.9, Math.min(0.9, pan)), now);
+      panner.pan.setValueAtTime(Math.max(-0.9, Math.min(0.9, startPan)), now);
+      panner.pan.linearRampToValueAtTime(Math.max(-0.9, Math.min(0.9, endPan)), now + 0.36);
       source.connect(filter);
       filter.connect(gain);
       gain.connect(panner);
