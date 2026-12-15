@@ -227,7 +227,7 @@ test('NPC gaze response is camera-aligned, smooth, and allocation-free in the re
  assert.ok(source.includes('figureHead.rotation.y = THREE.MathUtils.lerp(figureHead.rotation.y, gazeHeadYaw, moodBlend)'));
  assert.ok(source.includes('const gazeHeadTilt = moodTarget.headTilt + evidenceHeadTilt'));
  assert.ok(memorySource.includes('avoidGazeUntil = time + 1350'));
- assert.ok(source.includes('const gazeHeadYaw = avoidingGaze ? moodTarget.headYaw + avoidGazeOffset : naturalHeadYaw'));
+ assert.ok(source.includes('const gazeHeadYaw = avoidingGaze ? moodTarget.headYaw + behavior.gazeYawOffset : naturalHeadYaw'));
  assert.ok(source.includes('function updateMood('));
 });
 
