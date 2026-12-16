@@ -54,14 +54,25 @@ try {
   await canvas.click();
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
 
-  // Aim at the photograph with actual mouse movement. Telemetry supplies only
-  // world coordinates; target acquisition still comes from the game's raycaster.
+  // Navigate through the open central aisle with real WASD + sprint input,
+  // then approach the clock from its unobstructed front side.
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('KeyW');
+  await delay(22000);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyA');
+  await delay(5000);
+  await page.keyboard.up('KeyA');
+  await page.keyboard.up('Shift');
+
+  // Telemetry supplies world coordinates only; aiming and target acquisition are
+  // still performed by real mouse movement and the game's live raycaster.
   const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
-  const photo = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.interactablePosition('photo'));
-  assert.ok(photo, 'Photograph interactable was not found');
-  const dx = photo.x - player.x;
-  const dy = photo.y - player.y;
-  const dz = photo.z - player.z;
+  const clock = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.interactablePosition('clock'));
+  assert.ok(clock, 'Clock interactable was not found');
+  const dx = clock.x - player.x;
+  const dy = clock.y - player.y;
+  const dz = clock.z - player.z;
   const desiredYaw = Math.atan2(-dx, -dz);
   const desiredPitch = Math.atan2(dy, Math.hypot(dx, dz));
   const sensitivity = 0.0022;
@@ -69,20 +80,13 @@ try {
   const mouseDy = Math.round((player.pitch - desiredPitch) / sensitivity);
   await page.mouse.move(640, 360);
   await page.mouse.move(640 + mouseDx, 360 + mouseDy, { steps: 12 });
-  await delay(250);
-  // Walk straight toward the object using real sprint + forward key input.
-  // The software-rendered CI browser has a low frame rate, so allow enough wall time.
-  await page.keyboard.down('Shift');
-  await page.keyboard.down('KeyW');
-  await delay(8000);
-  await page.keyboard.up('KeyW');
-  await page.keyboard.up('Shift');
+  await delay(350);
   const aimedState = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
-  console.log('Physical input telemetry:', JSON.stringify({ player, photo, desiredYaw, desiredPitch, mouseDx, mouseDy, aimedState }));
-  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().targetId === 'photo', null, { timeout: 10000 });
+  console.log('Physical input telemetry:', JSON.stringify({ player, clock, desiredYaw, desiredPitch, mouseDx, mouseDy, aimedState }));
+  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().targetId === 'clock', null, { timeout: 10000 });
   await page.keyboard.press('KeyE');
   await page.locator('#inspect').waitFor({ state: 'visible' });
-  assert.match(await page.locator('#inspect-title').textContent(), /낡은 사진/);
+  assert.match(await page.locator('#inspect-title').textContent(), /멈춰 있는 시계/);
   await page.locator('#close-inspect').click();
   await page.locator('#inspect').waitFor({ state: 'hidden' });
 
@@ -92,11 +96,11 @@ try {
     await page.locator('#close-inspect').click();
     await page.locator('#inspect').waitFor({ state: 'hidden' });
   };
-  await inspectAndClose('clock');
+  await inspectAndClose('photo');
 
   let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.equal(saved.day, 1);
-  assert.deepEqual(saved.dayInspected, ['photo', 'clock']);
+  assert.deepEqual(saved.dayInspected, ['clock', 'photo']);
   assert.ok(saved.inspected.includes('photo') && saved.inspected.includes('clock'));
   assert.equal(saved.inspectionCounts.photo, 1);
   assert.equal(saved.inspectionCounts.clock, 1);
@@ -107,7 +111,7 @@ try {
   await page.locator('#start').click();
   let restored = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.snapshot());
   assert.equal(restored.day, 1);
-  assert.deepEqual(restored.dayInspected, ['photo', 'clock']);
+  assert.deepEqual(restored.dayInspected, ['clock', 'photo']);
   assert.equal(restored.trust, saved.trust);
   assert.equal(restored.doubt, saved.doubt);
 
