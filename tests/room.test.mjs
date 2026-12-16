@@ -205,7 +205,7 @@ test('all repeatedly inspected props keep their traces at the same time with day
   const deskDrawer = scene.getObjectByName('desk-drawer');
   const clock = scene.getObjectByName('clock');
 
-  applyDailyRoomChanges(scene, 10, counts);
+  applyDailyRoomChanges(scene, 10, counts, ['archive-recorder']);
   applyChoiceRoomChanges(scene, 10, choices);
 
   assertClose(photo.rotation.z, -0.035 + 0.018 - 0.022 * TRACE * strengthAt(2), 'photo trace + choice tilt');
@@ -219,7 +219,7 @@ test('all repeatedly inspected props keep their traces at the same time with day
   assertClose(mirror.rotation.y, -0.012 * TRACE * strengthAt(2), 'mirror trace');
   assertClose(deskDrawer.rotation.x, 0.018 * TRACE * strengthAt(3), 'drawer trace uses the strongest drawer trace');
   assertClose(clock.rotation.z, 0.012 * TRACE * strengthAt(2), 'clock trace');
-  for (const id of ['mirror', 'desk-drawer', 'drawer-paper', 'photo', 'clock', 'note', 'archive-files']) {
+  for (const id of ['mirror', 'desk-drawer', 'drawer-paper', 'photo', 'clock', 'note', 'archive-files', 'archive-recorder']) {
     assert.equal(scene.getObjectByName(`memory-trace-${id}`).visible, true, `${id} fingerprint`);
   }
 });
@@ -236,7 +236,7 @@ test('fingerprints are faint by default, vary in size and angle, and sharpen nea
   assert.equal(mesh.material.transparent, true);
   assert.equal(mesh.material.opacity, 0.16);
   assert.equal(mesh.material.depthWrite, false);
-  assert.match(main, /memoryTraceMarks = \\['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files','archive-recorder'\\]/);
+  assert.ok(main.includes("const memoryTraceMarks = ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files','archive-recorder']"));
   assert.match(main, /const lit = distance < 2\.8 && distance > 0\.001/);
   assert.match(main, /propViewDirection\.dot\(propToCamera\.multiplyScalar\(1 \/ distance\)\) > 0\.86/);
   assert.match(main, /const opacity = lit \? 0\.5 : 0\.16/);
