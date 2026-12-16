@@ -132,7 +132,7 @@ test('player settings are persistent and control graphics, sensitivity, and fiel
   assert.match(input, /rotation\.y -= dx \* sensitivity/);
   assert.match(input, /applyMouseLook\(camera\.rotation, dx, dy, getMouseSensitivity\(\), pitchLimit\)/);
   assert.match(main, /camera\.fov = gameSettings\.fov/);
-  assert.match(main, /renderer\.setPixelRatio\(Math\.min\(devicePixelRatio, performanceMode \? 0\.7 : 1\.05\)\)/);
+  assert.match(main, /renderer\.setPixelRatio\(Math\.min\(devicePixelRatio, performanceMode \? 0\.7 : 0\.9\)\)/);
   assert.match(ui, /id="settings-quality"/);
   assert.match(ui, /id="settings-sensitivity"/);
   assert.match(ui, /id="settings-fov"/);
@@ -194,7 +194,7 @@ test('distant footsteps shift away when the player looks toward the last sound a
   assert.match(main, /lastDistantFootstepSourceZ \+ 0\.42/);
   assert.match(main, /getDistantFootstepPan\(camera\.position\.x, camera\.position\.z, camera\.rotation\.y, startX, startZ\)/);
   assert.match(main, /audio\.playDistantFootsteps\(startPan, endPan\)/);
-  assert.match(audio, /panner\.pan\.linearRampToValueAtTime\(Math\.max\(-1\.05, Math\.min\(1\.05, endPan\)\), now \+ 0\.36\)/);
+  assert.match(audio, /panner\.pan\.linearRampToValueAtTime\(Math\.max\(-0\.9, Math\.min\(0\.9, endPan\)\), now \+ 0\.36\)/);
 });
 
 
