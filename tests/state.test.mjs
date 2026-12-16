@@ -40,10 +40,14 @@ test('save and load preserve investigation, daily progress, choices and NPC memo
   state.dailyChoices = ['1:trust', '2:doubt', '3:trust', '4:doubt'];
   state.trust = 4;
   state.doubt = 2;
+  state.choice = 'leave';
+  state.completedRunRecorded = true;
   state.storyStep = 2;
-  state.storyChoices = ['truth'];
-  state.storyDialogueHistory = ['0:truth', '1:trust'];
-  state.roomReturnCount = 2;
+  state.storyChoices = ['truth', 'hide'];
+  state.storyDialogueHistory = ['0:truth', '1:trust', '2:stay'];
+  state.truth = true;
+  state.ending = 'stay';
+  state.roomReturnCount = 8;
   state.morningBriefed = true;
 
   saveState(state);
