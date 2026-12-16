@@ -666,3 +666,30 @@ test('final conversation shows one branch and at most two deduplicated memory li
  }
  assert.doesNotMatch(campaignSource, /PursuerMemoryProfile|getPursuerDecision|getPursuerNoiseChance|shouldPlayPursuerCounterCue/);
 });
+
+
+test('every daily mission objective has a matching physical interactable in the room', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const room = await readFile(new URL('../src/room.ts', import.meta.url), 'utf8');
+  const interactableIds = new Set(
+    [...room.matchAll(/addInteractable\([^,]+,\s*'([^']+)'/g)].map(match => match[1])
+  );
+
+  for (const [index, mission] of DAILY_MISSIONS.entries()) {
+    assert.ok(mission.required.length > 0, `DAY ${index + 1} must have objectives`);
+    assert.equal(new Set(mission.required).size, mission.required.length,
+      `DAY ${index + 1} must not repeat an objective`);
+    for (const id of mission.required) {
+      assert.ok(interactableIds.has(id),
+        `DAY ${index + 1} objective "${id}" must exist as a physical interactable`);
+    }
+  }
+});
+
+test('the final-day objective set is exactly the eight core clues used by the final door', () => {
+  const expected = [
+    'photo', 'clock', 'note', 'mirror', 'boarded-window',
+    'drawer-paper', 'archive-recorder', 'archive-files'
+  ];
+  assert.deepEqual(getDailyMission(10).required, expected);
+});
