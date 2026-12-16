@@ -14,7 +14,7 @@ import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
 import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
 import { getMirrorEventFrame } from './mirror-event.ts';
 import { getCorridorShadowFrame, getCorridorShadowAppearance } from './corridor-shadow.ts';
-import { getEnvironmentFrameState } from './environment.ts';
+import { getEnvironmentFrameState, getFrameRateIndependentBlend } from './environment.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcDialogueBranch, getNpcConsistencyMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 import { createNpcController } from './npc.ts';
@@ -1107,7 +1107,7 @@ function tick(time: number) {
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
   const roomReturnLevel = Math.max(0, Math.min(8, Math.floor(state.roomReturnCount ?? 0)));
   const targetFov = getEnvironmentFrameState({ day: state.day, environmentStage, time, lightStressUntil, hallwayFlickerStartedAt, hallwayBlackoutPending, hallwayBlackout, choiceDarkness, omenLightUntil, panelBlend: panelLightingBlend, pressureActive, baseFov: gameSettings.fov, roomReturnLevel }).targetFov;
-  const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
+  const nextFov = THREE.MathUtils.lerp(camera.fov, targetFov, getFrameRateIndependentBlend(dt, 3.2));
   if (Math.abs(nextFov - camera.fov) > 0.01) {
     camera.fov = nextFov;
     camera.updateProjectionMatrix();
@@ -1213,7 +1213,7 @@ function tick(time: number) {
       directionX: viewDirection.x, directionY: viewDirection.y, directionZ: viewDirection.z,
       history: mirrorXHistory
     });
-    mirrorSilhouette.position.x = THREE.MathUtils.lerp(mirrorSilhouette.position.x, mirrorFrame.targetX, Math.min(1, dt * 7));
+    mirrorSilhouette.position.x = THREE.MathUtils.lerp(mirrorSilhouette.position.x, mirrorFrame.targetX, getFrameRateIndependentBlend(dt, 7));
     mirrorSilhouette.visible = mirrorFrame.visible;
   } else if (!panelOpen && mirrorEventTriggered && time >= mirrorRevealAt) {
     mirrorSilhouette.visible = false;
@@ -1236,7 +1236,7 @@ function tick(time: number) {
     hallwayBlackout = true;
     audio.playTone(72, .48, .22, 'sine');
   }
-  panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, Math.min(1, dt * 3.8));
+  panelLightingBlend = THREE.MathUtils.lerp(panelLightingBlend, panelOpen ? 1 : 0, getFrameRateIndependentBlend(dt, 3.8));
   const environment = getEnvironmentFrameState({
     day: state.day, environmentStage, time, lightStressUntil,
     hallwayFlickerStartedAt, hallwayBlackoutPending, hallwayBlackout, choiceDarkness,
@@ -1244,7 +1244,7 @@ function tick(time: number) {
     baseFov: gameSettings.fov, roomReturnLevel
   });
   if (scene.fog instanceof THREE.FogExp2) {
-    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, environment.targetFog, Math.min(1, dt * .65));
+    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, environment.targetFog, getFrameRateIndependentBlend(dt, .65));
   }
   playerLight.angle = environment.playerLightAngle;
   playerLight.intensity = environment.playerLightIntensity;

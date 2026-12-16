@@ -47,3 +47,29 @@ test('environment inputs are clamped and non-finite optional values do not creat
   assert.ok(Math.abs(state.targetFog - .037) < 1e-9);
   assert.equal(state.targetFov, 55);
 });
+
+
+test('environment smoothing is consistent at 30, 60, and 120 FPS', async () => {
+  const { getFrameRateIndependentBlend } = await import('../src/environment.ts');
+  const simulate = (fps) => {
+    let value = 0;
+    const dt = 1 / fps;
+    for (let frame = 0; frame < fps; frame++) {
+      value += (1 - value) * getFrameRateIndependentBlend(dt, 3.2);
+    }
+    return value;
+  };
+  const at30 = simulate(30);
+  const at60 = simulate(60);
+  const at120 = simulate(120);
+  assert.ok(Math.abs(at30 - at60) < 1e-10);
+  assert.ok(Math.abs(at60 - at120) < 1e-10);
+});
+
+test('environment smoothing safely handles invalid and negative timing values', async () => {
+  const { getFrameRateIndependentBlend } = await import('../src/environment.ts');
+  assert.equal(getFrameRateIndependentBlend(-1, 3), 0);
+  assert.equal(getFrameRateIndependentBlend(Infinity, 3), 0);
+  assert.equal(getFrameRateIndependentBlend(1, NaN), 0);
+  assert.equal(getFrameRateIndependentBlend(1, -3), 0);
+});

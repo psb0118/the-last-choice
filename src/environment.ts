@@ -27,6 +27,13 @@ export type EnvironmentFrameState = {
 };
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+/** Converts a smoothing rate into a blend amount that is stable across frame rates. */
+export function getFrameRateIndependentBlend(deltaSeconds: number, smoothingRate: number): number {
+  const delta = Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
+  const rate = Number.isFinite(smoothingRate) ? Math.max(0, smoothingRate) : 0;
+  return 1 - Math.exp(-delta * rate);
+}
 const lerp = (from: number, to: number, amount: number) => from + (to - from) * clamp(amount, 0, 1);
 
 /** Pure per-frame environment presentation. Event scheduling and scene objects stay in main.ts. */
