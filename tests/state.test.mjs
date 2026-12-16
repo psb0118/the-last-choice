@@ -69,14 +69,47 @@ test('older valid v4 saves without optional memory fields remain loadable', () =
   assert.equal(loaded.roomReturnCount, undefined);
 });
 
-test('malformed JSON and invalid save shapes safely fall back to a fresh state', () => {
+test('malformed JSON and unsupported save versions safely fall back to a fresh state', () => {
   localStorage.setItem(SAVE_KEY, '{not valid json');
   assert.deepEqual(loadState(), createInitialState());
 
-  const invalid = createInitialState();
-  invalid.day = 99;
-  localStorage.setItem(SAVE_KEY, JSON.stringify(invalid));
+  localStorage.setItem(SAVE_KEY, JSON.stringify({ ...createInitialState(), version: 3 }));
   assert.deepEqual(loadState(), createInitialState());
+});
+
+test('partially damaged v4 saves recover valid progress and reset only invalid fields', () => {
+  const damaged = {
+    ...createInitialState(),
+    day: 6,
+    inspected: ['photo', 42, 'clock'],
+    dayInspected: ['note', null],
+    dailyChoices: ['1:trust', false, '2:doubt'],
+    trust: 5,
+    doubt: 'broken',
+    storyStep: 99,
+    storyChoices: ['truth', 'bad-choice', 'hide'],
+    completedRunRecorded: true,
+    morningBriefed: true,
+    inspectionCounts: { photo: 4, clock: -1, mirror: 'many', note: 2 },
+    roomReturnCount: 99,
+    storyDialogueHistory: ['0:truth', 'bad-entry', '1:trust']
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(damaged));
+
+  const loaded = loadState();
+  assert.equal(loaded.day, 6);
+  assert.deepEqual(loaded.inspected, ['photo', 'clock']);
+  assert.deepEqual(loaded.dayInspected, ['note']);
+  assert.deepEqual(loaded.dailyChoices, ['1:trust', '2:doubt']);
+  assert.equal(loaded.trust, 5);
+  assert.equal(loaded.doubt, 0);
+  assert.equal(loaded.storyStep, 0);
+  assert.deepEqual(loaded.storyChoices, ['truth', 'hide']);
+  assert.equal(loaded.completedRunRecorded, true);
+  assert.equal(loaded.morningBriefed, true);
+  assert.deepEqual(loaded.inspectionCounts, { photo: 4, note: 2 });
+  assert.equal(loaded.roomReturnCount, 0);
+  assert.deepEqual(loaded.storyDialogueHistory, ['0:truth', '1:trust']);
 });
 
 test('completed run count increments once and is retained in the saved state', () => {
