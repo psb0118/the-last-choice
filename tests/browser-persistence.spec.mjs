@@ -81,7 +81,7 @@ try {
   // Complete the daily objective through the actual sleep gate and advance to DAY 2.
   await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.attemptSleep());
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
-  assert.match(await page.locator('#sleep-title').textContent(), /DAY 01 완료/);
+  assert.match(await page.locator('#sleep-title').textContent(), /DAY 1 완료/);
   await page.locator('#sleep-action').click();
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
   assert.match(await page.locator('#sleep-title').textContent(), /DAY 02/);
