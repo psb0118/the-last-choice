@@ -139,9 +139,9 @@ test('room lighting keeps the flashlight dominant with a restrained ambient fill
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
  const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
  assert.match(source, /new THREE\.HemisphereLight\([^;]+\.3\)/);
- assert.match(source, /const roomFillLight = new THREE\.PointLight\(0xc3c9d2, 0\.08, 4\.5, 2\)/);
- assert.match(source, /roomFillLight\.intensity = 0\.08/);
- assert.match(environment, /ceilingLampIntensity: lerp\(normalCeilingIntensity, 1\.35, panelBlend\)/);
+ assert.match(source, /const roomFillLight = new THREE\.PointLight\(0xc3c9d2, 0\.16, 4\.5, 2\)/);
+ assert.match(source, /roomFillLight\.intensity = 0\.16/);
+ assert.match(environment, /ceilingLampIntensity: lerp\(normalCeilingIntensity, 1\.55, panelBlend\)/);
 });
 
 
@@ -399,7 +399,7 @@ test('NPC body language reflects trust, doubt, repeated inspection, and skipped 
  assert.match(main,/bodyTilt: \(memory\.pose === 'open' \? -0\.045 : memory\.pose === 'guarded' \? 0\.065 : 0\) \+ emotionalPose\.bodyLean/);
  assert.match(main,/armTilt: \(memory\.pose === 'open' \? 0\.18 : memory\.pose === 'guarded' \? -0\.12 : 0\) \+ emotionalPose\.armAngle/);
  assert.match(main,/headTilt: \(memory\.pose === 'guarded' \? -0\.12 : 0\) \+ emotionalPose\.headTilt/);
- assert.match(main,/headYaw: \(memory\.pose === 'open' \? -0\.16 : memory\.pose === 'guarded' \? 0\.42 : 0\.08\) \+ emotionalPose\.headYaw/);
+ assert.match(main,/headYaw: \(memory\.pose === 'open' \? -0\.16 : memory\.pose === 'guarded' \? 0\.42 : 0\.16\) \+ emotionalPose\.headYaw/);
 });
 
 
