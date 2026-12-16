@@ -247,7 +247,7 @@ test('main reapplies room visual state after inspection, morning choice, and day
   const helper = main.slice(main.indexOf('function applyRoomVisualState()'), main.indexOf('\n}', main.indexOf('function applyRoomVisualState()')));
   assert.match(helper, /applyRoomState\(scene, state\)/);
   const roomState = await readFile(new URL('../src/room-state.ts', import.meta.url), 'utf8');
-  assert.match(roomState, /applyDailyRoomChanges\(scene, state\.day, state\.inspectionCounts \?\? \{\}\)/);
+  assert.match(roomState, /applyDailyRoomChanges\(scene, state\.day, state\.inspectionCounts \?\? \{\}, state\.inspected \?\? \[\]\)/);
   assert.match(roomState, /applyChoiceRoomChanges\(scene, state\.day, state\.dailyChoices\)/);
   assert.doesNotMatch(main, /applyDailyRoomChanges\(scene, state\.day\);/);
 

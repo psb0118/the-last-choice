@@ -5,7 +5,8 @@ export type RoomStateSnapshot = {
   day: number;
   inspectionCounts?: Record<string, number>;
   dailyChoices: readonly string[];
-  roomReturnCount?: number;\n  inspected?: readonly string[];
+  roomReturnCount?: number;
+  inspected?: readonly string[];
 };
 
 /**
