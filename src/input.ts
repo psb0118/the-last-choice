@@ -45,7 +45,7 @@ export function applyMouseLook(
   rotation.x = Math.max(-pitchLimit, Math.min(pitchLimit, rotation.x - dy * sensitivity));
 }
 
-export function shouldPauseAfterPointerUnlock(
+export function canToggleNotebook(gameActive: boolean, locked: boolean, activeModal: string): boolean {\n  return gameActive && (locked || activeModal === 'notebook');\n}\n\nexport function shouldPauseAfterPointerUnlock(
   gameActive: boolean,
   paused: boolean,
   hasBlockingPanelOpen: boolean
@@ -90,7 +90,7 @@ export function registerGameInput(options: GameInputOptions): void {
       const target = getCurrentTarget();
       if (target) onInspect(target);
     }
-    if (event.code === 'KeyN' && !event.repeat && state.gameActive && state.locked) {
+    if (event.code === 'KeyN' && !event.repeat && canToggleNotebook(state.gameActive, state.locked, getActiveModal())) {
       event.preventDefault();
       onToggleNotebook();
     }
