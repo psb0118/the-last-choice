@@ -58,7 +58,7 @@ try {
   // then approach the clock from its unobstructed front side.
   await page.keyboard.down('Shift');
   await page.keyboard.down('KeyW');
-  await delay(22000);
+  await delay(11500);
   await page.keyboard.up('KeyW');
   await page.keyboard.down('KeyA');
   await delay(5000);
