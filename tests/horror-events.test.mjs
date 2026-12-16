@@ -41,9 +41,9 @@ test('false-door and archive gates retain their original exclusions and bounds',
  assert.equal(canStartFalseDoorEvent(d),true);
  for(const patch of [{day:4},{falseDoorDay:5},{playerX:1.25},{playerZ:-7.4},{time:19999}])
   assert.equal(canStartFalseDoorEvent({...d,...patch}),false);
- const a={panelOpen:false,day:4,archiveEventDay:0,playerX:3.2,playerZ:-9,time:50000,lastMajorEventAt:0};
+ const a={panelOpen:false,day:4,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9,time:50000,lastMajorEventAt:0};
  assert.equal(canStartArchivePresenceEvent(a),true);
- for(const patch of [{day:10},{archiveEventDay:4},{playerX:3.15},{playerZ:-7},{time:19999}])
+ for(const patch of [{day:10},{archiveEventDay:4},{archiveEvidenceKnown:false},{playerX:3.15},{playerZ:-7},{time:19999}])
   assert.equal(canStartArchivePresenceEvent({...a,...patch}),false);
 });
 
@@ -52,7 +52,7 @@ test('major horror events respect the exact cooldown boundary and cannot double-
  const time=20000;
  const corridor={panelOpen:false,day:4,reactionDay:0,playerZ:-8,time,lastMajorEventAt:0};
  const door={panelOpen:false,day:5,falseDoorDay:0,playerX:0,playerZ:-9,time,lastMajorEventAt:0};
- const archive={panelOpen:false,day:4,archiveEventDay:0,playerX:3.2,playerZ:-9,time,lastMajorEventAt:0};
+ const archive={panelOpen:false,day:4,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9,time,lastMajorEventAt:0};
  assert.equal(canStartCorridorReaction(corridor),true);
  assert.equal(canStartFalseDoorEvent(door),true);
  assert.equal(canStartArchivePresenceEvent(archive),true);
@@ -69,5 +69,5 @@ test('major horror event gates fail closed for invalid clock values',()=>{
  const common={panelOpen:false,time:Number.NaN,lastMajorEventAt:0};
  assert.equal(canStartCorridorReaction({...common,day:4,reactionDay:0,playerZ:-8}),false);
  assert.equal(canStartFalseDoorEvent({...common,day:5,falseDoorDay:0,playerX:0,playerZ:-9}),false);
- assert.equal(canStartArchivePresenceEvent({...common,day:4,archiveEventDay:0,playerX:3.2,playerZ:-9}),false);
+ assert.equal(canStartArchivePresenceEvent({...common,day:4,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9}),false);
 });

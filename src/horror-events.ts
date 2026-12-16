@@ -68,11 +68,11 @@ export function canStartFalseDoorEvent(input: {
 }
 
 export function canStartArchivePresenceEvent(input: {
-  panelOpen: boolean; day: number; archiveEventDay: number;
+  panelOpen: boolean; day: number; archiveEventDay: number; archiveEvidenceKnown: boolean;
   playerX: number; playerZ: number; time: number; lastMajorEventAt: number; cooldownMs?: number;
 }): boolean {
   const cooldown = input.cooldownMs ?? MAJOR_EVENT_COOLDOWN_MS;
-  return !input.panelOpen && input.day >= 4 && input.day <= 9
+  return !input.panelOpen && input.archiveEvidenceKnown && input.day >= 4 && input.day <= 9
     && input.archiveEventDay !== input.day && input.playerX > 3.15
     && input.playerZ < -7 && input.playerZ > -13.2
     && input.time - input.lastMajorEventAt >= cooldown;

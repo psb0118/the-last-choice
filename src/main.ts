@@ -380,7 +380,7 @@ function renderNotebook() {
 function toggleNotebook() {
   if (!gameActive || paused || inspecting || choosing || !['none', 'notebook'].includes(modal.getActive())) return;
   notebookOpen = modal.getActive() !== 'notebook';
-  if (notebookOpen) { renderNotebook(); openPanel(ui.notebook); audio.playWhisperCue(Math.random() < .5 ? -0.88 : 0.88); document.exitPointerLock(); }
+  if (notebookOpen) { renderNotebook(); openPanel(ui.notebook); document.exitPointerLock(); }
   else { closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); }
 }
 function animateDrawer() {
@@ -1155,7 +1155,7 @@ function tick(time: number) {
     corridorFalseDoor.visible = false;
   }
 
-  if (canStartArchivePresenceEvent({ panelOpen, day: state.day, archiveEventDay, playerX: camera.position.x, playerZ: camera.position.z, time, lastMajorEventAt })) {
+  if (canStartArchivePresenceEvent({ panelOpen, day: state.day, archiveEventDay, archiveEvidenceKnown: state.inspected.includes('archive-recorder'), playerX: camera.position.x, playerZ: camera.position.z, time, lastMajorEventAt })) {
     archiveEventDay = state.day;
     lastMajorEventAt = time;
     archivePresence.visible = true;
