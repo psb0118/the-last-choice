@@ -23,8 +23,11 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run build
+      - run: node tests/browser-persistence.spec.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
