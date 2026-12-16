@@ -138,7 +138,7 @@ test('room lighting keeps the flashlight dominant with a restrained ambient fill
  const { readFile } = await import('node:fs/promises');
  const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
  const environment = await readFile(new URL('../src/environment.ts', import.meta.url), 'utf8');
- assert.match(source, /new THREE\.HemisphereLight\([^;]+\.22\)/);
+ assert.match(source, /new THREE\.HemisphereLight\([^;]+\.3\)/);
  assert.match(source, /const roomFillLight = new THREE\.PointLight\(0xc3c9d2, 0\.08, 4\.5, 2\)/);
  assert.match(source, /roomFillLight\.intensity = 0\.08/);
  assert.match(environment, /ceilingLampIntensity: lerp\(normalCeilingIntensity, 1\.35, panelBlend\)/);
