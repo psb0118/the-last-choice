@@ -161,6 +161,42 @@ try {
   assert.equal(saved.inspectionCounts.mirror, 1);
   assert.deepEqual(errors, [], 'Browser runtime errors occurred during real inspection/sleep flow');
 
+  // Resume an unfinished DAY 10 conversation after a real browser reload.
+  const finalSave = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+  finalSave.day = 10;
+  finalSave.choice = 'help';
+  finalSave.storyStep = 1;
+  finalSave.storyChoices = ['truth'];
+  finalSave.storyDialogueHistory = ['0:truth'];
+  finalSave.ending = null;
+  finalSave.completedRunRecorded = false;
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: saveKey, value: finalSave });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('#start').click();
+  await page.locator('#story-eyebrow').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#story-eyebrow').textContent(), /DAY 10 · 2\/3/);
+
+  // Make the next dialogue choice through the actual story UI, then reload mid-conversation.
+  await page.locator('#story-options button').first().click();
+  await page.waitForFunction(() => document.querySelector('#story-eyebrow')?.textContent?.includes('DAY 10 · 3/3'), null, { timeout: 5000 });
+  saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+  assert.equal(saved.storyStep, 2);
+  assert.deepEqual(saved.storyDialogueHistory, ['0:truth', '1:truth']);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('#start').click();
+  await page.locator('#story-eyebrow').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#story-eyebrow').textContent(), /DAY 10 · 3\/3/);
+
+  // Finish the conversation and ensure a completed ending starts a fresh run on the next launch.
+  await page.locator('#story-options button').last().click();
+  await page.waitForFunction(() => document.querySelector('#story-eyebrow')?.textContent?.startsWith('ENDING ·'), null, { timeout: 5000 });
+  saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+  assert.equal(saved.ending, 'stay');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('#start').click();
+  await page.locator('#sleep-title').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#sleep-title').textContent(), /DAY 01/);
+
   // Production output must not expose the E2E-only bridge.
   const productionPage = await browser.newPage();
   await productionPage.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
