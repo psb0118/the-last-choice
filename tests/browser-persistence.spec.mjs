@@ -52,7 +52,8 @@ try {
   assert.equal(await page.evaluate(() => Boolean(window.__THE_LAST_CHOICE_TEST__)), true, 'E2E telemetry bridge was not installed');
   const canvas = page.locator('#game canvas');
   await canvas.click();
-  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });\n  const initialPlayer = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+  const initialPlayer = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
 
   // Navigate through the open central aisle with real WASD + sprint input,
   // then approach the clock from its unobstructed front side.
