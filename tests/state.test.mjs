@@ -1,0 +1,126 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SAVE_KEY,
+  COMPLETED_RUNS_KEY,
+  ENDING_HISTORY_KEY,
+  createInitialState,
+  loadState,
+  saveState,
+  getCompletedRuns,
+  recordCompletedRun,
+  getEndingHistory,
+  recordEndingHistory
+} from '../src/state.ts';
+
+function createStorage() {
+  const values = new Map();
+  return {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); },
+    clear() { values.clear(); }
+  };
+}
+
+beforeEach(() => {
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: createStorage()
+  });
+});
+
+test('save and load preserve investigation, daily progress, choices and NPC memory', () => {
+  const state = createInitialState();
+  state.inspected = ['photo', 'clock', 'mirror'];
+  state.inspectionCounts = { photo: 3, clock: 1, mirror: 2 };
+  state.day = 4;
+  state.dayInspected = ['drawer-paper'];
+  state.dailyChoices = ['1:trust', '2:doubt', '3:trust', '4:doubt'];
+  state.trust = 4;
+  state.doubt = 2;
+  state.storyStep = 2;
+  state.storyChoices = ['truth'];
+  state.storyDialogueHistory = ['0:truth', '1:trust'];
+  state.roomReturnCount = 2;
+  state.morningBriefed = true;
+
+  saveState(state);
+  assert.deepEqual(loadState(), state);
+});
+
+test('older valid v4 saves without optional memory fields remain loadable', () => {
+  const state = createInitialState();
+  delete state.inspectionCounts;
+  delete state.storyDialogueHistory;
+  delete state.roomReturnCount;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+
+  const loaded = loadState();
+  assert.equal(loaded.version, 4);
+  assert.deepEqual(loaded.inspected, []);
+  assert.equal(loaded.inspectionCounts, undefined);
+  assert.equal(loaded.storyDialogueHistory, undefined);
+  assert.equal(loaded.roomReturnCount, undefined);
+});
+
+test('malformed JSON and invalid save shapes safely fall back to a fresh state', () => {
+  localStorage.setItem(SAVE_KEY, '{not valid json');
+  assert.deepEqual(loadState(), createInitialState());
+
+  const invalid = createInitialState();
+  invalid.day = 99;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(invalid));
+  assert.deepEqual(loadState(), createInitialState());
+});
+
+test('completed run count increments once and is retained in the saved state', () => {
+  const state = createInitialState();
+  assert.equal(getCompletedRuns(), 0);
+  assert.equal(recordCompletedRun(state), 0);
+
+  state.ending = 'truth';
+  assert.equal(recordCompletedRun(state), 1);
+  assert.equal(state.completedRunRecorded, true);
+  assert.equal(getCompletedRuns(), 1);
+  assert.equal(loadState().completedRunRecorded, true);
+
+  assert.equal(recordCompletedRun(state), 1);
+  assert.equal(getCompletedRuns(), 1);
+  assert.equal(localStorage.getItem(COMPLETED_RUNS_KEY), '1');
+});
+
+test('ending history persists independently from the current run save', () => {
+  const state = createInitialState();
+  state.ending = 'escape';
+  state.choice = 'help';
+  state.day = 10;
+  state.inspected = ['photo', 'clock', 'note', 'mirror', 'maintenance-log'];
+  state.inspectionCounts = { photo: 3, clock: 1, note: 1, mirror: 2 };
+
+  const history = recordEndingHistory(state);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].ending, 'escape');
+  assert.equal(history[0].run, 1);
+  assert.equal(history[0].firstInspected, 'photo');
+  assert.equal(history[0].mostInspected, 'photo');
+  assert.deepEqual(history[0].uninspectedOptional, ['maintenance-breaker']);
+  assert.deepEqual(getEndingHistory(), history);
+
+  saveState(createInitialState());
+  assert.deepEqual(getEndingHistory(), history);
+  assert.equal(loadState().ending, null);
+  assert.equal(localStorage.getItem(ENDING_HISTORY_KEY) !== null, true);
+});
+
+test('ending history ignores malformed records instead of exposing invalid entries', () => {
+  localStorage.setItem(ENDING_HISTORY_KEY, JSON.stringify([
+    { ending: 'truth', run: 1, day: 10, clues: 8, trust: 2, doubt: 0, timestamp: 123 },
+    { ending: 'unknown', run: 2, day: 10, clues: 8, trust: 2, doubt: 0, timestamp: 124 },
+    { ending: 'stay', run: 'three', day: 10, clues: 8, trust: 2, doubt: 0, timestamp: 125 }
+  ]));
+
+  const history = getEndingHistory();
+  assert.equal(history.length, 1);
+  assert.equal(history[0].ending, 'truth');
+});
