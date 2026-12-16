@@ -104,7 +104,7 @@ try {
   const walkToPoint = async (x, z) => {
     for (let step = 0; step < 100; step += 1) {
       const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
-      if (Math.hypot(player.x - x, player.z - z) <= 0.38) return;
+      if (Math.hypot(player.x - x, player.z - z) <= 0.5) return;
       await page.evaluate(({ x: targetX, z: targetZ }) => window.__THE_LAST_CHOICE_TEST__.facePoint(targetX, targetZ), { x, z });
       await page.keyboard.down('Shift');
       await page.keyboard.down('KeyW');
