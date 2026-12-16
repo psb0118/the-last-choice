@@ -6,7 +6,7 @@ test('start screen explains the ten-day campaign, controls, platform, and local 
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   assert.match(ui, /열흘 동안 방과 복도/);
   assert.match(ui, /여덟 가지 핵심 흔적/);
-  assert.match(ui, /N 수첩/);
+  assert.match(ui, /N 진행도/);
   assert.match(ui, /모바일 조작은 지원하지 않습니다/);
   assert.match(ui, /현재 브라우저에 저장됩니다/);
 });

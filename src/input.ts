@@ -45,7 +45,11 @@ export function applyMouseLook(
   rotation.x = Math.max(-pitchLimit, Math.min(pitchLimit, rotation.x - dy * sensitivity));
 }
 
-export function canToggleNotebook(gameActive: boolean, locked: boolean, activeModal: string): boolean {\n  return gameActive && (locked || activeModal === 'notebook');\n}\n\nexport function shouldPauseAfterPointerUnlock(
+export function canToggleNotebook(gameActive: boolean, locked: boolean, activeModal: string): boolean {
+  return gameActive && (locked || activeModal === 'notebook');
+}
+
+export function shouldPauseAfterPointerUnlock(
   gameActive: boolean,
   paused: boolean,
   hasBlockingPanelOpen: boolean

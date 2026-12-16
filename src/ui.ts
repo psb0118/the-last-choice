@@ -25,7 +25,7 @@ export function mountGameUI(app: HTMLElement, debugMarkup: string): void {
       <p class="eyebrow">A PSYCHOLOGICAL HORROR EXPERIENCE</p>
       <h1>THE LAST<br><em>CHOICE</em></h1>
       <p class="intro-copy">모든 선택에는 흔적이 남는다.</p>
-      <p class="intro-details">열흘 동안 방과 복도, 기록실을 조사하고 매일 임무를 완료해.</p>
+      <p class="intro-details">열흘 동안 방과 복도, 기록실을 조사해. 매일 임무를 완료하고 마지막 날엔 여덟 가지 핵심 흔적을 모아.</p>
       <button id="start">게임 시작</button>
       <p class="controls">WASD 이동 <span>·</span> 마우스 시점 <span>·</span> E 조사 <span>·</span> N 진행도 <span>·</span> ESC 일시정지</p>
       <p class="platform-note">키보드와 마우스가 필요한 PC 브라우저 게임입니다. 모바일 조작은 지원하지 않습니다. 진행 상황은 현재 브라우저에 저장됩니다.</p>

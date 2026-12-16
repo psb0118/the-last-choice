@@ -45,6 +45,7 @@ test('room collision layout leaves a continuous route from bedroom to archive', 
   for (const [x, z] of [[0, 0], [0, -3], [0, -5], [0, -8], [0, -10], [1.5, -10], [2.4, -10], [4, -10], [6, -10]]) {
     assert.equal(collision.canOccupy(x, z), true, `expected open route at ${x}, ${z}`);
   }
-  assert.equal(collision.canOccupy(2.45, -8.25), false, 'archive entrance cabinet must block player movement');\n  assert.equal(collision.canOccupy(3.95, 0), false, 'right bedroom wall remains solid');
+  assert.equal(collision.canOccupy(2.45, -8.25), false, 'archive entrance cabinet must block player movement');
+  assert.equal(collision.canOccupy(3.95, 0), false, 'right bedroom wall remains solid');
   assert.equal(collision.canOccupy(1.2, -4), false, 'bedroom rear wall remains solid outside the doorway');
 });
