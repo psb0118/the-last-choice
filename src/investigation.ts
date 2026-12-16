@@ -17,3 +17,9 @@ export function getMirrorEvidenceCopy(inspectedIds: readonly string[]): string |
   if (!inspectedIds.includes('archive-recorder')) return null;
   return '거울 아래쪽에 희미한 손자국이 남아 있다. 녹음기에서 들렸던 숨소리와 같은 간격으로 자국이 이어져 있다. 녹음은 기록실에서 끝났는데, 흔적은 왜 이 방에 남아 있을까.';
 }
+
+
+/** The mirror's delayed visitor is only meaningful after the recorder has been found. */
+export function canTriggerMirrorVisitor(inspectedIds: readonly string[]): boolean {
+  return inspectedIds.includes('archive-recorder');
+}

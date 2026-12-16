@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_CLUE_IDS, getCoreClueCount, isFirstCoreClueInspection } from '../src/investigation.ts';
+import { CORE_CLUE_IDS, getCoreClueCount, isFirstCoreClueInspection, canTriggerMirrorVisitor } from '../src/investigation.ts';
 
 test('first core clue is detected only before any core clue in this run', () => {
   assert.equal(isFirstCoreClueInspection('photo', []), true);
@@ -27,4 +27,12 @@ test('mirror description connects to recorder evidence only after it has been di
   assert.match(linked, /이 방에 남아 있을까/);
   const main = await (await import('node:fs/promises')).readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /target\.id === 'mirror' \? getMirrorEvidenceCopy\(state\.inspected\)/);
+});
+
+
+test('mirror visitor is gated by recorder discovery, not by mirror inspection alone', () => {
+  assert.equal(canTriggerMirrorVisitor([]), false);
+  assert.equal(canTriggerMirrorVisitor(['mirror']), false);
+  assert.equal(canTriggerMirrorVisitor(['archive-recorder']), true);
+  assert.equal(canTriggerMirrorVisitor(['mirror', 'archive-recorder']), true);
 });

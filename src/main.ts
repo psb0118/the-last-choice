@@ -21,7 +21,7 @@ import { createNpcController } from './npc.ts';
 import { registerGameInput } from './input.ts';
 import { getInteractionRoute, isCorrectPuzzleCode } from './interaction.ts';
 import { applyMorningChoice, getMorningChoice, hasMorningChoice } from './morning.ts';
-import { getCoreClueCount, isFirstCoreClueInspection, getMirrorEvidenceCopy } from './investigation.ts';
+import { getCoreClueCount, isFirstCoreClueInspection, getMirrorEvidenceCopy, canTriggerMirrorVisitor } from './investigation.ts';
 import { getSleepGate, getAdvancedDayState } from './sleep.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -432,7 +432,7 @@ function inspect(target: typeof interactables[number]) {
   save();
   updateCampaignHud();
   if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;
-  if (target.id === 'mirror') { mirrorRevealPending = true; mirrorSilhouette.visible = false; }
+  if (target.id === 'mirror') { mirrorRevealPending = canTriggerMirrorVisitor(state.inspected); mirrorSilhouette.visible = false; }
   const foundCount = getCoreClueCount(state.inspected, ['photo','clock','note','mirror','boarded-window']);
   if (foundCount >= 2 && environmentStage < 1) environmentStage = 1;
   if (foundCount >= 4 && environmentStage < 2) environmentStage = 2;
