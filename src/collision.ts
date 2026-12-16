@@ -11,12 +11,26 @@ export function createCollisionSystem(
   const safeRadius = Number.isFinite(radius) ? Math.max(0, radius) : 0.28;
   const radiusSquared = safeRadius * safeRadius;
 
+  const footprintOffsets = bounds.walkableRegions
+    ? Array.from({ length: 8 }, (_, index) => {
+        const angle = (Math.PI * 2 * index) / 8;
+        return [Math.cos(angle) * safeRadius, Math.sin(angle) * safeRadius] as const;
+      })
+    : [];
+
   function canOccupy(x: number, z: number): boolean {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false;
-    if (bounds.walkableRegions && !bounds.walkableRegions.some(region =>
-      x >= region.minX && x <= region.maxX && z >= region.minZ && z <= region.maxZ
-    )) return false;
+    if (bounds.walkableRegions && !footprintOffsets.every(([offsetX, offsetZ]) => {
+      const footprintX = x + offsetX;
+      const footprintZ = z + offsetZ;
+      return footprintX >= bounds.minX && footprintX <= bounds.maxX &&
+        footprintZ >= bounds.minZ && footprintZ <= bounds.maxZ &&
+        bounds.walkableRegions!.some(region =>
+          footprintX >= region.minX && footprintX <= region.maxX &&
+          footprintZ >= region.minZ && footprintZ <= region.maxZ
+        );
+    })) return false;
 
     return !colliders.some(box => {
       // Find the closest point on the box in the horizontal plane. This models
