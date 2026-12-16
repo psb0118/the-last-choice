@@ -30,25 +30,83 @@ export const createInitialState = (): StoryState => ({
   storyStep: 0, storyChoices: [], storyDialogueHistory: [], truth: false, ending: null,
   day: 1, dayInspected: [], dailyChoices: [], trust: 0, doubt: 0, morningBriefed: false, roomReturnCount: 0
 });
-function isValidState(value: unknown): value is StoryState {
-  if (!value || typeof value !== 'object') return false;
-  const v = value as Record<string, unknown>;
-  return v.version === 4
-    && (v.choice === null || v.choice === 'help' || v.choice === 'leave')
-    && Array.isArray(v.inspected) && v.inspected.every(item => typeof item === 'string')
-    && typeof v.completedRunRecorded === 'boolean'
-    && Number.isInteger(v.storyStep) && Number(v.storyStep) >= 0 && Number(v.storyStep) <= 4
-    && Array.isArray(v.storyChoices) && v.storyChoices.every(item => item === 'truth' || item === 'hide')
-    && (v.storyDialogueHistory === undefined || (Array.isArray(v.storyDialogueHistory) && v.storyDialogueHistory.every(item => typeof item === 'string' && /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo|confront-maintenance)$/.test(item))))
-    && (v.inspectionCounts === undefined || (!!v.inspectionCounts && typeof v.inspectionCounts === 'object' && !Array.isArray(v.inspectionCounts) && Object.entries(v.inspectionCounts as Record<string, unknown>).every(([key,count]) => key.length > 0 && Number.isInteger(count) && Number(count) >= 0 && Number(count) <= 100)))
-    && (v.roomReturnCount === undefined || (Number.isInteger(v.roomReturnCount) && Number(v.roomReturnCount) >= 0 && Number(v.roomReturnCount) <= 8))
-    && typeof v.truth === 'boolean'
-    && (v.ending === null || v.ending === 'truth' || v.ending === 'escape' || v.ending === 'stay')
-    && Number.isInteger(v.day) && Number(v.day) >= 1 && Number(v.day) <= 10
-    && Array.isArray(v.dayInspected) && v.dayInspected.every(item => typeof item === 'string')
-    && Array.isArray(v.dailyChoices) && v.dailyChoices.every(item => typeof item === 'string')
-    && Number.isFinite(v.trust) && Number.isFinite(v.doubt)
-    && typeof v.morningBriefed === 'boolean';
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === 'string' && item.length <= 160)
+    .slice(0, 200);
+}
+
+/**
+ * Recover valid fields independently. A damaged counter should not erase a
+ * player's otherwise healthy campaign progress.
+ */
+function normalizeState(value: unknown): StoryState {
+  if (!isRecord(value) || value.version !== 4) return createInitialState();
+
+  const initial = createInitialState();
+  const choice: StoryChoice = value.choice === 'help' || value.choice === 'leave'
+    ? value.choice
+    : null;
+  const ending: StoryEnding = value.ending === 'truth' || value.ending === 'escape' || value.ending === 'stay'
+    ? value.ending
+    : null;
+  const storyChoices = Array.isArray(value.storyChoices)
+    ? value.storyChoices.filter((item): item is StoryDecision => item === 'truth' || item === 'hide').slice(0, 4)
+    : [];
+  const dialogueHistory = Array.isArray(value.storyDialogueHistory)
+    ? value.storyDialogueHistory.filter((item): item is string =>
+        typeof item === 'string'
+        && /^(0|1|2):(truth|trust|doubt|truth-final|stay|claim-files|claim-first-photo|confront-maintenance)$/.test(item)
+      ).slice(0, 4)
+    : undefined;
+
+  let inspectionCounts: Record<string, number> | undefined;
+  if (value.inspectionCounts !== undefined) {
+    inspectionCounts = {};
+    if (isRecord(value.inspectionCounts)) {
+      for (const [key, count] of Object.entries(value.inspectionCounts)) {
+        if (key.length > 0 && key.length <= 160 && Number.isSafeInteger(count)
+          && Number(count) >= 0 && Number(count) <= 100) {
+          inspectionCounts[key] = Number(count);
+        }
+      }
+    }
+  }
+
+  const roomReturnCount = value.roomReturnCount === undefined
+    ? undefined
+    : Number.isInteger(value.roomReturnCount) && Number(value.roomReturnCount) >= 0 && Number(value.roomReturnCount) <= 8
+      ? Number(value.roomReturnCount)
+      : 0;
+
+  return {
+    ...initial,
+    choice,
+    inspected: normalizeStringArray(value.inspected),
+    completedRunRecorded: typeof value.completedRunRecorded === 'boolean' ? value.completedRunRecorded : false,
+    storyStep: Number.isInteger(value.storyStep) && Number(value.storyStep) >= 0 && Number(value.storyStep) <= 4
+      ? Number(value.storyStep)
+      : 0,
+    storyChoices,
+    ...(value.storyDialogueHistory === undefined ? {} : { storyDialogueHistory: dialogueHistory ?? [] }),
+    ...(inspectionCounts === undefined ? {} : { inspectionCounts }),
+    ...(roomReturnCount === undefined ? {} : { roomReturnCount }),
+    truth: typeof value.truth === 'boolean' ? value.truth : false,
+    ending,
+    day: Number.isInteger(value.day) && Number(value.day) >= 1 && Number(value.day) <= 10
+      ? Number(value.day)
+      : 1,
+    dayInspected: normalizeStringArray(value.dayInspected),
+    dailyChoices: normalizeStringArray(value.dailyChoices),
+    trust: typeof value.trust === 'number' && Number.isFinite(value.trust) ? value.trust : 0,
+    doubt: typeof value.doubt === 'number' && Number.isFinite(value.doubt) ? value.doubt : 0,
+    morningBriefed: typeof value.morningBriefed === 'boolean' ? value.morningBriefed : false
+  };
 }
 export function shouldResumeFinalConversation(state: StoryState): boolean {
   return state.day === 10 && state.choice !== null && state.ending === null;
@@ -59,7 +117,7 @@ export function loadState(): StoryState {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createInitialState();
     const parsed: unknown = JSON.parse(raw);
-    return isValidState(parsed) ? parsed : createInitialState();
+    return normalizeState(parsed);
   } catch { return createInitialState(); }
 }
 export function saveState(state: StoryState): boolean {
