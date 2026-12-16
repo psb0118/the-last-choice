@@ -29,7 +29,8 @@ test('first core clue causes an immediate physical corridor shadow event', async
   assert.match(main, /nextOmenAt = performance\.now\(\) \+ getAmbientOmenDelay\(Math\.random\(\)\)/);
   assert.match(main, /isFirstCoreInspection/);
   assert.match(main, /firstInspectionOmenPending = true/);
-  assert.match(main, /corridorShadow\.position\.set\(-0\.35, 0, -8\.8\)/);
+  assert.match(main, /getCorridorShadowAppearance\(\{/);
+  assert.match(main, /x: -0\.35, z: -8\.8, rotationY: 0\.18/);
   assert.match(main, /firstInspectionOmenTriggered = true/);
   assert.match(main, /corridorShadow\.visible = true/);
 });
