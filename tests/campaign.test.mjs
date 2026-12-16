@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createRoom } from '../src/room.ts';
 import { createCollisionSystem } from '../src/collision.ts';
 import { findInteractableAncestor } from '../src/targeting.ts';
+import { getInteractionRoute, isCorrectPuzzleCode } from '../src/interaction.ts';
 import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
 import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getMemoryRoomTraces, getUnobservedPropDriftProgress } from '../src/campaign.ts';
