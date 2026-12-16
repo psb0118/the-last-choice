@@ -124,3 +124,32 @@ test('ending history ignores malformed records instead of exposing invalid entri
   assert.equal(history.length, 1);
   assert.equal(history[0].ending, 'truth');
 });
+
+
+test('saveState reports blocked or full browser storage instead of silently claiming success', () => {
+  const state = createInitialState();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem() { return null; },
+      setItem() { throw new Error('QuotaExceededError'); }
+    }
+  });
+  assert.equal(saveState(state), false);
+});
+
+test('loadState safely handles browser storage access being blocked', () => {
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() { throw new Error('SecurityError'); }
+  });
+  assert.deepEqual(loadState(), createInitialState());
+});
+
+test('game save wrapper informs the player when persistence fails', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /const saved = saveState\(state\)/);
+  assert.match(main, /저장 실패/);
+  assert.match(main, /storageWarningShown/);
+});

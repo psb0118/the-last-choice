@@ -200,7 +200,16 @@ function applyRoomVisualState() {
   if (drawer && drawerOpen && !drawerAnimating) drawer.position.z = 0.66;
 }
 
-function save() { saveState(state); }
+let storageWarningShown = false;
+function save() {
+  const saved = saveState(state);
+  if (!saved && !storageWarningShown) {
+    storageWarningShown = true;
+    showMessage('저장 실패 · 브라우저 저장 공간을 사용할 수 없어 진행 상황이 보존되지 않을 수 있다.');
+  } else if (saved) {
+    storageWarningShown = false;
+  }
+}
 function updateCampaignHud() {
   const progress=getMissionProgress(state.day,state.dayInspected);
   ui.dayHud.textContent='DAY '+String(state.day).padStart(2,'0')+' / 10';

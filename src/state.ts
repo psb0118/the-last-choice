@@ -58,8 +58,13 @@ export function loadState(): StoryState {
     return isValidState(parsed) ? parsed : createInitialState();
   } catch { return createInitialState(); }
 }
-export function saveState(state: StoryState): void {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* Storage is optional. */ }
+export function saveState(state: StoryState): boolean {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
 }
 export function getCompletedRuns(): number {
   try {
