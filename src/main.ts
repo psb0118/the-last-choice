@@ -525,7 +525,7 @@ function attemptSleep() {
     return;
   }
   ui.sleepTitle.textContent=`DAY ${state.day} 완료`;
-  ui.sleepCopy.textContent=getDayAtmosphere(state.day).sleepLine + '\n\n하루의 선택은 사라지지 않는다.';
+  ui.sleepCopy.textContent='임무 완료. 잠들면 다음 날이 시작된다.';
   ui.sleepAction.textContent='잠들기';
   ui.sleepAction.disabled=false;
   ui.sleepAction.onclick=()=>{
