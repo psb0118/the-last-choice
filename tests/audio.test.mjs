@@ -65,3 +65,21 @@ test('distant footsteps pan from a world position relative to the player camera'
   assert.ok(Math.abs(turned) < 0.001);
   assert.equal(getDistantFootstepPan(0, 0, 0, Infinity, 2), 0);
 });
+
+test('panel audio policy mutes only the intended narrative and mirror panels', async () => {
+  const { getPanelAudioPolicy } = await import('../src/audio.ts');
+  assert.deepEqual(getPanelAudioPolicy('story'), { muteEffects: true, muteAmbient: true });
+  assert.deepEqual(getPanelAudioPolicy('dialogue'), { muteEffects: true, muteAmbient: true });
+  assert.deepEqual(getPanelAudioPolicy('choice'), { muteEffects: true, muteAmbient: true });
+  assert.deepEqual(getPanelAudioPolicy('inspect', true), { muteEffects: false, muteAmbient: true });
+  for (const panel of ['intro', 'inspect', 'puzzle', 'sleep', 'notebook', 'pause', 'settings', 'none']) {
+    assert.deepEqual(getPanelAudioPolicy(panel), { muteEffects: false, muteAmbient: false });
+  }
+});
+
+test('mirror-only muting never disables sound effects', async () => {
+  const { getPanelAudioPolicy } = await import('../src/audio.ts');
+  const policy = getPanelAudioPolicy('inspect', true);
+  assert.equal(policy.muteEffects, false);
+  assert.equal(policy.muteAmbient, true);
+});

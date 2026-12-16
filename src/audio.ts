@@ -302,3 +302,13 @@ export function createGameAudio() {
     getAmbientEnabled: () => ambientEnabled
   };
 }
+
+export type AudioPanel = 'intro' | 'inspect' | 'puzzle' | 'sleep' | 'dialogue' | 'notebook' | 'choice' | 'pause' | 'settings' | 'story' | 'none';
+
+export function getPanelAudioPolicy(active: AudioPanel, inspectingMirror = false): { muteEffects: boolean; muteAmbient: boolean } {
+  const muteEffects = active === 'dialogue' || active === 'choice' || active === 'story';
+  return {
+    muteEffects,
+    muteAmbient: muteEffects || (active === 'inspect' && inspectingMirror)
+  };
+}

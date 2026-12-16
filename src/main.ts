@@ -4,7 +4,7 @@ import { loadState, saveState, getCompletedRuns, recordCompletedRun, createIniti
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
 import { applyRoomState } from './room-state.ts';
-import { createGameAudio, getDistantFootstepDelay, getDistantFootstepPan } from './audio';
+import { getPanelAudioPolicy, createGameAudio, getDistantFootstepDelay, getDistantFootstepPan } from './audio';
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
@@ -271,11 +271,10 @@ function modalName(panel: HTMLElement): Exclude<ActiveModal, 'none'> {
 }
 function syncPanelAudio() {
   const active = modal.getActive();
-  const muteAll = active === 'dialogue' || active === 'choice' || active === 'story';
-  const muteAmbient = muteAll || (active === 'inspect' && currentTarget?.id === 'mirror');
-  if (muteAll || muteAmbient) {
+  const audioPolicy = getPanelAudioPolicy(active, active === 'inspect' && currentTarget?.id === 'mirror');
+  if (audioPolicy.muteEffects || audioPolicy.muteAmbient) {
     if (!panelAudioSnapshot) panelAudioSnapshot = { enabled: audio.getEnabled(), ambientEnabled: audio.getAmbientEnabled() };
-    if (muteAll) audio.setEnabled(false);
+    if (audioPolicy.muteEffects) audio.setEnabled(false);
     audio.setAmbientEnabled(false);
     return;
   }
