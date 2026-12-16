@@ -1,3 +1,41 @@
+export interface CorridorShadowAppearanceInput {
+  x: number;
+  z: number;
+  rotationY: number;
+  headRotationY?: number;
+  armSpread?: number;
+  headTarget?: number;
+  durationMs: number;
+  scale?: number;
+}
+
+export interface CorridorShadowAppearance {
+  x: number;
+  z: number;
+  rotationY: number;
+  headRotationY: number;
+  armSpread: number;
+  headTarget: number;
+  durationMs: number;
+  scale: number;
+}
+
+/** Normalizes one non-chasing corridor appearance before the scene applies it. */
+export function getCorridorShadowAppearance(input: CorridorShadowAppearanceInput): CorridorShadowAppearance {
+  const finite = (value: number | undefined, fallback: number) =>
+    Number.isFinite(value) ? value as number : fallback;
+  return {
+    x: finite(input.x, 0),
+    z: finite(input.z, -8.8),
+    rotationY: finite(input.rotationY, 0),
+    headRotationY: finite(input.headRotationY, 0),
+    armSpread: finite(input.armSpread, 0),
+    headTarget: finite(input.headTarget, 0),
+    durationMs: Math.max(0, finite(input.durationMs, 0)),
+    scale: Math.max(0.1, Math.min(2, finite(input.scale, 0.92)))
+  };
+}
+
 export interface CorridorShadowFrameInput {
   time: number;
   reactionUntil: number;

@@ -13,7 +13,7 @@ import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspe
 import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
 import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
 import { getMirrorEventFrame } from './mirror-event.ts';
-import { getCorridorShadowFrame } from './corridor-shadow.ts';
+import { getCorridorShadowFrame, getCorridorShadowAppearance } from './corridor-shadow.ts';
 import { getEnvironmentFrameState } from './environment.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcDialogueBranch, getNpcConsistencyMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
@@ -295,11 +295,19 @@ function closePanel(panel: HTMLElement) {
   if (target === 'inspect' && firstInspectionOmenPending && !firstInspectionOmenTriggered) {
     firstInspectionOmenPending = false;
     firstInspectionOmenTriggered = true;
-    corridorShadow.position.set(-0.35, 0, -8.8);
-    corridorShadow.rotation.y = 0.18;
-    corridorShadowHead.rotation.y = -0.25;
+    const now = performance.now();
+    const appearance = getCorridorShadowAppearance({
+      x: -0.35, z: -8.8, rotationY: 0.18, headRotationY: -0.25, durationMs: 1450, scale: 0.92
+    });
+    corridorShadow.position.set(appearance.x, 0, appearance.z);
+    corridorShadow.rotation.y = appearance.rotationY;
+    corridorShadowHead.rotation.y = appearance.headRotationY;
+    corridorShadowArms.rotation.z = appearance.armSpread;
+    corridorHeadTarget = appearance.headTarget;
+    corridorShadow.scale.setScalar(appearance.scale);
     corridorShadow.visible = true;
-    corridorReactionUntil = performance.now() + 1450;
+    corridorReactionUntil = now + appearance.durationMs;
+    lastMajorEventAt = now;
     audio.playDoorCreak(-0.6);
     audio.playTone(66, 0.42, -0.68, 'sine');
   }
@@ -1039,14 +1047,19 @@ function tick(time: number) {
     if (reaction) {
       corridorReactionDay = state.day;
       lastMajorEventAt = time;
-      corridorShadow.position.set(reaction.x, 0, reaction.z);
-      corridorShadow.rotation.y = reaction.rotationY;
-      corridorShadowHead.rotation.y = 0;
-      corridorShadowArms.rotation.z = reaction.armSpread;
-      corridorHeadTarget = reaction.headTurn;
-      corridorShadow.scale.setScalar(0.92);
+      const appearance = getCorridorShadowAppearance({
+        x: reaction.x, z: reaction.z, rotationY: reaction.rotationY,
+        armSpread: reaction.armSpread, headTarget: reaction.headTurn,
+        durationMs: reaction.durationMs, scale: 0.92
+      });
+      corridorShadow.position.set(appearance.x, 0, appearance.z);
+      corridorShadow.rotation.y = appearance.rotationY;
+      corridorShadowHead.rotation.y = appearance.headRotationY;
+      corridorShadowArms.rotation.z = appearance.armSpread;
+      corridorHeadTarget = appearance.headTarget;
+      corridorShadow.scale.setScalar(appearance.scale);
       corridorShadow.visible = true;
-      corridorReactionUntil = time + reaction.durationMs;
+      corridorReactionUntil = time + appearance.durationMs;
       audio.playTone(64 + Math.min(18, state.day * 1.5), .42, .55, 'sine');
     }
   }

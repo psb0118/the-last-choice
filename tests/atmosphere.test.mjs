@@ -195,3 +195,35 @@ test('distant footsteps shift away when the player looks toward the last sound a
   assert.match(main, /audio\.playDistantFootsteps\(startPan, endPan\)/);
   assert.match(audio, /panner\.pan\.linearRampToValueAtTime\(Math\.max\(-0\.9, Math\.min\(0\.9, endPan\)\), now \+ 0\.36\)/);
 });
+
+
+test('corridor appearance plans normalize first-clue and daily-reaction poses consistently', async () => {
+  const { getCorridorShadowAppearance } = await import('../src/corridor-shadow.ts');
+  const firstClue = getCorridorShadowAppearance({
+    x: -0.35, z: -8.8, rotationY: 0.18, headRotationY: -0.25, durationMs: 1450, scale: 0.92
+  });
+  assert.deepEqual(firstClue, {
+    x: -0.35, z: -8.8, rotationY: 0.18, headRotationY: -0.25,
+    armSpread: 0, headTarget: 0, durationMs: 1450, scale: 0.92
+  });
+  const daily = getCorridorShadowAppearance({
+    x: 1.2, z: -9.4, rotationY: 0.4, armSpread: 0.14, headTarget: -0.36, durationMs: 1700, scale: 0.92
+  });
+  assert.equal(daily.armSpread, 0.14);
+  assert.equal(daily.headTarget, -0.36);
+  assert.equal(daily.headRotationY, 0);
+  assert.equal(getCorridorShadowAppearance({
+    x: NaN, z: Infinity, rotationY: 0, durationMs: -20, scale: 8
+  }).durationMs, 0);
+  assert.equal(getCorridorShadowAppearance({
+    x: NaN, z: Infinity, rotationY: 0, durationMs: -20, scale: 8
+  }).scale, 2);
+});
+
+test('first-clue corridor appearance participates in the shared major-event cooldown', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const block = main.slice(main.indexOf("if (target === 'inspect' && firstInspectionOmenPending"), main.indexOf('\n  }', main.indexOf("if (target === 'inspect' && firstInspectionOmenPending")));
+  assert.match(block, /lastMajorEventAt = now/);
+  assert.match(block, /getCorridorShadowAppearance\(/);
+  assert.match(block, /corridorReactionUntil = now \+ appearance\.durationMs/);
+});
