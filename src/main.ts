@@ -55,7 +55,7 @@ const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 80
 camera.position.set(0, 1.65, 3.35);
 camera.rotation.order = 'YXZ';
 // A soft, shadow-free inspection light follows the camera so nearby objects remain readable.
-const playerLight = new THREE.SpotLight(0xffdfb5, 14, 9, 0.52, 0.78, 1.0);
+const playerLight = new THREE.SpotLight(0xffdfb5, 16, 9, 0.52, 0.78, 1.0);
 playerLight.position.set(0, 0, 0);
 playerLight.target.position.set(0, 0, -1);
 camera.add(playerLight, playerLight.target);
@@ -70,10 +70,10 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = gameSettings.quality === 'balanced';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.9;
+renderer.toneMappingExposure = 1.05;
 $('#game').prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 0.22));
+scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 0.3));
 const moon = new THREE.DirectionalLight(0x899bbd, 0.12);
 moon.castShadow = gameSettings.quality === 'balanced';
 moon.position.set(-4, 7, 3);
@@ -83,10 +83,10 @@ moon.shadow.camera.top = 18; moon.shadow.camera.bottom = -18;
 moon.shadow.camera.near = 0.5; moon.shadow.camera.far = 38;
 moon.shadow.bias = -0.00025; moon.shadow.normalBias = 0.025;
 scene.add(moon);
-const lamp = new THREE.PointLight(0xffc184, 3.6, 7, 1.7);
+const lamp = new THREE.PointLight(0xffc184, 4.2, 7, 1.7);
 lamp.position.set(-2.5, 2.45, -1.1); scene.add(lamp);
 // Minimal fill preserves object silhouettes without flattening the flashlight contrast.
-const roomFillLight = new THREE.PointLight(0xc3c9d2, 0.08, 4.5, 2);
+const roomFillLight = new THREE.PointLight(0xc3c9d2, 0.16, 4.5, 2);
 roomFillLight.position.set(2.55, 2.15, 0.65);
 scene.add(roomFillLight);
 
@@ -211,9 +211,19 @@ function save() {
   }
 }
 function updateCampaignHud() {
-  const progress=getMissionProgress(state.day,state.dayInspected);
-  ui.dayHud.textContent='DAY '+String(state.day).padStart(2,'0')+' / 10';
-  ui.missionHud.textContent='오늘의 임무 '+progress.complete+'/'+progress.required+' · 핵심 흔적 '+['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'].filter(id=>state.inspected.includes(id)).length+'/8';
+  const progress = getMissionProgress(state.day, state.dayInspected);
+  const labels: Record<string, string> = {
+    photo: '사진', clock: '시계', note: '쪽지', mirror: '거울',
+    'boarded-window': '창문', 'desk-drawer': '서랍', 'drawer-paper': '메모',
+    'archive-recorder': '녹음기', 'archive-files': '기록철'
+  };
+  const coreCount = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files']
+    .filter(id => state.inspected.includes(id)).length;
+  ui.dayHud.textContent = 'DAY ' + String(state.day).padStart(2,'0') + ' / 10';
+  const taskLabel = state.day === 10
+    ? '핵심 흔적 ' + coreCount + '/8'
+    : progress.done ? '오늘 임무 완료' : '할 일: ' + progress.missing.map(id => labels[id] ?? id).join(' · ');
+  ui.missionHud.textContent = taskLabel + ' · ' + progress.complete + '/' + progress.required + ' · N 진행도';
 }
 function applyGameSettings() {
   mouseSensitivity = gameSettings.mouseSensitivity;
@@ -329,42 +339,31 @@ function closePanel(panel: HTMLElement) {
   }
 }
 function renderNotebook() {
-  const labels: Record<string, string> = { photo: '낡은 사진', clock: '멈춰 있는 시계', note: '접힌 쪽지', mirror: '흐릿한 거울', 'boarded-window': '못 박힌 창문', 'drawer-paper': '서랍 속 메모', 'archive-recorder':'오래된 녹음기', 'archive-files':'분류되지 않은 기록철' };
-  const details: Record<string, string> = { photo: '사진 뒷면의 첫 번째 숫자: 3', clock: '시계가 멈춘 시각: 3시 17분', note: '사진의 숫자를 앞에 쓰고 시계의 분을 뒤에 붙인다.', mirror: '거울 속 모습이 아주 조금 늦게 움직이는 것 같다.', 'boarded-window': '창문은 낡은 판자로 막혀 있다.', 'drawer-paper': '문이 열렸다고 해서, 밖이 출구라는 뜻은 아니다.', 'archive-recorder':'첫날부터 누군가 선택을 기록했다.', 'archive-files':'관찰자와 관찰 대상은 같은 사람.' };
-  const found = state.inspected.filter(id => labels[id]);
-  ui.notebookProgress.textContent = `발견한 흔적: ${found.length}/8 · DAY ${state.day}/10`;
+  const labels: Record<string, string> = {
+    photo: '낡은 사진', clock: '멈춘 시계', note: '접힌 쪽지', mirror: '흐릿한 거울',
+    'boarded-window': '못 박힌 창문', 'desk-drawer': '책상 서랍',
+    'drawer-paper': '서랍 속 메모', 'archive-recorder': '오래된 녹음기',
+    'archive-files': '기록철'
+  };
+  const mission = getDailyMission(state.day);
+  const progress = getMissionProgress(state.day, state.dayInspected);
+  const coreIds = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+  const coreCount = coreIds.filter(id => state.inspected.includes(id)).length;
+  ui.notebookProgress.textContent = `오늘 임무 ${progress.complete}/${progress.required} · 핵심 흔적 ${coreCount}/8`;
+  const fill = document.querySelector<HTMLElement>('#notebook-progress-fill');
+  if (fill) fill.style.width = `${Math.round(progress.complete / Math.max(1, progress.required) * 100)}%`;
   ui.notebookList.innerHTML = '';
-  if (!found.length) { const li=document.createElement('li'); li.textContent='아직 기록된 단서가 없다.'; ui.notebookList.append(li); }
-  for (const id of found) { const li=document.createElement('li'); const strong=document.createElement('strong'); strong.textContent=labels[id]; const p=document.createElement('p'); p.textContent=details[id]; li.append(strong,p); ui.notebookList.append(li); }
-  const maintenanceDeduction = getMaintenanceDeduction(state.inspected, state.storyDialogueHistory ?? []);
-  if (maintenanceDeduction) {
+  for (const id of mission.required) {
     const item = document.createElement('li');
-    item.className = 'notebook-intrusion';
-    const mark = document.createElement('span'); mark.textContent = maintenanceDeduction.confronted ? '추론 완료 · 추가 기록' : '추가 추론 · 확인 필요';
-    const title = document.createElement('strong'); title.textContent = maintenanceDeduction.title;
-    const note = document.createElement('p'); note.textContent = maintenanceDeduction.line;
-    item.append(mark, title, note); ui.notebookList.append(item);
-  }
-  // These entries are deliberately not saved: they appear in the notebook UI
-  // without ever being added to the player's actual collected evidence.
-  if (state.day >= 2 && found.length >= 1) {
-    const intrusion=document.createElement('li'); intrusion.className='notebook-intrusion';
-    const mark=document.createElement('span'); mark.textContent='손글씨 · 기록되지 않은 문장';
-    const note=document.createElement('p'); note.textContent=getDayAtmosphere(state.day).notebookLine;
-    intrusion.append(mark,note); ui.notebookList.append(intrusion);
-  }
-  if (state.day >= 5 || state.inspected.includes('archive-recorder')) {
-    const intrusion=document.createElement('li'); intrusion.className='notebook-intrusion';
-    const mark=document.createElement('span'); mark.textContent='다른 필체';
-    const note=document.createElement('p'); note.textContent='저 사람은 거짓말을 하고 있어.';
-    intrusion.append(mark,note); ui.notebookList.append(intrusion);
-  }
-  if (environmentStage === 2 || getCompletedRuns() >= 1) {
-    const intrusion=document.createElement('li'); intrusion.className='notebook-intrusion';
-    const mark=document.createElement('span'); mark.textContent='기록되지 않은 항목';
-    const title=document.createElement('strong'); title.textContent='방 안의 시선';
-    const note=document.createElement('p'); note.textContent='네가 수첩을 펼칠 때마다 문밖의 사람이 안쪽을 들여다보고 있다.';
-    intrusion.append(mark,title,note); ui.notebookList.append(intrusion);
+    const label = document.createElement('span');
+    label.textContent = labels[id] ?? id;
+    const status = document.createElement('strong');
+    const complete = state.dayInspected.includes(id);
+    status.textContent = complete ? '완료' : '남음';
+    status.className = complete ? 'progress-done' : 'progress-pending';
+    item.className = complete ? 'progress-item complete' : 'progress-item';
+    item.append(label, status);
+    ui.notebookList.append(item);
   }
 }
 function toggleNotebook() {
@@ -447,24 +446,24 @@ function openPuzzle() {
 function showDayBriefing() {
   const mission = getDailyMission(state.day);
   const progress = getMissionProgress(state.day, state.dayInspected);
+  const clueNames: Record<string, string> = {
+    photo:'사진', clock:'시계', note:'쪽지', mirror:'거울',
+    'boarded-window':'창문', 'desk-drawer':'서랍', 'drawer-paper':'메모',
+    'archive-recorder':'녹음기', 'archive-files':'기록철'
+  };
   ui.sleepTitle.textContent = `DAY ${String(state.day).padStart(2,'0')} — ${mission.title}`;
-  ui.sleepCopy.textContent = `${mission.story}\n\n오늘의 임무: ${mission.required.map(id => ({photo:'낡은 사진',clock:'멈춘 시계',note:'접힌 쪽지',mirror:'흐릿한 거울','boarded-window':'못 박힌 창문','desk-drawer':'책상 서랍','drawer-paper':'서랍 속 메모','archive-recorder':'오래된 녹음기','archive-files':'기록철'}[id] ?? id)).join(', ')} 조사하기.\n진행: ${progress.complete}/${progress.required}`;
-  if (state.day === 1 && getCompletedRuns() > 0) {
-    const returnMemory = getNpcPreviousRunMemory(getEndingHistory(), getCompletedRuns(), 0, [], 0, 0);
-    if (returnMemory.line) ui.sleepCopy.textContent += `\n\n문밖의 사람 · 이전 회차의 기억\n${returnMemory.line}`;
-  }
-  const briefingText = ui.sleepCopy.textContent;
+  ui.sleepCopy.textContent = `${mission.story}\\n\\n오늘 할 일: ${mission.required.map(id => clueNames[id] ?? id).join(' · ')} (${progress.complete}/${progress.required})`;
   ui.dayChoices.innerHTML = '';
   const selectedValue = getMorningChoice(state.dailyChoices, state.day);
   const hasSelectedChoice = hasMorningChoice(state.dailyChoices, state.day);
-  const addChoice = (label:string, value:'trust'|'doubt') => {
-    const button=document.createElement('button');
-    const isSelected = selectedValue === value;
-    button.textContent = isSelected ? `${label} ✓` : label;
-    button.classList.toggle('secondary', value==='doubt');
-    button.classList.toggle('selected', isSelected);
-    button.setAttribute('aria-pressed', String(isSelected));
-    button.addEventListener('click',()=>{
+  const addChoice = (label: string, value: 'trust'|'doubt') => {
+    const button = document.createElement('button');
+    const selected = selectedValue === value;
+    button.textContent = selected ? `${label} ✓` : label;
+    button.classList.toggle('secondary', value === 'doubt');
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+    button.addEventListener('click', () => {
       const update = applyMorningChoice(state.dailyChoices, state.day, value, state.trust, state.doubt);
       if (!update.changed) return;
       state.dailyChoices = update.dailyChoices;
@@ -472,29 +471,28 @@ function showDayBriefing() {
       state.doubt = update.doubt;
       save();
       applyRoomVisualState();
-      for(const item of Array.from(ui.dayChoices.querySelectorAll('button'))) {
+      for (const item of Array.from(ui.dayChoices.querySelectorAll('button'))) {
         const choiceButton = item as HTMLButtonElement;
-        const selected = choiceButton === button;
-        const baseLabel = choiceButton.textContent!.replace(/ ✓$/, '');
-        choiceButton.textContent = selected ? `${baseLabel} ✓` : baseLabel;
-        choiceButton.classList.toggle('selected', selected);
-        choiceButton.setAttribute('aria-pressed', String(selected));
+        const isSelected = choiceButton === button;
+        choiceButton.textContent = choiceButton.textContent!.replace(/ ✓$/, '') + (isSelected ? ' ✓' : '');
+        choiceButton.classList.toggle('selected', isSelected);
+        choiceButton.setAttribute('aria-pressed', String(isSelected));
       }
-      ui.sleepAction.disabled=false;
-      ui.sleepCopy.textContent = `${briefingText}\n\n현재 선택: ${label}. 게임을 시작하기 전까지 다른 선택지를 눌러 변경할 수 있다.`;
+      ui.sleepAction.disabled = false;
     });
     ui.dayChoices.append(button);
   };
-  addChoice(mission.choiceA,'trust');
-  addChoice(mission.choiceB,'doubt');
-  ui.sleepAction.textContent='오늘을 시작한다';
-  ui.sleepAction.disabled=!hasSelectedChoice;
-  ui.sleepAction.onclick=()=>{
-    if(!state.dailyChoices.some(item=>item.startsWith(`${state.day}:`))) return;
-    state.morningBriefed=true; save();
+  addChoice(mission.choiceA, 'trust');
+  addChoice(mission.choiceB, 'doubt');
+  ui.sleepAction.textContent = '오늘을 시작한다';
+  ui.sleepAction.disabled = !hasSelectedChoice;
+  ui.sleepAction.onclick = () => {
+    if (!state.dailyChoices.some(item => item.startsWith(`${state.day}:`))) return;
+    state.morningBriefed = true;
+    save();
     closePanel(ui.sleep);
     renderer.domElement.requestPointerLock();
-    showMessage(`DAY ${state.day}. 오늘의 흔적을 확인하자.`);
+    showMessage(`DAY ${state.day} · 오늘 할 일을 확인하자.`);
   };
   openPanel(ui.sleep);
   document.exitPointerLock();
@@ -506,7 +504,7 @@ function attemptSleep() {
   const sleepGate = getSleepGate(state.day, state.dayInspected);
   if(sleepGate.kind === 'final-day'){
     ui.sleepTitle.textContent='마지막 날은 잠들 수 없다';
-    ui.sleepCopy.textContent='열 번째 아침은 반복되지 않는다. 오늘의 임무와 여덟 가지 핵심 흔적을 모두 확인한 뒤 복도 끝의 문으로 가야 한다.';
+    ui.sleepCopy.textContent='여덟 가지 핵심 흔적을 확인하고 복도 끝의 문으로 가자.';
     ui.sleepAction.textContent='문으로 향한다';
     ui.sleepAction.disabled=false;
     ui.sleepAction.onclick=()=>{closePanel(ui.sleep);showMessage('마지막 기록을 완성하고 복도 끝의 문으로 가자.');renderer.domElement.requestPointerLock();};
@@ -515,7 +513,7 @@ function attemptSleep() {
   const mission=getDailyMission(state.day);
   if(sleepGate.kind === 'incomplete'){
     ui.sleepTitle.textContent='오늘의 임무가 끝나지 않았다';
-    ui.sleepCopy.textContent=sleepGate.message;
+    const labels: Record<string, string> = { photo:'사진', clock:'시계', note:'쪽지', mirror:'거울', 'boarded-window':'창문', 'desk-drawer':'서랍', 'drawer-paper':'메모', 'archive-recorder':'녹음기', 'archive-files':'기록철' };\n    ui.sleepCopy.textContent = `남은 조사: ${sleepGate.missing.map(id => labels[id] ?? id).join(' · ')}\\n진행도 ${sleepGate.complete}/${sleepGate.required}`;
     ui.sleepAction.textContent='계속 조사하기';
     ui.sleepAction.disabled=false;
     ui.sleepAction.onclick=()=>{closePanel(ui.sleep);renderer.domElement.requestPointerLock();};
@@ -1199,7 +1197,7 @@ function tick(time: number) {
   playerLight.visible = true;
   lamp.intensity = environment.lampIntensity;
   ceilingLamp.intensity = environment.ceilingLampIntensity;
-  roomFillLight.intensity = 0.08;
+  roomFillLight.intensity = 0.16;
   hallwayLight.intensity = environment.hallwayLightIntensity;
 
   // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.

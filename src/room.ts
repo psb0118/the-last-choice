@@ -274,7 +274,7 @@ addInteractable(breakerPanel, 'maintenance-breaker', '낡은 분전반', '분전
 
 // Optional investigation props: these add narrative texture but never count as
 // mandatory campaign clues, so existing day objectives and ending requirements stay intact.
-const archiveCabinet = box('archive-cabinet', [.72, 1.28, .52], [2.45, .66, -8.25], materials.wood);
+const archiveCabinet = box('archive-cabinet', [.72, 1.28, .52], [2.45, .66, -8.25], materials.wood);\n// The cabinet sits beside the archive entrance; slightly expand its collision footprint\n// to cover the protruding frame and prevent the player clipping through its edge.\ncolliders.push(new THREE.Box3().setFromObject(archiveCabinet).expandByVector(new THREE.Vector3(.1, 0, .1)));
 box('archive-cabinet-top', [.78, .07, .57], [2.45, 1.335, -8.25], materials.woodEdge, false);
 const archiveCabinetDrawer = box('archive-cabinet-drawer', [.58, .24, .035], [2.45, .98, -7.975], materials.metal, false);
 const archiveCabinetHandle = box('archive-cabinet-handle', [.16, .035, .035], [2.45, .99, -7.94], materials.brass, false);
