@@ -73,12 +73,27 @@ export function getCompletedRuns(): number {
   } catch { return 0; }
 }
 export function recordCompletedRun(state: StoryState): number {
-  if (state.ending === null || state.completedRunRecorded) return getCompletedRuns();
-  const next = getCompletedRuns() + 1;
-  try { localStorage.setItem(COMPLETED_RUNS_KEY, String(next)); } catch { /* Storage is optional. */ }
+  const current = getCompletedRuns();
+  if (state.ending === null || state.completedRunRecorded) return current;
+
+  const next = current + 1;
+  // Persist the idempotency flag before incrementing the separate counter.
+  // If the primary save fails, do not change the completed-run total.
   state.completedRunRecorded = true;
-  saveState(state);
-  return next;
+  if (!saveState(state)) {
+    state.completedRunRecorded = false;
+    return current;
+  }
+
+  try {
+    localStorage.setItem(COMPLETED_RUNS_KEY, String(next));
+    return next;
+  } catch {
+    // Best-effort rollback: a later save from the game loop also persists false.
+    state.completedRunRecorded = false;
+    saveState(state);
+    return current;
+  }
 }
 
 

@@ -153,3 +153,45 @@ test('game save wrapper informs the player when persistence fails', async () => 
   assert.match(main, /저장 실패/);
   assert.match(main, /storageWarningShown/);
 });
+
+
+test('completed-run counter is not incremented when the primary save fails', () => {
+  const state = createInitialState();
+  state.ending = 'truth';
+  const storage = createStorage();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem(key) { return storage.getItem(key); },
+      setItem(key, value) {
+        if (key === SAVE_KEY) throw new Error('QuotaExceededError');
+        storage.setItem(key, value);
+      }
+    }
+  });
+
+  assert.equal(recordCompletedRun(state), 0);
+  assert.equal(state.completedRunRecorded, false);
+  assert.equal(getCompletedRuns(), 0);
+});
+
+test('completed-run counter failure rolls back the saved completion flag', () => {
+  const state = createInitialState();
+  state.ending = 'escape';
+  const storage = createStorage();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem(key) { return storage.getItem(key); },
+      setItem(key, value) {
+        if (key === COMPLETED_RUNS_KEY) throw new Error('QuotaExceededError');
+        storage.setItem(key, value);
+      }
+    }
+  });
+
+  assert.equal(recordCompletedRun(state), 0);
+  assert.equal(state.completedRunRecorded, false);
+  assert.equal(loadState().completedRunRecorded, false);
+  assert.equal(getCompletedRuns(), 0);
+});
