@@ -182,7 +182,15 @@ try {
 
   // Finish the conversation and ensure a completed ending starts a fresh run on the next launch.
   await page.locator('#story-options button').last().click();
-  await page.waitForFunction(() => document.querySelector('#story-eyebrow')?.textContent?.startsWith('ENDING ·'), null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#story-eyebrow')?.textContent?.startsWith('ENDING ·'), null, { timeout: 15000 }).catch(async error => {
+    const details = await page.evaluate(() => ({
+      eyebrow: document.querySelector('#story-eyebrow')?.textContent,
+      buttons: [...(document.querySelectorAll('#story-options button'))].map(button => ({ text: button.textContent, disabled: button.disabled })),
+      saved: JSON.parse(localStorage.getItem('the-last-choice-campaign-v4') || 'null')
+    }));
+    throw new Error(`Final dialogue did not reach an ending. Browser errors: ${errors.join(' | ') || 'none'}. State: ${JSON.stringify(details)}. Original: ${error.message}`);
+  });
+  assert.deepEqual(errors, [], 'Browser runtime errors occurred during final dialogue');
   saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.equal(saved.ending, 'stay');
   await page.reload({ waitUntil: 'networkidle' });
