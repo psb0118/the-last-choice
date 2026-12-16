@@ -9,7 +9,7 @@ test('environment frame preserves baseline and stage-based horror presentation',
   assert.equal(calm.targetFov, 58);
   assert.equal(calm.targetFog, .018);
   assert.equal(calm.playerLightAngle, .56);
-  assert.equal(calm.playerLightIntensity, 14);
+  assert.equal(calm.playerLightIntensity, 16);
   const late = getEnvironmentFrameState({ ...base, day: 10, environmentStage: 2, time: 5000 });
   assert.ok(Math.abs(late.targetFog - .037) < 1e-9);
   assert.equal(late.targetFov, 55);
@@ -21,9 +21,9 @@ test('panel readability blends lighting without changing horror state or flashli
   const normal = getEnvironmentFrameState({ ...base, day: 8, environmentStage: 2, panelBlend: 0 });
   const panel = getEnvironmentFrameState({ ...base, day: 8, environmentStage: 2, panelBlend: 1 });
   assert.equal(panel.playerLightAngle, .58);
-  assert.ok(Math.abs(panel.playerLightIntensity - (15 - 7 / 9 * 2)) < 1e-9);
-  assert.ok(Math.abs(panel.lampIntensity - (3.8 - 7 / 9 * .6)) < 1e-9);
-  assert.equal(panel.ceilingLampIntensity, 1.35);
+  assert.ok(Math.abs(panel.playerLightIntensity - (16 - 7 / 9 * 2)) < 1e-9);
+  assert.ok(Math.abs(panel.lampIntensity - (4.3 - 7 / 9 * .6)) < 1e-9);
+  assert.equal(panel.ceilingLampIntensity, 1.55);
   assert.ok(panel.hallwayLightIntensity <= normal.hallwayLightIntensity);
 });
 

@@ -42,25 +42,25 @@ export function getEnvironmentFrameState(input: EnvironmentFrameInput): Environm
   const slowPulse = day >= 4 ? 1 - Math.max(0, Math.sin(time * .0018)) * ((day - 3) * .012) : 1;
   const stageLightAngle = stage >= 2 ? .48 : .68;
   const normalPlayerAngle = clamp(stageLightAngle - .12 - dayPressure * .04, .34, .56);
-  const normalPlayerIntensity = (14 - dayPressure * 2.5) * stressFlash * slowPulse;
-  const normalLampIntensity = 3.6 - dayPressure * .7 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (stage >= 1 ? Math.sin(time * .006) * .35 : 0);
+  const normalPlayerIntensity = (16 - dayPressure * 2.5) * stressFlash * slowPulse;
+  const normalLampIntensity = 4.2 - dayPressure * .7 + Math.sin(time * .0021) * .45 + Math.sin(time * .013) * .12 + (stage >= 1 ? Math.sin(time * .006) * .35 : 0);
   const normalCeilingIntensity = (stage === 1
-    ? 1.15 + Math.sin(time * .013) * .06 + Math.sin(time * .037) * .025
-    : stage >= 2 ? .82 + Math.sin(time * .009) * .12 + Math.sin(time * .031) * .04 : 1.25) - returnLevel * 0.045;
+    ? 1.35 + Math.sin(time * .013) * .06 + Math.sin(time * .037) * .025
+    : stage >= 2 ? .82 + Math.sin(time * .009) * .12 + Math.sin(time * .031) * .04 : 1.5) - returnLevel * 0.045;
   const blackoutElapsed = time - input.hallwayFlickerStartedAt;
   const flickerPulse = .22 + .78 * Math.abs(Math.sin(blackoutElapsed * .0085));
   const normalHallwayIntensity = input.choiceDarkness || input.hallwayBlackout ? 0
-    : input.hallwayBlackoutPending ? (blackoutElapsed < 1120 ? (3 - dayPressure * 1.2) * flickerPulse : 0)
-    : time < input.omenLightUntil ? .65 : (3 - dayPressure * 1.2) + Math.sin(time * .0007) * .18 - returnLevel * 0.025;
-  const readableHallwayIntensity = input.choiceDarkness || input.hallwayBlackout ? 0 : .85 - dayPressure * .25;
-  const panelPlayerIntensity = 15 - dayPressure * 2;
+    : input.hallwayBlackoutPending ? (blackoutElapsed < 1120 ? (3.3 - dayPressure * 1.2) * flickerPulse : 0)
+    : time < input.omenLightUntil ? .65 : (3.3 - dayPressure * 1.2) + Math.sin(time * .0007) * .18 - returnLevel * 0.025;
+  const readableHallwayIntensity = input.choiceDarkness || input.hallwayBlackout ? 0 : .95 - dayPressure * .25;
+  const panelPlayerIntensity = 16 - dayPressure * 2;
   return {
     targetFov,
     targetFog: getAtmosphereFogTarget(day, stage),
     playerLightAngle: lerp(normalPlayerAngle, .58, panelBlend),
     playerLightIntensity: lerp(normalPlayerIntensity, panelPlayerIntensity, panelBlend),
-    lampIntensity: lerp(normalLampIntensity, 3.8 - dayPressure * .6, panelBlend),
-    ceilingLampIntensity: lerp(normalCeilingIntensity, 1.35, panelBlend),
+    lampIntensity: lerp(normalLampIntensity, 4.3 - dayPressure * .6, panelBlend),
+    ceilingLampIntensity: lerp(normalCeilingIntensity, 1.55, panelBlend),
     hallwayLightIntensity: lerp(normalHallwayIntensity, readableHallwayIntensity, panelBlend)
   };
 }
