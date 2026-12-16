@@ -55,3 +55,17 @@ test('room state defaults missing optional counters without mutating the snapsho
   close(scene.getObjectByName('bedside-adapter').position.x, -2.98, 'default adapter position');
   assert.deepEqual(state, { day: 1, dailyChoices: [] });
 });
+
+
+test('finding the archive recorder leaves a persistent fingerprint on the bedroom mirror', () => {
+  const scene = makeScene();
+  const mark = scene.getObjectByName('memory-trace-archive-recorder');
+  assert.ok(mark);
+  assert.equal(mark.visible, false);
+
+  applyRoomState(scene, { day: 4, dailyChoices: [], inspected: ['archive-recorder'] });
+  assert.equal(mark.visible, true);
+
+  applyRoomState(scene, { day: 4, dailyChoices: [], inspected: [] });
+  assert.equal(mark.visible, false);
+});

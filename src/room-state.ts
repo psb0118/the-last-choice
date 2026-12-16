@@ -5,7 +5,7 @@ export type RoomStateSnapshot = {
   day: number;
   inspectionCounts?: Record<string, number>;
   dailyChoices: readonly string[];
-  roomReturnCount?: number;
+  roomReturnCount?: number;\n  inspected?: readonly string[];
 };
 
 /**
@@ -14,7 +14,7 @@ export type RoomStateSnapshot = {
  * Each layer is recalculated from saved state, so reapplying it is idempotent.
  */
 export function applyRoomState(scene: THREE.Scene, state: RoomStateSnapshot): void {
-  applyDailyRoomChanges(scene, state.day, state.inspectionCounts ?? {});
+  applyDailyRoomChanges(scene, state.day, state.inspectionCounts ?? {}, state.inspected ?? []);
   applyChoiceRoomChanges(scene, state.day, state.dailyChoices);
   applyRoomReturnChanges(scene, state.roomReturnCount ?? 0, state.dailyChoices);
 }
