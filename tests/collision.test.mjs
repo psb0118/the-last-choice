@@ -49,3 +49,25 @@ test('room collision layout leaves a continuous route from bedroom to archive', 
   assert.equal(collision.canOccupy(3.95, 0), false, 'right bedroom wall remains solid');
   assert.equal(collision.canOccupy(1.2, -4), false, 'bedroom rear wall remains solid outside the doorway');
 });
+
+
+test('walkable room regions prevent leaving the map through empty outer space', () => {
+  const collision = createCollisionSystem([], {
+    minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55,
+    walkableRegions: [
+      { minX: -3.55, maxX: 3.55, minZ: -3.8, maxZ: 3.55 },
+      { minX: -1.45, maxX: 1.45, minZ: -16, maxZ: -3.55 },
+      { minX: 1.45, maxX: 7.75, minZ: -13, maxZ: -7 },
+      { minX: 7.65, maxX: 12.45, minZ: -14.6, maxZ: -9.6 },
+      { minX: -1.05, maxX: 1.05, minZ: -20.5, maxZ: -15.6 }
+    ]
+  });
+  assert.equal(collision.canOccupy(0, 0), true, 'bedroom floor remains walkable');
+  assert.equal(collision.canOccupy(0, -8), true, 'hallway remains walkable');
+  assert.equal(collision.canOccupy(5, -10), true, 'archive remains walkable');
+  assert.equal(collision.canOccupy(10, -12), true, 'maintenance annex remains walkable');
+  assert.equal(collision.canOccupy(0, -18), true, 'exit vestibule remains walkable');
+  assert.equal(collision.canOccupy(8, 0), false, 'empty space east of the corridor is blocked');
+  assert.equal(collision.canOccupy(5, 0), false, 'empty space outside the archive is blocked');
+  assert.equal(collision.canOccupy(-2, -10), false, 'empty space west of the hallway is blocked');
+});

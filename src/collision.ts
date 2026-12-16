@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export type WorldBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
+export type WorldRegion = { minX: number; maxX: number; minZ: number; maxZ: number };\nexport type WorldBounds = WorldRegion & { walkableRegions?: readonly WorldRegion[] };
 
 export function createCollisionSystem(
   colliders: readonly THREE.Box3[],
