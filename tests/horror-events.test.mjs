@@ -46,3 +46,28 @@ test('false-door and archive gates retain their original exclusions and bounds',
  for(const patch of [{day:10},{archiveEventDay:4},{playerX:3.15},{playerZ:-7},{time:19999}])
   assert.equal(canStartArchivePresenceEvent({...a,...patch}),false);
 });
+
+
+test('major horror events respect the exact cooldown boundary and cannot double-start in one frame',()=>{
+ const time=20000;
+ const corridor={panelOpen:false,day:4,reactionDay:0,playerZ:-8,time,lastMajorEventAt:0};
+ const door={panelOpen:false,day:5,falseDoorDay:0,playerX:0,playerZ:-9,time,lastMajorEventAt:0};
+ const archive={panelOpen:false,day:4,archiveEventDay:0,playerX:3.2,playerZ:-9,time,lastMajorEventAt:0};
+ assert.equal(canStartCorridorReaction(corridor),true);
+ assert.equal(canStartFalseDoorEvent(door),true);
+ assert.equal(canStartArchivePresenceEvent(archive),true);
+
+ // The first event updates the shared timestamp. The other two are then blocked,
+ // even though their own day and position requirements are satisfied.
+ const startedAt=time;
+ assert.equal(canStartFalseDoorEvent({...door,lastMajorEventAt:startedAt}),false);
+ assert.equal(canStartArchivePresenceEvent({...archive,lastMajorEventAt:startedAt}),false);
+ assert.equal(canStartCorridorReaction({...corridor,lastMajorEventAt:startedAt}),false);
+});
+
+test('major horror event gates fail closed for invalid clock values',()=>{
+ const common={panelOpen:false,time:Number.NaN,lastMajorEventAt:0};
+ assert.equal(canStartCorridorReaction({...common,day:4,reactionDay:0,playerZ:-8}),false);
+ assert.equal(canStartFalseDoorEvent({...common,day:5,falseDoorDay:0,playerX:0,playerZ:-9}),false);
+ assert.equal(canStartArchivePresenceEvent({...common,day:4,archiveEventDay:0,playerX:3.2,playerZ:-9}),false);
+});
