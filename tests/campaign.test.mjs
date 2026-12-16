@@ -399,7 +399,7 @@ test('NPC body language reflects trust, doubt, repeated inspection, and skipped 
  assert.match(main,/bodyTilt: \(memory\.pose === 'open' \? -0\.045 : memory\.pose === 'guarded' \? 0\.065 : 0\) \+ emotionalPose\.bodyLean/);
  assert.match(main,/armTilt: \(memory\.pose === 'open' \? 0\.18 : memory\.pose === 'guarded' \? -0\.12 : 0\) \+ emotionalPose\.armAngle/);
  assert.match(main,/headTilt: \(memory\.pose === 'guarded' \? -0\.12 : 0\) \+ emotionalPose\.headTilt/);
- assert.match(main,/headYaw: \(memory\.pose === 'open' \? -0\.16 : memory\.pose === 'guarded' \? 0\.42 : 0\.16\) \+ emotionalPose\.headYaw/);
+ assert.match(main,/headYaw: \(memory\.pose === 'open' \? -0\.16 : memory\.pose === 'guarded' \? 0\.42 : 0\.08\) \+ emotionalPose\.headYaw/);
 });
 
 
