@@ -86,13 +86,24 @@ export function registerGameInput(options: GameInputOptions): void {
 
   const onKeyDown = (event: KeyboardEvent) => {
     const state = getState();
+    const debugInput = (phase: string) => {
+      const debugWindow = window as Window & { __THE_LAST_CHOICE_TEST__?: unknown; __THE_LAST_CHOICE_INPUT_DEBUG__?: unknown };
+      if (debugWindow.__THE_LAST_CHOICE_TEST__) debugWindow.__THE_LAST_CHOICE_INPUT_DEBUG__ = {
+        phase, code: event.code, key: event.key, gameActive: state.gameActive, locked: state.locked,
+        paused: state.paused, inspecting: state.inspecting, choosing: state.choosing,
+        modal: getActiveModal(), targetId: getCurrentTarget()?.id ?? null
+      };
+    };
+    if (event.code === 'KeyE') debugInput('received');
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft'].includes(event.code)) {
       event.preventDefault();
       keys.add(event.code);
     }
-    if (event.code === 'KeyE' && state.gameActive && state.locked && !state.paused && getActiveModal() === 'none' && getCurrentTarget() && !state.inspecting && !state.choosing) {
+    if (event.code === 'KeyE') {
       const target = getCurrentTarget();
-      if (target) onInspect(target);
+      const allowed = state.gameActive && state.locked && !state.paused && getActiveModal() === 'none' && !!target && !state.inspecting && !state.choosing;
+      debugInput(allowed ? 'inspect' : 'blocked');
+      if (allowed && target) onInspect(target);
     }
     if (event.code === 'KeyN' && !event.repeat && canToggleNotebook(state.gameActive, state.locked, getActiveModal())) {
       event.preventDefault();
