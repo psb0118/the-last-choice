@@ -236,7 +236,7 @@ test('fingerprints are faint by default, vary in size and angle, and sharpen nea
   assert.equal(mesh.material.transparent, true);
   assert.equal(mesh.material.opacity, 0.16);
   assert.equal(mesh.material.depthWrite, false);
-  assert.match(main, /memoryTraceMarks = \['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files'\]/);
+  assert.match(main, /memoryTraceMarks = \\['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files','archive-recorder'\\]/);
   assert.match(main, /const lit = distance < 2\.8 && distance > 0\.001/);
   assert.match(main, /propViewDirection\.dot\(propToCamera\.multiplyScalar\(1 \/ distance\)\) > 0\.86/);
   assert.match(main, /const opacity = lit \? 0\.5 : 0\.16/);
