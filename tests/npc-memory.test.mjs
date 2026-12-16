@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNpcMemory } from '../src/npc-memory.ts';
+import { getNpcBehavior, shouldMaintainNpcGaze } from '../src/npc-behavior.ts';
 
 test('NPC memory remembers sustained gaze and briefly avoids direct eye contact', () => {
   const memory = createNpcMemory();
@@ -28,4 +29,63 @@ test('resetting NPC memory clears sustained gaze and avoidance state', () => {
   assert.equal(afterReset.avoidingGaze, false);
   assert.equal(afterReset.maintainingGaze, false);
   assert.equal(afterReset.behavior.avoidGaze, false);
+});
+
+
+test('NPC gaze thresholds use milliseconds and hold eye contact for exactly the intended window', () => {
+  assert.equal(shouldMaintainNpcGaze(true, 999999), true);
+  assert.equal(shouldMaintainNpcGaze(false, 1049), true);
+  assert.equal(shouldMaintainNpcGaze(false, 1050), false);
+  assert.equal(shouldMaintainNpcGaze(false, -1), false);
+  assert.equal(shouldMaintainNpcGaze(false, Number.NaN), false);
+});
+
+test('NPC only avoids sustained gaze after 2200ms and releases avoidance after 1350ms', () => {
+  const memory = createNpcMemory();
+  const beforeThreshold = memory.updateGaze({
+    isWatching: true, dt: 2.199, time: 2199, hasArchiveEvidence: false
+  });
+  assert.equal(beforeThreshold.behavior.avoidGaze, false);
+  assert.equal(beforeThreshold.avoidingGaze, false);
+
+  const threshold = memory.updateGaze({
+    isWatching: true, dt: 0.001, time: 2200, hasArchiveEvidence: false
+  });
+  assert.equal(threshold.behavior.avoidGaze, true);
+  assert.equal(threshold.avoidingGaze, true);
+
+  const beforeRelease = memory.updateGaze({
+    isWatching: false, dt: 0.001, time: 3549, hasArchiveEvidence: false
+  });
+  assert.equal(beforeRelease.avoidingGaze, true);
+
+  const release = memory.updateGaze({
+    isWatching: false, dt: 0.001, time: 3550, hasArchiveEvidence: false
+  });
+  assert.equal(release.avoidingGaze, false);
+});
+
+test('archive evidence changes NPC caution and distance without changing gaze threshold', () => {
+  const ordinary = getNpcBehavior(2199, false);
+  assert.equal(ordinary.evidenceCaution, false);
+  assert.equal(ordinary.distanceOffset, 0);
+  assert.equal(ordinary.avoidGaze, false);
+
+  const evidence = getNpcBehavior(2199, true);
+  assert.equal(evidence.evidenceCaution, true);
+  assert.equal(evidence.distanceOffset, 0.16);
+  assert.equal(evidence.avoidGaze, false);
+
+  const sustained = getNpcBehavior(2200, true);
+  assert.equal(sustained.avoidGaze, true);
+  assert.equal(sustained.evidenceCaution, true);
+  assert.equal(sustained.distanceOffset, 0.16);
+});
+
+test('NPC behavior remains stable for invalid gaze durations', () => {
+  for (const duration of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const behavior = getNpcBehavior(duration, false);
+    assert.equal(behavior.avoidGaze, false);
+    assert.equal(behavior.gazeYawOffset, 0);
+  }
 });
