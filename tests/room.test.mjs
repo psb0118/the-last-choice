@@ -219,7 +219,7 @@ test('all repeatedly inspected props keep their traces at the same time with day
   assertClose(mirror.rotation.y, -0.012 * TRACE * strengthAt(2), 'mirror trace');
   assertClose(deskDrawer.rotation.x, 0.018 * TRACE * strengthAt(3), 'drawer trace uses the strongest drawer trace');
   assertClose(clock.rotation.z, 0.012 * TRACE * strengthAt(2), 'clock trace');
-  for (const id of ['mirror', 'desk-drawer', 'drawer-paper', 'photo', 'clock', 'note', 'archive-files']) {
+  for (const id of ['mirror', 'desk-drawer', 'drawer-paper', 'photo', 'clock', 'note', 'archive-files', 'archive-recorder']) {
     assert.equal(scene.getObjectByName(`memory-trace-${id}`).visible, true, `${id} fingerprint`);
   }
 });
