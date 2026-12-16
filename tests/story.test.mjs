@@ -24,7 +24,7 @@ test('the visitor names the first clue actually inspected in the final conversat
   assert.match(getNpcMemory({ ...base, inspected: ['archive-recorder'] }).evidenceLine, /녹음기를 먼저 켰지/);
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /const memoryLine = step === 0\\s*\\? memory\\.evidenceLine/);
+  assert.ok(main.includes('const memoryLine = step === 0\\n    ? memory.evidenceLine'));
 });
 
 test('ending requires both truth and compassion; stay always repeats', () => {
