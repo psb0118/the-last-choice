@@ -55,6 +55,18 @@ try {
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
   const initialPlayer = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
 
+  // Exercise the real raycaster → target prompt → E-key route, not the direct inspect bridge.
+  const aimedTarget = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.aimAtInteractable('bed'));
+  assert.equal(aimedTarget, 'bed', 'The live raycaster did not resolve the bed target');
+  await page.locator('#prompt').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#prompt').textContent(), /침대/);
+  await page.keyboard.press('KeyE');
+  await page.locator('#sleep').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#sleep-title').textContent(), /오늘의 임무가 끝나지 않았다/);
+  await page.locator('#sleep-action').click();
+  await page.locator('#sleep').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+
   // Navigate through the open central aisle with real WASD + sprint input,
   // then approach the clock from its unobstructed front side.
   await page.keyboard.down('Shift');
