@@ -1076,9 +1076,10 @@ function tick(time: number) {
     corridorShadowHead.rotation.y = shadowFrame.headRotationY;
     if (shadowFrame.expired) {
       corridorShadow.visible = false;
-      corridorShadowHead.rotation.y = 0;
       corridorShadowArms.rotation.z = 0;
       corridorShadow.rotation.y = 0;
+      corridorHeadTarget = 0;
+      corridorReactionUntil = 0;
     }
   }
 

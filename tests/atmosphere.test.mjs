@@ -228,3 +228,32 @@ test('first-clue corridor appearance participates in the shared major-event cool
   assert.match(block, /getCorridorShadowAppearance\(/);
   assert.match(block, /corridorReactionUntil = now \+ appearance\.durationMs/);
 });
+
+
+test('corridor shadow expiry restores a neutral pose and rejects invalid clocks', async () => {
+  const { getCorridorShadowFrame } = await import('../src/corridor-shadow.ts');
+  const expired = getCorridorShadowFrame({
+    time: 1200, reactionUntil: 1200, deltaSeconds: 0.016,
+    scale: 0.4, headRotationY: 0.8, headTarget: -0.5
+  });
+  assert.deepEqual(expired, { scale: 1, headRotationY: 0, expired: true });
+
+  const invalidClock = getCorridorShadowFrame({
+    time: Number.NaN, reactionUntil: 5000, deltaSeconds: 0.016,
+    scale: 0.4, headRotationY: 0.8, headTarget: -0.5
+  });
+  assert.deepEqual(invalidClock, { scale: 1, headRotationY: 0, expired: true });
+
+  const active = getCorridorShadowFrame({
+    time: 1000, reactionUntil: 1200, deltaSeconds: -1,
+    scale: 4, headRotationY: 0.8, headTarget: -0.5
+  });
+  assert.equal(active.expired, false);
+  assert.equal(active.scale, 2);
+  assert.equal(active.headRotationY, 0.8);
+});
+
+test('corridor shadow expiry clears transient scene state', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /if \(shadowFrame\.expired\) \{[\s\S]*?corridorShadow\.visible = false;[\s\S]*?corridorShadowArms\.rotation\.z = 0;[\s\S]*?corridorShadow\.rotation\.y = 0;[\s\S]*?corridorHeadTarget = 0;[\s\S]*?corridorReactionUntil = 0;/);
+});
