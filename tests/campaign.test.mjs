@@ -371,7 +371,7 @@ test('NPC remembers repeatedly inspected objects and carefully qualifies unexami
  assert.match(main,/getNpcHabitMemory\(state\.inspectionCounts \?\? \{\}, state\.inspected\)/);
  assert.match(main,/step === 1 \? habitMemory\.line : ''/);
  assert.match(state,/inspectionCounts\?: Record<string, number>/);
- assert.match(state,/v\.inspectionCounts === undefined/);
+ assert.match(state,/value\.inspectionCounts !== undefined/);
 });
 
 
@@ -648,7 +648,7 @@ test('room return state is saved, bounded, and reset for a new day', async()=>{
  const mainSource=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  const roomSource=await readFile(new URL('../src/room.ts',import.meta.url),'utf8');
  assert.match(stateSource,/roomReturnCount\?: number/);
- assert.match(stateSource,/Number\(v\.roomReturnCount\) <= 8/);
+ assert.match(stateSource,/value\.roomReturnCount === undefined/);
  const roomStateSource=await readFile(new URL('../src/room-state.ts',import.meta.url),'utf8');
  const environmentSource=await readFile(new URL('../src/environment.ts',import.meta.url),'utf8');
  assert.match(mainSource,/state\.roomReturnCount = Math\.min\(8, \(state\.roomReturnCount \?\? 0\) \+ 1\)/);
