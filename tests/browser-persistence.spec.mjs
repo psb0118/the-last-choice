@@ -88,6 +88,7 @@ try {
   await page.locator('#sleep-action').click();
   await page.locator('#sleep').waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().locked, null, { timeout: 5000 });
 
   // N opens and closes the compact progress panel without trapping pointer lock.
   await page.keyboard.press('KeyN');
