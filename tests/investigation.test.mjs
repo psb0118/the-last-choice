@@ -18,3 +18,13 @@ test('core clue registry includes all eight final evidence items', () => {
   assert.equal(CORE_CLUE_IDS.length, 8);
   assert.deepEqual([...CORE_CLUE_IDS], ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'drawer-paper', 'archive-recorder', 'archive-files']);
 });
+
+test('mirror description connects to recorder evidence only after it has been discovered', async () => {
+  const { getMirrorEvidenceCopy } = await import('../src/investigation.ts');
+  assert.equal(getMirrorEvidenceCopy([]), null);
+  const linked = getMirrorEvidenceCopy(['archive-recorder']);
+  assert.match(linked, /녹음기에서 들렸던 숨소리/);
+  assert.match(linked, /이 방에 남아 있을까/);
+  const main = await (await import('node:fs/promises')).readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /target\.id === 'mirror' \? getMirrorEvidenceCopy\(state\.inspected\)/);
+});

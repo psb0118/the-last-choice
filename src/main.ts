@@ -21,7 +21,7 @@ import { createNpcController } from './npc.ts';
 import { registerGameInput } from './input.ts';
 import { getInteractionRoute, isCorrectPuzzleCode } from './interaction.ts';
 import { applyMorningChoice, getMorningChoice, hasMorningChoice } from './morning.ts';
-import { getCoreClueCount, isFirstCoreClueInspection } from './investigation.ts';
+import { getCoreClueCount, isFirstCoreClueInspection, getMirrorEvidenceCopy } from './investigation.ts';
 import { getSleepGate, getAdvancedDayState } from './sleep.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -415,7 +415,7 @@ function inspect(target: typeof interactables[number]) {
   const isFirstCoreInspection = isFirstCoreClueInspection(target.id, state.inspected);
   const previousFirstCoreClue = getEndingHistory().slice(-1)[0]?.firstInspected;
   const dailyEvent = getDailyRoomEvent(state.day, target.id);
-  ui.inspectCopy.textContent = dailyEvent ? `${target.copy}\n\n${dailyEvent}` : target.copy;
+  const mirrorEvidenceCopy = target.id === 'mirror' ? getMirrorEvidenceCopy(state.inspected) : null;\n  const inspectionCopy = mirrorEvidenceCopy ?? target.copy;\n  ui.inspectCopy.textContent = dailyEvent ? `${inspectionCopy}\n\n${dailyEvent}` : inspectionCopy;
   if (isFirstCoreInspection && previousFirstCoreClue) {
     ui.inspectCopy.textContent += getNpcHabitChangeLine(previousFirstCoreClue, target.id);
   }

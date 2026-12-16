@@ -11,3 +11,9 @@ export function getCoreClueCount(inspectedIds: readonly string[], clueIds: reado
   const inspected = new Set(inspectedIds);
   return clueIds.filter(id => inspected.has(id)).length;
 }
+
+/** Returns the mirror's evidence-linked description only after the recorder was found. */
+export function getMirrorEvidenceCopy(inspectedIds: readonly string[]): string | null {
+  if (!inspectedIds.includes('archive-recorder')) return null;
+  return '거울 아래쪽에 희미한 손자국이 남아 있다. 녹음기에서 들렸던 숨소리와 같은 간격으로 자국이 이어져 있다. 녹음은 기록실에서 끝났는데, 흔적은 왜 이 방에 남아 있을까.';
+}
