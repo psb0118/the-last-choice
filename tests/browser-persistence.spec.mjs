@@ -61,7 +61,7 @@ try {
     const aimed = window.__THE_LAST_CHOICE_TEST__.aimAtInteractable('clock');
     return { aimed, diagnostics: window.__THE_LAST_CHOICE_TEST__.targetDiagnostics('clock') };
   });
-  assert.ok(distantClock.diagnostics.targetHit?.distance > 3.2, 'Clock should be beyond normal interaction reach at the starting position');
+  assert.ok(distantClock.diagnostics.requestedHit?.distance > 3.2, `Clock surface should be beyond normal interaction reach: ${JSON.stringify(distantClock.diagnostics)}`);
   assert.equal(distantClock.aimed, null, 'Distant clock should not become an interactable target');
   assert.equal(await page.locator('#prompt').evaluate(el => el.classList.contains('visible')), false, 'Distant clue should not display an interaction prompt');
 

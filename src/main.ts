@@ -559,7 +559,7 @@ if (import.meta.env.MODE === 'e2e') {
     __THE_LAST_CHOICE_TEST__?: {
       inspect: (id: string) => void;
       aimAtInteractable: (id: string) => string | null;
-      targetDiagnostics: (id: string) => { camera: { x: number; y: number; z: number }; target: { x: number; y: number; z: number }; targetHit: { name: string; distance: number; owner: string | null } | null; sceneHit: { name: string; distance: number; owner: string | null } | null };
+      targetDiagnostics: (id: string) => { camera: { x: number; y: number; z: number }; target: { x: number; y: number; z: number }; targetHit: { name: string; distance: number; owner: string | null } | null; requestedHit: { name: string; distance: number } | null; sceneHit: { name: string; distance: number; owner: string | null } | null };
       attemptSleep: () => void;
       snapshot: () => StoryState;
       playerState: () => { x: number; y: number; z: number; yaw: number; pitch: number; locked: boolean; targetId: string | null };
@@ -587,6 +587,8 @@ if (import.meta.env.MODE === 'e2e') {
       camera.updateMatrixWorld(true);
       raycaster.setFromCamera(centerScreen, camera);
       const targetHit = raycaster.intersectObjects(targetRaycastObjects, true)[0];
+      const requestedObjects = [target.mesh, ...(target.hitObjects ?? [])];
+      const requestedHit = raycaster.intersectObjects(requestedObjects, true)[0];
       const sceneHit = raycaster.intersectObjects(scene.children, true)[0];
       const ownerId = (object: THREE.Object3D | undefined) => object ? findInteractableAncestor(object, interactables)?.id ?? null : null;
       const targetPosition = target.mesh.getWorldPosition(new THREE.Vector3());
@@ -594,6 +596,7 @@ if (import.meta.env.MODE === 'e2e') {
         camera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
         target: { x: targetPosition.x, y: targetPosition.y, z: targetPosition.z },
         targetHit: targetHit ? { name: targetHit.object.name, distance: targetHit.distance, owner: ownerId(targetHit.object) } : null,
+        requestedHit: requestedHit ? { name: requestedHit.object.name, distance: requestedHit.distance } : null,
         sceneHit: sceneHit ? { name: sceneHit.object.name, distance: sceneHit.distance, owner: ownerId(sceneHit.object) } : null
       };
     },
