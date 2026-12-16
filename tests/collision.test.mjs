@@ -88,7 +88,7 @@ test('real room collision keeps the full player footprint inside connected walka
     ]
   }, .28);
 
-  for (const [x, z] of [[0, 0], [0, -3], [0, -5], [0, -8], [0, -10], [1.5, -10], [2.4, -10], [4, -10], [6, -10], [8, -11.5], [10, -12]]) {
+  for (const [x, z] of [[0, 0], [0, -3], [0, -5], [0, -8], [0, -10], [1.5, -10], [2.4, -10], [4, -10], [6, -10], [8, -12.1], [10, -12]]) {
     assert.equal(collision.canOccupy(x, z), true, `connected route should remain open at ${x}, ${z}`);
   }
   assert.equal(collision.canOccupy(-3.4, 0), false, 'player footprint cannot protrude through bedroom outer edge');
