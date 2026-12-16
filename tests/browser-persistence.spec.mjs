@@ -140,8 +140,8 @@ try {
   };
 
   // Confirm real keyboard movement and investigate the DAY 1 clues through E.
-  await inspectWithControls('clock', [-0.5, -1.9], /멈춰 있는 시계/);
-  await inspectWithControls('photo', [-0.5, -1.9], /낡은 사진/);
+  await inspectWithControls('clock', [-0.57, -0.98], /멈춰 있는 시계/);
+  await inspectWithControls('photo', [-0.57, -0.98], /낡은 사진/);
   const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
   assert.ok(Math.hypot(player.x - initialPlayer.x, player.z - initialPlayer.z) > 0.5, 'WASD input did not move the player');
 
