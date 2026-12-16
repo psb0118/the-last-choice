@@ -54,14 +54,6 @@ try {
   await canvas.click();
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
 
-  // Move toward the photograph using actual keyboard input.
-  await page.keyboard.down('KeyW');
-  await delay(3500);
-  await page.keyboard.up('KeyW');
-  await page.keyboard.down('KeyA');
-  await delay(3000);
-  await page.keyboard.up('KeyA');
-
   // Aim at the photograph with actual mouse movement. Telemetry supplies only
   // world coordinates; target acquisition still comes from the game's raycaster.
   const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
@@ -78,9 +70,16 @@ try {
   await page.mouse.move(640, 360);
   await page.mouse.move(640 + mouseDx, 360 + mouseDy, { steps: 12 });
   await delay(250);
+  // Walk straight toward the object using real sprint + forward key input.
+  // The software-rendered CI browser has a low frame rate, so allow enough wall time.
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('KeyW');
+  await delay(8000);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('Shift');
   const aimedState = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
   console.log('Physical input telemetry:', JSON.stringify({ player, photo, desiredYaw, desiredPitch, mouseDx, mouseDy, aimedState }));
-  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().targetId === 'photo', null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().targetId === 'photo', null, { timeout: 10000 });
   await page.keyboard.press('KeyE');
   await page.locator('#inspect').waitFor({ state: 'visible' });
   assert.match(await page.locator('#inspect-title').textContent(), /낡은 사진/);
