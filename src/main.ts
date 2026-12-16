@@ -289,7 +289,14 @@ function closePanel(panel: HTMLElement) {
     mirrorEventTriggered = true;
     mirrorEndTonePlayed = false;
     mirrorXHistory.length = 0;
-    mirrorRevealAt = performance.now() + 2500;
+    const mirrorEventStartedAt = performance.now();
+    mirrorRevealAt = mirrorEventStartedAt + 2500;
+    lastMajorEventAt = mirrorEventStartedAt;
+    // The mirror is the primary first-clue scare; do not stack the corridor shadow on top.
+    if (firstInspectionOmenPending && !firstInspectionOmenTriggered) {
+      firstInspectionOmenPending = false;
+      firstInspectionOmenTriggered = true;
+    }
     mirrorSilhouette.visible = true;
   }
   if (target === 'inspect' && firstInspectionOmenPending && !firstInspectionOmenTriggered) {

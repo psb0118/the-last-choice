@@ -257,3 +257,16 @@ test('corridor shadow expiry clears transient scene state', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /if \(shadowFrame\.expired\) \{[\s\S]*?corridorShadow\.visible = false;[\s\S]*?corridorShadowArms\.rotation\.z = 0;[\s\S]*?corridorShadow\.rotation\.y = 0;[\s\S]*?corridorHeadTarget = 0;[\s\S]*?corridorReactionUntil = 0;/);
 });
+
+
+test('mirror reveal joins the major-event cooldown and takes priority over the first-clue corridor omen', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const mirrorStart = main.indexOf("if (target === 'inspect' && mirrorRevealPending)");
+  const firstClueStart = main.indexOf("if (target === 'inspect' && firstInspectionOmenPending");
+  assert.ok(mirrorStart >= 0 && firstClueStart > mirrorStart);
+  const mirrorBlock = main.slice(mirrorStart, firstClueStart);
+  assert.match(mirrorBlock, /lastMajorEventAt = mirrorEventStartedAt/);
+  assert.match(mirrorBlock, /firstInspectionOmenPending = false/);
+  assert.match(mirrorBlock, /firstInspectionOmenTriggered = true/);
+  assert.match(mirrorBlock, /mirrorSilhouette\.visible = true/);
+});
