@@ -112,6 +112,49 @@ test('partially damaged v4 saves recover valid progress and reset only invalid f
   assert.deepEqual(loaded.storyDialogueHistory, ['0:truth', '1:trust']);
 });
 
+test('invalid daily choices and relationship scores cannot distort recovered campaign state', () => {
+  const damaged = {
+    ...createInitialState(),
+    dailyChoices: [
+      '1:trust',
+      '1:doubt',
+      '2:trust',
+      '11:doubt',
+      '3:unknown',
+      'not-a-day:trust',
+      '4:doubt',
+      42
+    ],
+    trust: 1e308,
+    doubt: 2.5
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(damaged));
+
+  const loaded = loadState();
+  assert.deepEqual(loaded.dailyChoices, ['1:trust', '2:trust', '4:doubt']);
+  assert.equal(loaded.trust, 0);
+  assert.equal(loaded.doubt, 0);
+});
+
+test('valid relationship scores remain intact while negative scores are reset', () => {
+  const saved = {
+    ...createInitialState(),
+    dailyChoices: ['10:doubt', '2:trust'],
+    trust: 10,
+    doubt: 3
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+  assert.deepEqual(loadState().dailyChoices, ['10:doubt', '2:trust']);
+  assert.equal(loadState().trust, 10);
+  assert.equal(loadState().doubt, 3);
+
+  saved.trust = -1;
+  saved.doubt = 101;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+  assert.equal(loadState().trust, 0);
+  assert.equal(loadState().doubt, 0);
+});
+
 test('completed run count increments once and is retained in the saved state', () => {
   const state = createInitialState();
   assert.equal(getCompletedRuns(), 0);
