@@ -41,6 +41,28 @@ function normalizeStringArray(value: unknown): string[] {
     .slice(0, 200);
 }
 
+function normalizeDailyChoices(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seenDays = new Set<number>();
+  const choices: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const match = /^(10|[1-9]):(trust|doubt)$/.exec(item);
+    if (!match) continue;
+    const day = Number(match[1]);
+    if (seenDays.has(day)) continue;
+    seenDays.add(day);
+    choices.push(item);
+  }
+  return choices;
+}
+
+function normalizeScore(value: unknown): number {
+  return Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 100
+    ? Number(value)
+    : 0;
+}
+
 /**
  * Recover valid fields independently. A damaged counter should not erase a
  * player's otherwise healthy campaign progress.
@@ -102,9 +124,9 @@ function normalizeState(value: unknown): StoryState {
       ? Number(value.day)
       : 1,
     dayInspected: normalizeStringArray(value.dayInspected),
-    dailyChoices: normalizeStringArray(value.dailyChoices),
-    trust: typeof value.trust === 'number' && Number.isFinite(value.trust) ? value.trust : 0,
-    doubt: typeof value.doubt === 'number' && Number.isFinite(value.doubt) ? value.doubt : 0,
+    dailyChoices: normalizeDailyChoices(value.dailyChoices),
+    trust: normalizeScore(value.trust),
+    doubt: normalizeScore(value.doubt),
     morningBriefed: typeof value.morningBriefed === 'boolean' ? value.morningBriefed : false
   };
 }
