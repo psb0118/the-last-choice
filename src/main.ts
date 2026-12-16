@@ -558,6 +558,7 @@ if (import.meta.env.MODE === 'e2e') {
   const testWindow = window as Window & {
     __THE_LAST_CHOICE_TEST__?: {
       inspect: (id: string) => void;
+      aimAtInteractable: (id: string) => string | null;
       attemptSleep: () => void;
       snapshot: () => StoryState;
       playerState: () => { x: number; y: number; z: number; yaw: number; pitch: number; locked: boolean; targetId: string | null };
@@ -569,6 +570,15 @@ if (import.meta.env.MODE === 'e2e') {
       const target = interactables.find(item => item.id === id);
       if (!target) throw new Error(`Unknown test interactable: ${id}`);
       inspect(target);
+    },
+    aimAtInteractable: (id) => {
+      const target = interactables.find(item => item.id === id);
+      if (!target) throw new Error(`Unknown test interactable: ${id}`);
+      const position = target.mesh.getWorldPosition(new THREE.Vector3());
+      camera.lookAt(position);
+      camera.updateMatrixWorld(true);
+      updateTarget();
+      return currentTarget?.id ?? null;
     },
     attemptSleep,
     snapshot: () => JSON.parse(JSON.stringify(state)) as StoryState,
