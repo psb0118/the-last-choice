@@ -97,6 +97,7 @@ try {
   await page.keyboard.press('KeyN');
   await page.locator('#notebook').waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().locked, null, { timeout: 5000 });
 
   // Walk to safe approach points using real WASD movement. The bridge only steers
   // the camera toward a waypoint; it never moves the player or opens an inspection.
