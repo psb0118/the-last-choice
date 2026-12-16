@@ -76,8 +76,11 @@ try {
   const mouseDx = Math.round((player.yaw - desiredYaw) / sensitivity);
   const mouseDy = Math.round((player.pitch - desiredPitch) / sensitivity);
   await page.mouse.move(640, 360);
-  await page.mouse.move(640 - mouseDx, 360 - mouseDy);
-  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().targetId === 'photo', { timeout: 5000 });
+  await page.mouse.move(640 - mouseDx, 360 - mouseDy, { steps: 12 });
+  await delay(250);
+  const aimedState = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+  console.log('Physical input telemetry:', JSON.stringify({ player, photo, desiredYaw, desiredPitch, mouseDx, mouseDy, aimedState }));
+  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().targetId === 'photo', null, { timeout: 5000 });
   await page.keyboard.press('KeyE');
   await page.locator('#inspect').waitFor({ state: 'visible' });
   assert.match(await page.locator('#inspect-title').textContent(), /낡은 사진/);
