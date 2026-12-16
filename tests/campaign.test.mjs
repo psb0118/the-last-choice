@@ -1,4 +1,8 @@
 import test from 'node:test';
+import * as THREE from 'three';
+import { createRoom } from '../src/room.ts';
+import { createCollisionSystem } from '../src/collision.ts';
+import { findInteractableAncestor } from '../src/targeting.ts';
 import { getNextEndingRunNumber } from '../src/state.ts';
 import assert from 'node:assert/strict';
 import { DAILY_MISSIONS, getDailyMission, getMissionProgress, canSleep, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getMemoryRoomTraces, getUnobservedPropDriftProgress } from '../src/campaign.ts';
@@ -692,4 +696,52 @@ test('the final-day objective set is exactly the eight core clues used by the fi
     'drawer-paper', 'archive-recorder', 'archive-files'
   ];
   assert.deepEqual(getDailyMission(10).required, expected);
+});
+
+
+test('DAY 3 recorder and DAY 6 archive files are reachable and unobstructed from playable positions', () => {
+  const scene = new THREE.Scene();
+  const colliders = [];
+  const interactables = [];
+  createRoom(scene, colliders, interactables);
+  scene.updateMatrixWorld(true);
+
+  const collision = createCollisionSystem(
+    colliders,
+    { minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55 },
+    0.28
+  );
+  const targetObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
+  const raycaster = new THREE.Raycaster();
+  raycaster.near = 0.05;
+  raycaster.far = 3.2;
+
+  const routes = [
+    { id: 'archive-recorder', origin: new THREE.Vector3(4.45, 1.65, -10.45) },
+    { id: 'archive-files', origin: new THREE.Vector3(6.95, 1.65, -7.95) }
+  ];
+
+  for (const route of routes) {
+    assert.equal(
+      collision.canOccupy(route.origin.x, route.origin.z),
+      true,
+      `player must be able to stand at the inspection position for ${route.id}`
+    );
+
+    const target = scene.getObjectByName(route.id);
+    assert.ok(target, `missing scene object for ${route.id}`);
+    const destination = target.getWorldPosition(new THREE.Vector3());
+    raycaster.set(route.origin, destination.sub(route.origin).normalize());
+
+    const targetHit = raycaster.intersectObjects(targetObjects, true)[0];
+    assert.ok(targetHit, `${route.id} must be hit by the interaction ray`);
+    const candidate = findInteractableAncestor(targetHit.object, interactables);
+    assert.equal(candidate?.id, route.id, `interaction ray must resolve to ${route.id}`);
+
+    const sceneHit = raycaster.intersectObjects(scene.children, true)[0];
+    assert.ok(sceneHit, `scene occlusion ray must hit ${route.id}`);
+    const sceneOwner = findInteractableAncestor(sceneHit.object, interactables);
+    assert.equal(sceneOwner?.id, route.id, `${route.id} must not be hidden behind another object`);
+    assert.ok(sceneHit.distance <= targetHit.distance + 0.025);
+  }
 });
