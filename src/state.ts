@@ -50,6 +50,10 @@ function isValidState(value: unknown): value is StoryState {
     && Number.isFinite(v.trust) && Number.isFinite(v.doubt)
     && typeof v.morningBriefed === 'boolean';
 }
+export function shouldResumeFinalConversation(state: StoryState): boolean {
+  return state.day === 10 && state.choice !== null && state.ending === null;
+}
+
 export function loadState(): StoryState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);

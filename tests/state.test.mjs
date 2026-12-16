@@ -10,7 +10,8 @@ import {
   getCompletedRuns,
   recordCompletedRun,
   getEndingHistory,
-  recordEndingHistory
+  recordEndingHistory,
+  shouldResumeFinalConversation
 } from '../src/state.ts';
 
 function createStorage() {
@@ -194,4 +195,30 @@ test('completed-run counter failure rolls back the saved completion flag', () =>
   assert.equal(state.completedRunRecorded, false);
   assert.equal(loadState().completedRunRecorded, false);
   assert.equal(getCompletedRuns(), 0);
+});
+
+
+test('final conversation resumes after reload only when DAY 10 has an active unfinished choice', () => {
+  const state = createInitialState();
+  state.day = 10;
+  state.choice = 'help';
+  state.storyStep = 2;
+  assert.equal(shouldResumeFinalConversation(state), true);
+
+  state.ending = 'truth';
+  assert.equal(shouldResumeFinalConversation(state), false);
+
+  state.ending = null;
+  state.choice = null;
+  assert.equal(shouldResumeFinalConversation(state), false);
+
+  state.choice = 'leave';
+  state.day = 9;
+  assert.equal(shouldResumeFinalConversation(state), false);
+});
+
+test('game startup restores the saved final conversation instead of returning to free movement', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /if \(shouldResumeFinalConversation\(state\)\)\s*\{\s*openPanel\(ui\.story\);\s*renderStory\(\);\s*document\.exitPointerLock\(\);\s*return;/);
 });

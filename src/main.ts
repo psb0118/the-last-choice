@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, type StoryState } from './state';
+import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, shouldResumeFinalConversation, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
 import { applyRoomState } from './room-state.ts';
@@ -1212,6 +1212,12 @@ ui.start.addEventListener('click', () => {
     state = createInitialState();
     save();
     storyStep = 0;
+  }
+  if (shouldResumeFinalConversation(state)) {
+    openPanel(ui.story);
+    renderStory();
+    document.exitPointerLock();
+    return;
   }
   if (!state.morningBriefed) showDayBriefing();
   else renderer.domElement.requestPointerLock();
