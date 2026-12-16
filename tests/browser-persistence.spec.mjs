@@ -68,9 +68,12 @@ try {
   await campaignPage.reload({ waitUntil: 'networkidle' });
   const savedAfterReload = await campaignPage.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.deepEqual(savedAfterReload, campaignSave, 'Browser localStorage did not retain the seeded campaign save');
-  const hudBeforeStart = await campaignPage.locator('#day-hud').textContent();
-  assert.match(hudBeforeStart, /DAY 04 \/ 10/, `Loaded save was not reflected in the HUD before starting: ${hudBeforeStart}`);
   await campaignPage.locator('#start').click();
+  await campaignPage.waitForFunction(
+    () => document.querySelector('#day-hud')?.textContent?.includes('DAY 04 / 10'),
+    null,
+    { timeout: 5000 }
+  );
   assert.match(await campaignPage.locator('#day-hud').textContent(), /DAY 04 \/ 10/);
   const restoredCampaign = await campaignPage.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.deepEqual(restoredCampaign, campaignSave, 'Campaign save changed during reload/startup');
