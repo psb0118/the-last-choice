@@ -55,16 +55,25 @@ try {
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
   const initialPlayer = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
 
-  // Walk within the game's 3.2m interaction range before testing the bed.
-  // The starting position is intentionally farther away than a valid interaction distance.
+  // Walk toward the bed with real diagonal WASD input. The intro transition can
+  // temporarily suppress movement, so wait for the measured player position rather
+  // than assuming a fixed key-hold duration is enough.
+  const bedPosition = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.interactablePosition('bed'));
+  assert.ok(bedPosition, 'Bed interactable position was not available');
   await page.keyboard.down('Shift');
   await page.keyboard.down('KeyW');
-  await delay(480);
-  await page.keyboard.up('KeyW');
   await page.keyboard.down('KeyA');
-  await delay(520);
-  await page.keyboard.up('KeyA');
-  await page.keyboard.up('Shift');
+  try {
+    await page.waitForFunction(() => {
+      const player = window.__THE_LAST_CHOICE_TEST__.playerState();
+      const bed = window.__THE_LAST_CHOICE_TEST__.interactablePosition('bed');
+      return !!bed && Math.hypot(player.x - bed.x, player.z - bed.z) < 2.8;
+    }, null, { timeout: 10000 });
+  } finally {
+    await page.keyboard.up('KeyA');
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('Shift');
+  }
 
   // Exercise the real raycaster → target prompt → E-key route, not the direct inspect bridge.
   const aimedTarget = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.aimAtInteractable('bed'));
