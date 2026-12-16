@@ -21,3 +21,11 @@ export function shouldMaintainNpcGaze(isWatching: boolean, elapsedSinceLookAwayM
   if (isWatching) return true;
   return Number.isFinite(elapsedSinceLookAwayMs) && elapsedSinceLookAwayMs >= 0 && elapsedSinceLookAwayMs < holdDurationMs;
 }
+
+
+/** Converts elapsed frame time into a frame-rate-independent mood interpolation factor. */
+export function getNpcMoodBlend(dt: number): number {
+  if (!Number.isFinite(dt) || dt <= 0) return 0;
+  const safeDelta = Math.min(dt, 0.25);
+  return 1 - Math.exp(-1.8 * safeDelta);
+}

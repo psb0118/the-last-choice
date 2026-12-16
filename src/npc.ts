@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createNpcMemory } from './npc-memory.ts';
+import { getNpcMoodBlend } from './npc-behavior.ts';
 export * from './npc-behavior.ts';
 
 export interface NpcMoodTarget {
@@ -52,7 +53,7 @@ export function createNpcController(options: NpcControllerOptions) {
 
   function updateMood(dt: number, time: number, storyVisible: boolean, hasArchiveEvidence: boolean) {
     if (!moodActive || !storyVisible) return;
-    const moodBlend = Math.min(1, dt * 1.8);
+    const moodBlend = getNpcMoodBlend(dt);
     outsideFigure.position.x = THREE.MathUtils.lerp(outsideFigure.position.x, moodTarget.x, moodBlend);
     outsideFigure.position.z = THREE.MathUtils.lerp(outsideFigure.position.z, moodTarget.z, moodBlend);
     figureBody.rotation.z = THREE.MathUtils.lerp(figureBody.rotation.z, moodTarget.bodyTilt, moodBlend);

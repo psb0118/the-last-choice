@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNpcMemory } from '../src/npc-memory.ts';
-import { getNpcBehavior, shouldMaintainNpcGaze } from '../src/npc-behavior.ts';
+import { getNpcBehavior, getNpcMoodBlend, shouldMaintainNpcGaze } from '../src/npc-behavior.ts';
 
 test('NPC memory remembers sustained gaze and briefly avoids direct eye contact', () => {
   const memory = createNpcMemory();
@@ -88,4 +88,32 @@ test('NPC behavior remains stable for invalid gaze durations', () => {
     assert.equal(behavior.avoidGaze, false);
     assert.equal(behavior.gazeYawOffset, 0);
   }
+});
+
+
+test('NPC mood interpolation is stable across common frame rates', () => {
+  const blendAtRate = (fps) => {
+    const dt = 1 / fps;
+    let remaining = 1;
+    for (let frame = 0; frame < fps; frame += 1) {
+      remaining *= 1 - getNpcMoodBlend(dt);
+    }
+    return 1 - remaining;
+  };
+
+  const at30 = blendAtRate(30);
+  const at60 = blendAtRate(60);
+  const at120 = blendAtRate(120);
+  assert.ok(Math.abs(at30 - at60) < 1e-10);
+  assert.ok(Math.abs(at60 - at120) < 1e-10);
+});
+
+test('NPC mood interpolation ignores invalid time and caps long frame gaps', () => {
+  assert.equal(getNpcMoodBlend(0), 0);
+  assert.equal(getNpcMoodBlend(-1), 0);
+  assert.equal(getNpcMoodBlend(Number.NaN), 0);
+  assert.equal(getNpcMoodBlend(Number.POSITIVE_INFINITY), 0);
+  assert.equal(getNpcMoodBlend(0.25), getNpcMoodBlend(5));
+  assert.ok(getNpcMoodBlend(1 / 60) > 0);
+  assert.ok(getNpcMoodBlend(1 / 60) < 1);
 });
