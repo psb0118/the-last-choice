@@ -745,3 +745,59 @@ test('DAY 3 recorder and DAY 6 archive files are reachable and unobstructed from
     assert.ok(sceneHit.distance <= targetHit.distance + 0.025);
   }
 });
+
+
+test('DAY 10 final door is reachable from the corridor, correctly gated, and opens only with the clue code', async () => {
+  const scene = new THREE.Scene();
+  const colliders = [];
+  const interactables = [];
+  const room = createRoom(scene, colliders, interactables);
+  scene.updateMatrixWorld(true);
+
+  const collision = createCollisionSystem(
+    colliders,
+    { minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55 },
+    0.28
+  );
+  const approach = new THREE.Vector3(0, 1.65, -14.2);
+  assert.equal(collision.canOccupy(approach.x, approach.z), true,
+    'player must be able to stand in front of the final door');
+
+  const doorTarget = interactables.find(item => item.id === 'door');
+  assert.ok(doorTarget, 'the final door must be registered as an interactable');
+  assert.equal(getInteractionRoute(doorTarget.action), 'puzzle');
+
+  const doorCenter = doorTarget.mesh.getWorldPosition(new THREE.Vector3());
+  const raycaster = new THREE.Raycaster(approach, doorCenter.sub(approach).normalize(), 0.05, 3.2);
+  const hit = raycaster.intersectObjects(scene.children, true)[0];
+  assert.ok(hit, 'the final door must be visible to the interaction ray');
+  assert.equal(findInteractableAncestor(hit.object, interactables)?.id, 'door',
+    'the first visible hit must resolve to the final door');
+
+  const allClues = [
+    'photo', 'clock', 'note', 'mirror', 'boarded-window',
+    'drawer-paper', 'archive-recorder', 'archive-files'
+  ];
+  assert.equal(canOpenFinalDoor(9, allClues, allClues), false,
+    'the door must remain locked before DAY 10');
+  assert.equal(canOpenFinalDoor(10, allClues.slice(0, 7), allClues), false,
+    'the door must remain locked when the final daily objective is incomplete');
+  assert.equal(canOpenFinalDoor(10, allClues, allClues.slice(0, 7)), false,
+    'the door must remain locked when one core clue has not been collected');
+  assert.equal(canOpenFinalDoor(10, allClues, allClues), true,
+    'the door gate must pass only after all eight objectives and clues are complete');
+
+  assert.equal(isCorrectPuzzleCode('317'), true);
+  assert.equal(isCorrectPuzzleCode(' 317 '), true);
+  assert.equal(isCorrectPuzzleCode('371'), false);
+  assert.equal(isCorrectPuzzleCode(''), false);
+
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /if\s*\(!canOpenFinalDoor\(state\.day,state\.dayInspected,state\.inspected\)\)/);
+  assert.match(main, /if \(isCorrectPuzzleCode\(ui\.puzzleCode\.value\)\)/);
+  assert.match(main, /function revealDoor\(\)/);
+  assert.match(main, /outsideFigure\.visible = true/);
+  assert.match(main, /colliders\.splice\(index, 1\)/);
+  assert.match(main, /window\.setTimeout\(\(\) => beginStory\(\), 650\)/);
+});
