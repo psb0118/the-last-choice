@@ -59,7 +59,7 @@ try {
     dailyChoices: ['1:trust', '2:doubt', '3:trust', '4:doubt'],
     trust: 4,
     doubt: 2,
-    morningBriefed: true
+    morningBriefed: false
   };
   await campaignPage.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
     key: saveKey,
@@ -69,12 +69,8 @@ try {
   const savedAfterReload = await campaignPage.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.deepEqual(savedAfterReload, campaignSave, 'Browser localStorage did not retain the seeded campaign save');
   await campaignPage.locator('#start').click();
-  await campaignPage.waitForFunction(
-    () => document.querySelector('#day-hud')?.textContent?.includes('DAY 04 / 10'),
-    null,
-    { timeout: 5000 }
-  );
-  assert.match(await campaignPage.locator('#day-hud').textContent(), /DAY 04 \/ 10/);
+  await campaignPage.locator('#sleep-title').waitFor({ state: 'visible' });
+  assert.match(await campaignPage.locator('#sleep-title').textContent(), /DAY 04/);
   const restoredCampaign = await campaignPage.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.deepEqual(restoredCampaign, campaignSave, 'Campaign save changed during reload/startup');
   assert.deepEqual(campaignErrors, [], 'Browser runtime errors occurred during campaign restore');
