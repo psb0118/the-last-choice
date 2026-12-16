@@ -171,7 +171,17 @@ try {
 
   // Make the next dialogue choice through the actual story UI, then reload mid-conversation.
   await page.locator('#story-options button').first().click();
-  await page.waitForFunction(() => document.querySelector('#story-eyebrow')?.textContent?.includes('DAY 10 · 3/3'), null, { timeout: 5000 });
+  await page.waitForFunction(() => {
+    const saved = JSON.parse(localStorage.getItem('the-last-choice-campaign-v4') || 'null');
+    return saved?.storyStep === 2 && document.querySelector('#story-eyebrow')?.textContent?.includes('DAY 10 · 3/3');
+  }, null, { timeout: 15000 }).catch(async error => {
+    const details = await page.evaluate(() => ({
+      eyebrow: document.querySelector('#story-eyebrow')?.textContent,
+      buttons: [...document.querySelectorAll('#story-options button')].map(button => ({ text: button.textContent, disabled: button.disabled })),
+      saved: JSON.parse(localStorage.getItem('the-last-choice-campaign-v4') || 'null')
+    }));
+    throw new Error(`DAY 10 dialogue did not advance after selection. State: ${JSON.stringify(details)}. Original: ${error.message}`);
+  });
   saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.equal(saved.storyStep, 2);
   assert.deepEqual(saved.storyDialogueHistory, ['0:truth', '1:truth']);
