@@ -137,7 +137,7 @@ try {
         prompt: document.querySelector('#prompt')?.textContent,
         inspectClass: document.querySelector('#inspect')?.className
       }));
-      throw new Error(`E key did not open ${id} inspection. Input state: ${JSON.stringify(state)}. Original: ${error.message}`);
+      throw new Error(`E key did not open ${id} inspection. Input state: ${JSON.stringify(state)}. Runtime errors: ${JSON.stringify(errors)}. Original: ${error.message}`);
     });
     assert.match(await page.locator('#inspect-title').textContent(), titlePattern);
     await page.locator('#close-inspect').click();
