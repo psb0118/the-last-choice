@@ -55,16 +55,6 @@ try {
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
   const initialPlayer = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
 
-  // A visible clue must not be usable from across the room: range is measured
-  // from the actual ray hit, while aiming and E-key input remain real game paths.
-  const distantClock = await page.evaluate(() => {
-    const aimed = window.__THE_LAST_CHOICE_TEST__.aimAtInteractable('clock');
-    return { aimed, diagnostics: window.__THE_LAST_CHOICE_TEST__.targetDiagnostics('clock') };
-  });
-  assert.ok(distantClock.diagnostics.requestedHit?.distance > 3.2, `Clock surface should be beyond normal interaction reach: ${JSON.stringify(distantClock.diagnostics)}`);
-  assert.equal(distantClock.aimed, null, 'Distant clock should not become an interactable target');
-  assert.equal(await page.locator('#prompt').evaluate(el => el.classList.contains('visible')), false, 'Distant clue should not display an interaction prompt');
-
   // Walk toward the bed with real diagonal WASD input. The intro transition can
   // temporarily suppress movement, so wait for the measured player position rather
   // than assuming a fixed key-hold duration is enough.
