@@ -27,8 +27,8 @@ export const SAVE_KEY = 'the-last-choice-campaign-v4';
 export const COMPLETED_RUNS_KEY = 'the-last-choice-completed-runs-v1';
 export const createInitialState = (): StoryState => ({
   version: 4, choice: null, inspected: [], completedRunRecorded: false,
-  storyStep: 0, storyChoices: [], storyDialogueHistory: [], truth: false, ending: null,
-  day: 1, dayInspected: [], dailyChoices: [], trust: 0, doubt: 0, morningBriefed: false, roomReturnCount: 0
+  storyStep: 0, storyChoices: [], truth: false, ending: null,
+  day: 1, dayInspected: [], dailyChoices: [], trust: 0, doubt: 0, morningBriefed: false
 });
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
