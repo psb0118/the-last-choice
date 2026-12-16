@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/state.ts';
-import { getStoryChapter, getStoryEnding, evaluateEnding, getNpcMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcHabitChangeLine, getNpcResponseTiming } from '../src/story.ts';
+import { getStoryChapter, getStoryEnding, evaluateEnding, getNpcMemory, getNpcDialogueBranch, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcHabitChangeLine, getNpcResponseTiming } from '../src/story.ts';
 
 test('story chapter selection clamps to the available range', () => {
   const state = createInitialState();
@@ -26,6 +26,35 @@ test('the visitor names the first clue actually inspected in the final conversat
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.ok(main.includes(`const memoryLine = step === 0
     ? memory.evidenceLine`));
+});
+
+test('final NPC dialogue branch responds to evidence and relationship history', () => {
+  const base = { choice: 'help', dailyChoices: [], trust: 0, doubt: 0, inspected: [] };
+  const uncertain = getNpcDialogueBranch(base, 0);
+  assert.equal(uncertain.branch, 'uncertain');
+
+  const compassionate = getNpcDialogueBranch({
+    ...base, trust: 4, dailyChoices: ['day-1:trust', 'day-2:trust']
+  }, 0);
+  assert.equal(compassionate.branch, 'compassionate');
+  assert.match(compassionate.line, /혼자 두지 않으려 했지/);
+
+  const guarded = getNpcDialogueBranch({
+    ...base, choice: 'leave', doubt: 4, dailyChoices: ['day-1:doubt', 'day-2:doubt']
+  }, 0);
+  assert.equal(guarded.branch, 'guarded');
+  assert.match(guarded.line, /처음부터 나를 믿지 않았지/);
+
+  const investigator = getNpcDialogueBranch({
+    ...base, inspected: ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'drawer-paper']
+  }, 2);
+  assert.equal(investigator.branch, 'investigator');
+  assert.match(investigator.line, /마지막 판단도 네가 내려/);
+  assert.match(investigator.optionLabels[0], /모든 기록/);
+
+  assert.notEqual(uncertain.line, compassionate.line);
+  assert.notEqual(compassionate.line, guarded.line);
+  assert.notEqual(guarded.line, investigator.line);
 });
 
 test('ending requires both truth and compassion; stay always repeats', () => {
