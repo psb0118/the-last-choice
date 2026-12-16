@@ -132,6 +132,7 @@ try {
       const state = await page.evaluate(() => ({
         player: window.__THE_LAST_CHOICE_TEST__.playerState(),
         input: window.__THE_LAST_CHOICE_TEST__.inputState(),
+        inputHandler: window.__THE_LAST_CHOICE_INPUT_DEBUG__ ?? null,
         lastKey: window.__E2E_LAST_KEYDOWN ?? null,
         pointerLocked: document.pointerLockElement !== null,
         prompt: document.querySelector('#prompt')?.textContent,
