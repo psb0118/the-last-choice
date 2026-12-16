@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/state.ts';
-import { getStoryChapter, getStoryEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcHabitChangeLine, getNpcResponseTiming } from '../src/story.ts';
+import { getStoryChapter, getStoryEnding, evaluateEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcHabitChangeLine, getNpcResponseTiming } from '../src/story.ts';
 
 test('story chapter selection clamps to the available range', () => {
   const state = createInitialState();
@@ -241,4 +241,51 @@ test('ending history stores skipped optional investigation IDs without changing 
   assert.match(state, /uninspectedOptional,/);
   assert.match(state, /maintenance-log.*maintenance-breaker/);
   assert.match(state, /clues: clueIds\.filter/);
+});
+
+
+test('final ending evaluation requires all eight unique clues, enough daily choices, truth, and compassion', () => {
+  const complete = createInitialState();
+  complete.choice = 'help';
+  complete.truth = true;
+  complete.trust = 4;
+  complete.doubt = 1;
+  complete.dailyChoices = Array.from({ length: 8 }, (_, i) => `day-${i + 1}:trust`);
+  complete.inspected = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'];
+
+  const truth = evaluateEnding(complete, 'escape');
+  assert.equal(truth.ending, 'truth');
+  assert.equal(truth.clueCount, 8);
+  assert.equal(truth.choiceCount, 8);
+
+  const missingClue = { ...complete, inspected: complete.inspected.slice(1) };
+  assert.equal(evaluateEnding(missingClue, 'escape').ending, 'escape');
+
+  const tooFewChoices = { ...complete, dailyChoices: complete.dailyChoices.slice(0, 7) };
+  assert.equal(evaluateEnding(tooFewChoices, 'escape').ending, 'escape');
+
+  const noTruth = { ...complete, truth: false };
+  assert.equal(evaluateEnding(noTruth, 'escape').ending, 'escape');
+
+  const noCompassion = { ...complete, choice: 'leave' };
+  assert.equal(evaluateEnding(noCompassion, 'escape').ending, 'escape');
+
+  assert.equal(evaluateEnding({ ...complete, trust: 0, doubt: 4 }, 'escape').ending, 'escape');
+  assert.equal(evaluateEnding({ ...complete, trust: 0, doubt: 4 }, 'stay').ending, 'stay');
+});
+
+test('NPC inspection habit memory uses actual repeated counts and never invents a skipped clue too early', async () => {
+  const { getNpcHabitMemory } = await import('../src/story.ts');
+  const early = getNpcHabitMemory({ photo: 1, clock: 1 }, ['photo','clock']);
+  assert.equal(early.repeatedTarget, null);
+  assert.equal(early.skippedTarget, null);
+
+  const repeated = getNpcHabitMemory({ photo: 3, clock: 1, note: 1 }, ['photo','clock','note']);
+  assert.equal(repeated.repeatedTarget, 'photo');
+  assert.equal(repeated.skippedTarget, null);
+  assert.match(repeated.line, /사진을 여러 번 확인했지/);
+
+  const skipped = getNpcHabitMemory({ photo: 3, clock: 1, note: 1, mirror: 1 }, ['photo','clock','note','mirror']);
+  assert.equal(skipped.skippedTarget, 'boarded-window');
+  assert.match(skipped.line, /못 박힌 창문은 끝내 확인하지 않았어/);
 });
