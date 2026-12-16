@@ -52,7 +52,7 @@ try {
   assert.equal(await page.evaluate(() => Boolean(window.__THE_LAST_CHOICE_TEST__)), true, 'E2E telemetry bridge was not installed');
   const canvas = page.locator('#game canvas');
   await canvas.click();
-  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });\n  const initialPlayer = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
 
   // Navigate through the open central aisle with real WASD + sprint input,
   // then approach the clock from its unobstructed front side.
@@ -65,9 +65,17 @@ try {
   await page.keyboard.up('KeyA');
   await page.keyboard.up('Shift');
 
+  // N opens and closes the compact progress panel without trapping pointer lock.
+  await page.keyboard.press('KeyN');
+  await page.locator('#notebook').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#notebook-progress').textContent(), /오늘 임무 0\/2/);
+  await page.keyboard.press('KeyN');
+  await page.locator('#notebook').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+
   // Confirm real keyboard movement, then use the E2E bridge for deterministic clue inspection.
   const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
-  assert.ok(Math.hypot(player.x, player.z) > 1, 'WASD input did not move the player');
+  assert.ok(Math.hypot(player.x - initialPlayer.x, player.z - initialPlayer.z) > 0.5, 'WASD input did not move the player');
   await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.inspect('clock'));
   await page.locator('#inspect').waitFor({ state: 'visible' });
   assert.match(await page.locator('#inspect-title').textContent(), /멈춰 있는 시계/);
