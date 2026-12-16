@@ -91,7 +91,11 @@ export function applyDailyRoomChanges(scene: THREE.Scene, day: number, inspectio
   }
   if (breakerSwitch) breakerSwitch.rotation.z = day >= 7 ? -0.42 : 0.42;
 
-  // Recorder evidence leaves a single, persistent fingerprint on the bedroom mirror.\n  const recorderTrace = scene.getObjectByName('memory-trace-archive-recorder');\n  if (recorderTrace) recorderTrace.visible = inspected.includes('archive-recorder');\n\n  // Every repeatedly inspected object keeps its own faint fingerprint trace.
+  // Recorder evidence leaves a single, persistent fingerprint on the bedroom mirror.
+  const recorderTrace = scene.getObjectByName('memory-trace-archive-recorder');
+  if (recorderTrace) recorderTrace.visible = inspected.includes('archive-recorder');
+
+  // Every repeatedly inspected object keeps its own faint fingerprint trace.
   for (const id of ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']) {
     const mark = scene.getObjectByName(`memory-trace-${id}`);
     if (mark) mark.visible = Boolean(traceMap[id]);
@@ -632,7 +636,9 @@ createMemoryFingerprint(scene, 'drawer-paper', [2.55, .817, .34], [-Math.PI/2, 0
 createMemoryFingerprint(scene, 'photo', [-2.45, 1.35, -2.552]);
 createMemoryFingerprint(scene, 'clock', [-1.35, 2.55, -3.772]);
 createMemoryFingerprint(scene, 'note', [2.55, .967, .35], [-Math.PI/2, 0, 0]);
-createMemoryFingerprint(scene, 'archive-files', [6.95, 1.195, -8.65], [-Math.PI/2, 0, 0]);\n// The recorder's evidence leaves a faint print on the bedroom mirror after it is found.\ncreateMemoryFingerprint(scene, 'archive-recorder', [2.55, 1.13, -3.724]);
+createMemoryFingerprint(scene, 'archive-files', [6.95, 1.195, -8.65], [-Math.PI/2, 0, 0]);
+// The recorder's evidence leaves a faint print on the bedroom mirror after it is found.
+createMemoryFingerprint(scene, 'archive-recorder', [2.55, 1.13, -3.724]);
 
 
   return {
