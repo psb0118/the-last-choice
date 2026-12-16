@@ -69,3 +69,13 @@ test('finding the archive recorder leaves a persistent fingerprint on the bedroo
   applyRoomState(scene, { day: 4, dailyChoices: [], inspected: [] });
   assert.equal(mark.visible, false);
 });
+
+test('recorder evidence fingerprint receives the same flashlight reveal treatment as other room traces', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const mainSource = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const match = mainSource.match(/const memoryTraceMarks = \[([^\]]+)\]/);
+  assert.ok(match, 'memory trace focus list must exist');
+  const traceIds = [...match[1].matchAll(/'([^']+)'/g)].map(entry => entry[1]);
+  assert.ok(traceIds.includes('archive-recorder'),
+    'the recorder fingerprint on the bedroom mirror must brighten when illuminated');
+});

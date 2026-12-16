@@ -98,7 +98,7 @@ const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.
 const centerScreen = new THREE.Vector2(0, 0);
 applyRoomState(scene, state);
 const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorFalseDoor } = room;
-const memoryTraceMarks = ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files']
+const memoryTraceMarks = ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files','archive-recorder']
   .map(id => scene.getObjectByName(`memory-trace-${id}`))
   .filter((mark): mark is THREE.Group => mark instanceof THREE.Group);
 // Decorative props drift only while outside the player's view.
