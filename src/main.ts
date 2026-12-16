@@ -790,8 +790,9 @@ function renderStory() {
   const habitMemory = getNpcHabitMemory(state.inspectionCounts ?? {}, state.inspected);
   const lastChoice = [...history].reverse().find(item => item.startsWith(`${step - 1}:`))?.split(':')[1];
   const claimLine = lastChoice === 'claim-files' || lastChoice === 'claim-first-photo' ? replyMemory.line : '';
-  const memoryLine = previousRunMemory.line
-    || repetitionMemory.line
+  const memoryLine = step === 0
+    ? memory.evidenceLine
+    : previousRunMemory.line || repetitionMemory.line
     || (step === 1 ? habitMemory.line : '')
     || consistencyMemory.line
     || (!claimLine ? replyMemory.line : '');

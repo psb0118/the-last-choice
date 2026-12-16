@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/state.ts';
-import { getStoryChapter, getStoryEnding, evaluateEnding, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcHabitChangeLine, getNpcResponseTiming } from '../src/story.ts';
+import { getStoryChapter, getStoryEnding, evaluateEnding, getNpcMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getFinalSceneProfile, getNpcPreviousRunMemory, getNpcHabitChangeLine, getNpcResponseTiming } from '../src/story.ts';
 
 test('story chapter selection clamps to the available range', () => {
   const state = createInitialState();
@@ -15,6 +15,16 @@ test('first story chapter responds to the recorded first choice', () => {
   assert.match(getStoryChapter(state, 0).body, /젖은 발자국/);
   state.choice = 'leave';
   assert.match(getStoryChapter(state, 0).body, /외면한 것도 선택/);
+});
+
+test('the visitor names the first clue actually inspected in the final conversation', async () => {
+  const base = { dailyChoices: [], inspected: [], trust: 0, doubt: 0, choice: 'help' };
+  assert.match(getNpcMemory({ ...base, inspected: ['photo'] }).evidenceLine, /사진이었어/);
+  assert.match(getNpcMemory({ ...base, inspected: ['clock', 'photo'] }).evidenceLine, /시계부터 확인했지/);
+  assert.match(getNpcMemory({ ...base, inspected: ['archive-recorder'] }).evidenceLine, /녹음기를 먼저 켰지/);
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /const memoryLine = step === 0\\s*\\? memory\\.evidenceLine/);
 });
 
 test('ending requires both truth and compassion; stay always repeats', () => {
