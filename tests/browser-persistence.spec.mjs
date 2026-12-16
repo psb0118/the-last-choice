@@ -123,10 +123,16 @@ try {
     assert.equal(aimed, id, `Live raycaster did not target ${id}: ${JSON.stringify(diagnostics)}`);
     assert.ok(diagnostics.targetHit?.distance <= 3.2, `${id} should be within interaction reach: ${JSON.stringify(diagnostics)}`);
     await page.locator('#prompt').waitFor({ state: 'visible' });
+    await page.evaluate(() => {
+      window.__E2E_LAST_KEYDOWN = null;
+      window.addEventListener('keydown', event => { window.__E2E_LAST_KEYDOWN = { code: event.code, key: event.key, defaultPrevented: event.defaultPrevented }; }, { once: false });
+    });
     await page.keyboard.press('KeyE');
     await page.locator('#inspect').waitFor({ state: 'visible', timeout: 5000 }).catch(async error => {
       const state = await page.evaluate(() => ({
         player: window.__THE_LAST_CHOICE_TEST__.playerState(),
+        input: window.__THE_LAST_CHOICE_TEST__.inputState(),
+        lastKey: window.__E2E_LAST_KEYDOWN ?? null,
         pointerLocked: document.pointerLockElement !== null,
         prompt: document.querySelector('#prompt')?.textContent,
         inspectClass: document.querySelector('#inspect')?.className
