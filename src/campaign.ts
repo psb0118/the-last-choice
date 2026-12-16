@@ -105,6 +105,7 @@ export function getDailyRoomEvent(day:number,id:string):string|null {
 export type NpcHabitProfile = {
   repeatedInspectionCount?: number;
   repeatedInspectionTarget?: string;
+  archiveEvidenceKnown?: boolean;
 };
 export type MemoryRoomTrace = { target:string; repetitions:number };
 /** Selects every repeatedly inspected prop that should carry a subtle physical trace. */
@@ -148,6 +149,16 @@ export function getCorridorReaction(
   let armSpread=0;
   let durationMs=day>=8 ? 1650 : 1250;
   let habitLine='';
+  // Recorder evidence changes the corridor visitor's attention toward the archive wing.
+  if (habits.archiveEvidenceKnown) {
+    xBase = 2.05;
+    zBase = -10.45;
+    rotationY = -0.58;
+    headTurn = 0.72;
+    armSpread = 0.08;
+    durationMs += 300;
+    habitLine = '복도 끝의 인물이 기록실 쪽으로 고개를 돌린 채, 잠시 그곳을 바라봤다.';
+  }
   // Repeatedly examining the same clue makes the visitor appear on that side of the corridor.
   if(repeats>=2) {
     if(habits.repeatedInspectionTarget==='desk-drawer' || habits.repeatedInspectionTarget==='drawer-paper') {

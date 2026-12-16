@@ -1103,7 +1103,7 @@ function tick(time: number) {
       state.trust,
       state.doubt,
       state.inspected.includes('desk-drawer'),
-      { repeatedInspectionCount, repeatedInspectionTarget }
+      { repeatedInspectionCount, repeatedInspectionTarget, archiveEvidenceKnown: state.inspected.includes('archive-recorder') }
     );
     if (reaction) {
       corridorReactionDay = state.day;

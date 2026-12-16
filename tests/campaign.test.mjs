@@ -592,6 +592,18 @@ test('optional archive and maintenance investigations exist without changing the
 });
 
 
+test('corridor visitor turns toward the archive wing only after recorder evidence is found',()=>{
+ const ordinary=getCorridorReaction(5,3);
+ const evidence=getCorridorReaction(5,3,0,0,false,{archiveEvidenceKnown:true});
+ assert.ok(ordinary && evidence);
+ assert.notEqual(evidence.x,ordinary.x);
+ assert.equal(evidence.x,2.05);
+ assert.equal(evidence.z,-10.45);
+ assert.equal(evidence.headTurn,0.72);
+ assert.ok(evidence.durationMs>ordinary.durationMs);
+ assert.match(evidence.message,/기록실 쪽/);
+});
+
 test('corridor NPC changes its position and posture after repeated inspections',()=>{
  const base=getCorridorReaction(5,3);
  const repeated=getCorridorReaction(5,3,0,0,false,{repeatedInspectionCount:3,repeatedInspectionTarget:'desk-drawer'});
