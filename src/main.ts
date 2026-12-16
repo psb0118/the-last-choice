@@ -538,7 +538,7 @@ function attemptSleep() {
   };
 }
 
-if (import.meta.env.DEV) {
+if (import.meta.env.MODE === 'e2e') {
   const testWindow = window as Window & {
     __THE_LAST_CHOICE_TEST__?: {
       inspect: (id: string) => void;

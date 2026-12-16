@@ -6,8 +6,10 @@ import { chromium } from 'playwright';
 const origin = 'http://127.0.0.1:4174';
 const saveKey = 'the-last-choice-campaign-v4';
 const server = spawn('npm', ['run', 'preview', '--', '--outDir', 'dist-e2e', '--host', '127.0.0.1', '--port', '4174', '--strictPort'], {
-  stdio: 'ignore',
-  env: process.env
+  stdio: 'ignore', env: process.env
+});
+const productionServer = spawn('npm', ['run', 'preview', '--', '--outDir', 'dist', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
+  stdio: 'ignore', env: process.env
 });
 let browser;
 try {
@@ -20,6 +22,12 @@ try {
     await delay(500);
   }
   assert.equal(ready, true, 'E2E preview server did not become ready');
+  let productionReady = false;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try { const response = await fetch('http://127.0.0.1:4173'); if (response.ok) { productionReady = true; break; } } catch {}
+    await delay(500);
+  }
+  assert.equal(productionReady, true, 'Production preview server did not become ready');
 
   browser = await chromium.launch({
     headless: true,
@@ -118,9 +126,11 @@ try {
 
   // Production output must not expose the E2E-only bridge.
   const productionPage = await browser.newPage();
-  await productionPage.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' }).catch(() => {});
+  await productionPage.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  assert.equal(await productionPage.evaluate(() => Boolean(window.__THE_LAST_CHOICE_TEST__)), false, 'Production build must not expose the E2E bridge');
   console.log('Gameplay persistence passed: inspect → save → reload → sleep → DAY 2 → inspect → reload → sleep → DAY 3.');
 } finally {
   if (browser) await browser.close();
   server.kill('SIGTERM');
+  productionServer.kill('SIGTERM');
 }
