@@ -52,14 +52,14 @@ try {
   assert.equal(await page.evaluate(() => Boolean(window.__THE_LAST_CHOICE_TEST__)), true, 'E2E telemetry bridge was not installed');
   const canvas = page.locator('#game canvas');
   await canvas.click();
-  await page.waitForFunction(() => document.pointerLockElement !== null, { timeout: 5000 });
+  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
 
   // Move toward the photograph using actual keyboard input.
   await page.keyboard.down('KeyW');
-  await delay(1250);
+  await delay(3500);
   await page.keyboard.up('KeyW');
   await page.keyboard.down('KeyA');
-  await delay(650);
+  await delay(3000);
   await page.keyboard.up('KeyA');
 
   // Aim at the photograph with actual mouse movement. Telemetry supplies only
@@ -76,7 +76,7 @@ try {
   const mouseDx = Math.round((player.yaw - desiredYaw) / sensitivity);
   const mouseDy = Math.round((player.pitch - desiredPitch) / sensitivity);
   await page.mouse.move(640, 360);
-  await page.mouse.move(640 - mouseDx, 360 - mouseDy, { steps: 12 });
+  await page.mouse.move(640 + mouseDx, 360 + mouseDy, { steps: 12 });
   await delay(250);
   const aimedState = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
   console.log('Physical input telemetry:', JSON.stringify({ player, photo, desiredYaw, desiredPitch, mouseDx, mouseDy, aimedState }));
