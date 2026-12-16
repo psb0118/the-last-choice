@@ -158,7 +158,7 @@ test('previous-run memory is shown in the next run DAY 01 briefing', async () =>
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /state\.day === 1 && getCompletedRuns\(\) > 0/);
   assert.match(main, /getNpcPreviousRunMemory\(getEndingHistory\(\), getCompletedRuns\(\), 0, \[\], 0, 0\)/);
-  assert.match(main, /returnMemory\\.line/);
+  assert.match(main, /returnMemory\.line/);
 });
 
 

@@ -7,9 +7,9 @@ test('gameplay lighting prioritizes a narrow flashlight cone over ambient fill',
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   const campaign = await readFile(new URL('../src/campaign.ts', import.meta.url), 'utf8');
   assert.match(main, /PerspectiveCamera\(58,/);
-  assert.match(main, /SpotLight\(0xffdfb5, 14, 9, 0\.52/);
-  assert.match(main, /HemisphereLight\([^\n]+0\.22\)/);
-  assert.match(main, /roomFillLight = new THREE\.PointLight\([^\n]+0\.08/);
+  assert.match(main, /SpotLight\(0xffdfb5, 16, 9, 0\.52/);
+  assert.match(main, /HemisphereLight\([^\n]+0\.3\)/);
+  assert.match(main, /roomFillLight = new THREE\.PointLight\([^\n]+0\.16/);
   assert.match(main, /toneMappingExposure = 0\.9/);
   assert.match(main, /new THREE\.FogExp2\(0x090b10, getDayAtmosphere\(state\.day\)\.fogDensity\)/);
   assert.match(campaign, /Math\.min\(0\.04,getDayAtmosphere\(day\)\.fogDensity \+ stage\*0\.002\)/);

@@ -14,6 +14,9 @@ export function createCollisionSystem(
   function canOccupy(x: number, z: number): boolean {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false;
+    if (bounds.walkableRegions && !bounds.walkableRegions.some(region =>
+      x >= region.minX && x <= region.maxX && z >= region.minZ && z <= region.maxZ
+    )) return false;
 
     return !colliders.some(box => {
       // Find the closest point on the box in the horizontal plane. This models

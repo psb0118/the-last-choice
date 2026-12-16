@@ -466,7 +466,7 @@ function showDayBriefing() {
   ui.sleepCopy.textContent = `${mission.story}\n\n오늘 할 일: ${mission.required.map(id => clueNames[id] ?? id).join(' · ')} (${progress.complete}/${progress.required})`;
   if (state.day === 1 && getCompletedRuns() > 0) {
     const returnMemory = getNpcPreviousRunMemory(getEndingHistory(), getCompletedRuns(), 0, [], 0, 0);
-    if (returnMemory.line) ui.sleepCopy.textContent += `\\n\\n${returnMemory.line}`;
+    if (returnMemory.line) ui.sleepCopy.textContent += `\nn\nn${returnMemory.line}`;
   }
   ui.dayChoices.innerHTML = '';
   const selectedValue = getMorningChoice(state.dailyChoices, state.day);
@@ -529,7 +529,7 @@ function attemptSleep() {
   if(sleepGate.kind === 'incomplete'){
     ui.sleepTitle.textContent='오늘의 임무가 끝나지 않았다';
     const labels: Record<string, string> = { photo:'사진', clock:'시계', note:'쪽지', mirror:'거울', 'boarded-window':'창문', 'desk-drawer':'서랍', 'drawer-paper':'메모', 'archive-recorder':'녹음기', 'archive-files':'기록철' };
-    ui.sleepCopy.textContent = `남은 조사: ${sleepGate.missing.map(id => labels[id] ?? id).join(' · ')}\\n진행도 ${sleepGate.complete}/${sleepGate.required}`;
+    ui.sleepCopy.textContent = `남은 조사: ${sleepGate.missing.map(id => labels[id] ?? id).join(' · ')}\nn진행도 ${sleepGate.complete}/${sleepGate.required}`;
     ui.sleepAction.textContent='계속 조사하기';
     ui.sleepAction.disabled=false;
     ui.sleepAction.onclick=()=>{closePanel(ui.sleep);renderer.domElement.requestPointerLock();};
