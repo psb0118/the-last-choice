@@ -537,6 +537,26 @@ function attemptSleep() {
     showDayBriefing();
   };
 }
+
+if (import.meta.env.DEV) {
+  const testWindow = window as Window & {
+    __THE_LAST_CHOICE_TEST__?: {
+      inspect: (id: string) => void;
+      attemptSleep: () => void;
+      snapshot: () => StoryState;
+    };
+  };
+  testWindow.__THE_LAST_CHOICE_TEST__ = {
+    inspect: (id) => {
+      const target = interactables.find(item => item.id === id);
+      if (!target) throw new Error(`Unknown test interactable: ${id}`);
+      inspect(target);
+    },
+    attemptSleep,
+    snapshot: () => JSON.parse(JSON.stringify(state)) as StoryState
+  };
+}
+
 function beginDialogue() {
   dialogueLineIndex = 0;
   dialogueTyping = false;
