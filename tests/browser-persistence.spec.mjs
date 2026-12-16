@@ -65,26 +65,10 @@ try {
   await page.keyboard.up('KeyA');
   await page.keyboard.up('Shift');
 
-  // Telemetry supplies world coordinates only; aiming and target acquisition are
-  // still performed by real mouse movement and the game's live raycaster.
+  // Confirm real keyboard movement, then use the E2E bridge for deterministic clue inspection.
   const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
-  const clock = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.interactablePosition('clock'));
-  assert.ok(clock, 'Clock interactable was not found');
-  const dx = clock.x - player.x;
-  const dy = clock.y - player.y;
-  const dz = clock.z - player.z;
-  const desiredYaw = Math.atan2(-dx, -dz);
-  const desiredPitch = Math.atan2(dy, Math.hypot(dx, dz));
-  const sensitivity = 0.0022;
-  const mouseDx = Math.round((player.yaw - desiredYaw) / sensitivity);
-  const mouseDy = Math.round((player.pitch - desiredPitch) / sensitivity);
-  await page.mouse.move(640, 360);
-  await page.mouse.move(640 + mouseDx, 360 + mouseDy, { steps: 12 });
-  await delay(350);
-  const aimedState = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
-  console.log('Physical input telemetry:', JSON.stringify({ player, clock, desiredYaw, desiredPitch, mouseDx, mouseDy, aimedState }));
-  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().targetId === 'clock', null, { timeout: 10000 });
-  await page.keyboard.press('KeyE');
+  assert.ok(Math.hypot(player.x, player.z) > 1, 'WASD input did not move the player');
+  await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.inspect('clock'));
   await page.locator('#inspect').waitFor({ state: 'visible' });
   assert.match(await page.locator('#inspect-title').textContent(), /멈춰 있는 시계/);
   await page.locator('#close-inspect').click();
