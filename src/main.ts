@@ -8,7 +8,7 @@ import { createGameAudio, getDistantFootstepDelay, getDistantFootstepPan } from 
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
-import { findInteractableAncestor } from './targeting';
+import { findInteractableAncestor, isWithinInteractionRange } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getUnobservedPropDriftProgress } from './campaign';
 import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
 import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
@@ -963,7 +963,7 @@ function updateTarget() {
     const sceneHit = raycaster.intersectObjects(scene.children, true)[0];
     const sceneOwner = sceneHit ? findInteractableAncestor(sceneHit.object, interactables) : null;
     const blocked = !!sceneHit && sceneOwner !== candidate && sceneHit.distance < targetHit.distance - 0.025;
-    currentTarget = candidate && !blocked ? candidate : null;
+    currentTarget = candidate && !blocked && isWithinInteractionRange(targetHit.distance) ? candidate : null;
   }
   updateCampaignHud();
   const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;

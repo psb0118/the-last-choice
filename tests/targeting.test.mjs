@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { findInteractableAncestor } from '../src/targeting.ts';
+import { findInteractableAncestor, isWithinInteractionRange } from '../src/targeting.ts';
 import { createRoom } from '../src/room.ts';
 
 test('target resolution recognizes a registered object through multiple child levels', () => {
@@ -57,4 +57,14 @@ test('photo and mirror decorative overlays remain part of their interactable tar
   const pin = scene.children.find(object => object instanceof THREE.Mesh && object.geometry instanceof THREE.SphereGeometry && object.position.x < -2.7 && object.position.y < 1.1);
   assert.ok(pin, 'photo corner pin exists');
   assert.equal(findInteractableAncestor(pin, interactables), photo);
+});
+
+
+test('interaction range rejects distant, negative, and invalid ray distances', () => {
+  assert.equal(isWithinInteractionRange(3.2), true);
+  assert.equal(isWithinInteractionRange(3.21), false);
+  assert.equal(isWithinInteractionRange(-0.1), false);
+  assert.equal(isWithinInteractionRange(Number.NaN), false);
+  assert.equal(isWithinInteractionRange(2.5, 2.4), false);
+  assert.equal(isWithinInteractionRange(2.4, 2.4), true);
 });

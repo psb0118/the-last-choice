@@ -16,3 +16,9 @@ export function findInteractableAncestor<T extends Targetable>(
   }
   return null;
 }
+
+
+/** Keeps interaction prompts and actions within a believable reach of the player. */
+export function isWithinInteractionRange(distance: number, maxDistance = 3.2): boolean {
+  return Number.isFinite(distance) && distance >= 0 && distance <= maxDistance;
+}
