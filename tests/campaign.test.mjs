@@ -510,7 +510,9 @@ test('NPC remembers the previous playthrough ending and compares current progres
  const {readFile}=await import('node:fs/promises');
  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
  assert.match(main,/getNpcPreviousRunMemory\(getEndingHistory\(\), getCompletedRuns\(\), step/);
- assert.ok(main.includes('const memoryLine = step === 0\\n    ? memory.evidenceLine\\n    : previousRunMemory.line'));
+ assert.ok(main.includes(`const memoryLine = step === 0
+    ? memory.evidenceLine
+    : previousRunMemory.line`));
 });
 
 
