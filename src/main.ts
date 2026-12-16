@@ -415,7 +415,9 @@ function inspect(target: typeof interactables[number]) {
   const isFirstCoreInspection = isFirstCoreClueInspection(target.id, state.inspected);
   const previousFirstCoreClue = getEndingHistory().slice(-1)[0]?.firstInspected;
   const dailyEvent = getDailyRoomEvent(state.day, target.id);
-  const mirrorEvidenceCopy = target.id === 'mirror' ? getMirrorEvidenceCopy(state.inspected) : null;\n  const inspectionCopy = mirrorEvidenceCopy ?? target.copy;\n  ui.inspectCopy.textContent = dailyEvent ? `${inspectionCopy}\n\n${dailyEvent}` : inspectionCopy;
+  const mirrorEvidenceCopy = target.id === 'mirror' ? getMirrorEvidenceCopy(state.inspected) : null;
+  const inspectionCopy = mirrorEvidenceCopy ?? target.copy;
+  ui.inspectCopy.textContent = dailyEvent ? `${inspectionCopy}\n\n${dailyEvent}` : inspectionCopy;
   if (isFirstCoreInspection && previousFirstCoreClue) {
     ui.inspectCopy.textContent += getNpcHabitChangeLine(previousFirstCoreClue, target.id);
   }
