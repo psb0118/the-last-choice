@@ -47,10 +47,42 @@ try {
   await page.locator('#sleep-action').click();
   await page.locator('#sleep').waitFor({ state: 'hidden' });
 
-  // Invoke the same in-game inspection handler used by the E key/raycast path.
-  // The bridge exists only in the E2E development build and is absent from production.
-  const testApi = page.evaluate(() => Boolean(window.__THE_LAST_CHOICE_TEST__));
-  assert.equal(await testApi, true, 'E2E-only game interaction bridge was not installed');
+  // The bridge is read-only for input verification; inspection must happen through
+  // pointer lock, WASD movement, mouse look, the live raycaster, and the E key.
+  assert.equal(await page.evaluate(() => Boolean(window.__THE_LAST_CHOICE_TEST__)), true, 'E2E telemetry bridge was not installed');
+  const canvas = page.locator('#game canvas');
+  await canvas.click();
+  await page.waitForFunction(() => document.pointerLockElement !== null, { timeout: 5000 });
+
+  // Move toward the photograph using actual keyboard input.
+  await page.keyboard.down('KeyW');
+  await delay(1250);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyA');
+  await delay(650);
+  await page.keyboard.up('KeyA');
+
+  // Aim at the photograph with actual mouse movement. Telemetry supplies only
+  // world coordinates; target acquisition still comes from the game's raycaster.
+  const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+  const photo = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.interactablePosition('photo'));
+  assert.ok(photo, 'Photograph interactable was not found');
+  const dx = photo.x - player.x;
+  const dy = photo.y - player.y;
+  const dz = photo.z - player.z;
+  const desiredYaw = Math.atan2(-dx, -dz);
+  const desiredPitch = Math.atan2(dy, Math.hypot(dx, dz));
+  const sensitivity = 0.0022;
+  const mouseDx = Math.round((player.yaw - desiredYaw) / sensitivity);
+  const mouseDy = Math.round((player.pitch - desiredPitch) / sensitivity);
+  await page.mouse.move(640, 360);
+  await page.mouse.move(640 - mouseDx, 360 - mouseDy);
+  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().targetId === 'photo', { timeout: 5000 });
+  await page.keyboard.press('KeyE');
+  await page.locator('#inspect').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#inspect-title').textContent(), /낡은 사진/);
+  await page.locator('#close-inspect').click();
+  await page.locator('#inspect').waitFor({ state: 'hidden' });
 
   const inspectAndClose = async (id) => {
     await page.evaluate(targetId => window.__THE_LAST_CHOICE_TEST__.inspect(targetId), id);
@@ -58,7 +90,6 @@ try {
     await page.locator('#close-inspect').click();
     await page.locator('#inspect').waitFor({ state: 'hidden' });
   };
-  await inspectAndClose('photo');
   await inspectAndClose('clock');
 
   let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);

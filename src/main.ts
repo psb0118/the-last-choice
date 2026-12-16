@@ -544,6 +544,8 @@ if (import.meta.env.MODE === 'e2e') {
       inspect: (id: string) => void;
       attemptSleep: () => void;
       snapshot: () => StoryState;
+      playerState: () => { x: number; y: number; z: number; yaw: number; pitch: number; locked: boolean; targetId: string | null };
+      interactablePosition: (id: string) => { x: number; y: number; z: number } | null;
     };
   };
   testWindow.__THE_LAST_CHOICE_TEST__ = {
@@ -553,7 +555,14 @@ if (import.meta.env.MODE === 'e2e') {
       inspect(target);
     },
     attemptSleep,
-    snapshot: () => JSON.parse(JSON.stringify(state)) as StoryState
+    snapshot: () => JSON.parse(JSON.stringify(state)) as StoryState,
+    playerState: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, pitch: camera.rotation.x, locked, targetId: currentTarget?.id ?? null }),
+    interactablePosition: (id) => {
+      const target = interactables.find(item => item.id === id);
+      if (!target) return null;
+      const position = target.mesh.getWorldPosition(new THREE.Vector3());
+      return { x: position.x, y: position.y, z: position.z };
+    }
   };
 }
 
