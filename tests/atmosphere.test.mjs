@@ -98,7 +98,7 @@ test('the flashlight stays on without battery, toggle, HUD, or glitch overlays',
   const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
   assert.match(main, /playerLight\.visible = true/);
   assert.match(main, /playerLight\.intensity = environment\.playerLightIntensity/);
-  assert.match(environment, /const panelPlayerIntensity = 15 - dayPressure \* 2/);
+  assert.match(environment, /const panelPlayerIntensity = 16 - dayPressure \* 2/);
   assert.match(environment, /playerLightIntensity: lerp\(normalPlayerIntensity, panelPlayerIntensity, panelBlend\)/);
   assert.doesNotMatch(main, /flashlightEnabled|flashlightBattery|drainFlashlightBattery|rechargeFlashlightBattery/);
   assert.doesNotMatch(main, /KeyF|KeyR/);

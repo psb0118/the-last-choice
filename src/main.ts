@@ -191,7 +191,18 @@ raycaster.far = 3.2;
 let currentTarget: typeof interactables[number] | null = null;
 let drawerOpen = false;
 let drawerAnimating = false;
-const collision = createCollisionSystem(colliders, {\n  minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55,\n  // The playable map is a chain of connected rooms, not one giant rectangle.\n  // These overlapping floor regions prevent walking through the empty space outside the walls.\n  walkableRegions: [\n    { minX: -3.55, maxX: 3.55, minZ: -3.8, maxZ: 3.55 },       // bedroom\n    { minX: -1.45, maxX: 1.45, minZ: -16.0, maxZ: -3.55 },     // hallway\n    { minX: 1.45, maxX: 7.75, minZ: -13.0, maxZ: -7.0 },       // archive\n    { minX: 7.65, maxX: 12.45, minZ: -14.6, maxZ: -9.6 },     // maintenance annex\n    { minX: -1.05, maxX: 1.05, minZ: -20.5, maxZ: -15.6 }     // exit vestibule\n  ]\n}, .28);
+const collision = createCollisionSystem(colliders, {
+  minX: -3.55, maxX: 12.5, minZ: -20.5, maxZ: 3.55,
+  // The playable map is a chain of connected rooms, not one giant rectangle.
+  // These overlapping floor regions prevent walking through the empty space outside the walls.
+  walkableRegions: [
+    { minX: -3.55, maxX: 3.55, minZ: -3.8, maxZ: 3.55 },       // bedroom
+    { minX: -1.45, maxX: 1.45, minZ: -16.0, maxZ: -3.55 },     // hallway
+    { minX: 1.45, maxX: 7.75, minZ: -13.0, maxZ: -7.0 },       // archive
+    { minX: 7.65, maxX: 12.45, minZ: -14.6, maxZ: -9.6 },     // maintenance annex
+    { minX: -1.05, maxX: 1.05, minZ: -20.5, maxZ: -15.6 }     // exit vestibule
+  ]
+}, .28);
 const playerMotor = createPlayerMotor(camera, collision.canOccupy);
 function applyRoomVisualState() {
   applyRoomState(scene, state);
