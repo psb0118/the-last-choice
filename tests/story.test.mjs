@@ -282,8 +282,9 @@ test('NPC inspection habit memory uses actual repeated counts and never invents 
 
   const repeated = getNpcHabitMemory({ photo: 3, clock: 1, note: 1 }, ['photo','clock','note']);
   assert.equal(repeated.repeatedTarget, 'photo');
-  assert.equal(repeated.skippedTarget, null);
+  assert.equal(repeated.skippedTarget, 'mirror');
   assert.match(repeated.line, /사진을 여러 번 확인했지/);
+  assert.match(repeated.line, /거울은 끝내 확인하지 않았어/);
 
   const skipped = getNpcHabitMemory({ photo: 3, clock: 1, note: 1, mirror: 1 }, ['photo','clock','note','mirror']);
   assert.equal(skipped.skippedTarget, 'boarded-window');
