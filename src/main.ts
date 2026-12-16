@@ -559,6 +559,7 @@ if (import.meta.env.MODE === 'e2e') {
     __THE_LAST_CHOICE_TEST__?: {
       inspect: (id: string) => void;
       aimAtInteractable: (id: string) => string | null;
+      facePoint: (x: number, z: number) => void;
       targetDiagnostics: (id: string) => { camera: { x: number; y: number; z: number }; target: { x: number; y: number; z: number }; targetHit: { name: string; distance: number; owner: string | null } | null; requestedHit: { name: string; distance: number } | null; sceneHit: { name: string; distance: number; owner: string | null } | null };
       attemptSleep: () => void;
       snapshot: () => StoryState;
@@ -580,6 +581,10 @@ if (import.meta.env.MODE === 'e2e') {
       camera.updateMatrixWorld(true);
       updateTarget();
       return currentTarget?.id ?? null;
+    },
+    facePoint: (x, z) => {
+      camera.lookAt(x, camera.position.y, z);
+      camera.updateMatrixWorld(true);
     },
     targetDiagnostics: (id) => {
       const target = interactables.find(item => item.id === id);

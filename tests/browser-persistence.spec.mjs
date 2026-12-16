@@ -89,16 +89,6 @@ try {
   await page.locator('#sleep').waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
 
-  // Move away from the bed through the open center aisle with real WASD input.
-  await page.keyboard.down('Shift');
-  await page.keyboard.down('KeyD');
-  await delay(520);
-  await page.keyboard.up('KeyD');
-  await page.keyboard.down('KeyW');
-  await delay(2800);
-  await page.keyboard.up('KeyW');
-  await page.keyboard.up('Shift');
-
   // N opens and closes the compact progress panel without trapping pointer lock.
   await page.keyboard.press('KeyN');
   await page.locator('#notebook').waitFor({ state: 'visible' });
@@ -107,22 +97,43 @@ try {
   await page.locator('#notebook').waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
 
-  // Confirm real keyboard movement, then use the E2E bridge for deterministic clue inspection.
-  const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
-  assert.ok(Math.hypot(player.x - initialPlayer.x, player.z - initialPlayer.z) > 0.5, 'WASD input did not move the player');
-  await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.inspect('clock'));
-  await page.locator('#inspect').waitFor({ state: 'visible' });
-  assert.match(await page.locator('#inspect-title').textContent(), /멈춰 있는 시계/);
-  await page.locator('#close-inspect').click();
-  await page.locator('#inspect').waitFor({ state: 'hidden' });
+  // Walk to safe approach points using real WASD movement. The bridge only steers
+  // the camera toward a waypoint; it never moves the player or opens an inspection.
+  const walkToPoint = async (x, z) => {
+    for (let step = 0; step < 100; step += 1) {
+      const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+      if (Math.hypot(player.x - x, player.z - z) <= 0.38) return;
+      await page.evaluate(({ x: targetX, z: targetZ }) => window.__THE_LAST_CHOICE_TEST__.facePoint(targetX, targetZ), { x, z });
+      await page.keyboard.down('Shift');
+      await page.keyboard.down('KeyW');
+      await delay(110);
+      await page.keyboard.up('KeyW');
+      await page.keyboard.up('Shift');
+    }
+    const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+    throw new Error(`Could not reach approach point (${x}, ${z}); player stopped at (${player.x.toFixed(2)}, ${player.z.toFixed(2)})`);
+  };
 
-  const inspectAndClose = async (id) => {
-    await page.evaluate(targetId => window.__THE_LAST_CHOICE_TEST__.inspect(targetId), id);
+  const inspectWithControls = async (id, approach, titlePattern) => {
+    await walkToPoint(approach[0], approach[1]);
+    const aimed = await page.evaluate(targetId => window.__THE_LAST_CHOICE_TEST__.aimAtInteractable(targetId), id);
+    const diagnostics = await page.evaluate(targetId => window.__THE_LAST_CHOICE_TEST__.targetDiagnostics(targetId), id);
+    assert.equal(aimed, id, `Live raycaster did not target ${id}: ${JSON.stringify(diagnostics)}`);
+    assert.ok(diagnostics.targetHit?.distance <= 3.2, `${id} should be within interaction reach: ${JSON.stringify(diagnostics)}`);
+    await page.locator('#prompt').waitFor({ state: 'visible' });
+    await page.keyboard.press('KeyE');
     await page.locator('#inspect').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#inspect-title').textContent(), titlePattern);
     await page.locator('#close-inspect').click();
     await page.locator('#inspect').waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
   };
-  await inspectAndClose('photo');
+
+  // Confirm real keyboard movement and investigate the DAY 1 clues through E.
+  await inspectWithControls('clock', [-0.45, -2.75], /멈춰 있는 시계/);
+  await inspectWithControls('photo', [-0.65, -2.65], /낡은 사진/);
+  const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+  assert.ok(Math.hypot(player.x - initialPlayer.x, player.z - initialPlayer.z) > 0.5, 'WASD input did not move the player');
 
   let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.equal(saved.day, 1);
@@ -158,8 +169,8 @@ try {
   await page.locator('#day-choice-options button').first().click();
   await page.locator('#sleep-action').click();
   await page.locator('#sleep').waitFor({ state: 'hidden' });
-  await inspectAndClose('note');
-  await inspectAndClose('mirror');
+  await inspectWithControls('note', [1.3, 0.35], /접힌 쪽지/);
+  await inspectWithControls('mirror', [1.4, -3.0], /흐릿한 거울/);
   saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.deepEqual(saved.dayInspected, ['note', 'mirror']);
   assert.ok(saved.inspected.includes('photo') && saved.inspected.includes('clock') && saved.inspected.includes('note') && saved.inspected.includes('mirror'));
