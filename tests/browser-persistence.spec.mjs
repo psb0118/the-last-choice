@@ -124,7 +124,15 @@ try {
     assert.ok(diagnostics.targetHit?.distance <= 3.2, `${id} should be within interaction reach: ${JSON.stringify(diagnostics)}`);
     await page.locator('#prompt').waitFor({ state: 'visible' });
     await page.keyboard.press('KeyE');
-    await page.locator('#inspect').waitFor({ state: 'visible' });
+    await page.locator('#inspect').waitFor({ state: 'visible', timeout: 5000 }).catch(async error => {
+      const state = await page.evaluate(() => ({
+        player: window.__THE_LAST_CHOICE_TEST__.playerState(),
+        pointerLocked: document.pointerLockElement !== null,
+        prompt: document.querySelector('#prompt')?.textContent,
+        inspectClass: document.querySelector('#inspect')?.className
+      }));
+      throw new Error(`E key did not open ${id} inspection. Input state: ${JSON.stringify(state)}. Original: ${error.message}`);
+    });
     assert.match(await page.locator('#inspect-title').textContent(), titlePattern);
     await page.locator('#close-inspect').click();
     await page.locator('#inspect').waitFor({ state: 'hidden' });
