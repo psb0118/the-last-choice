@@ -68,7 +68,8 @@ try {
 
   // Exercise the real raycaster → target prompt → E-key route, not the direct inspect bridge.
   const aimedTarget = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.aimAtInteractable('bed'));
-  assert.equal(aimedTarget, 'bed', 'The live raycaster did not resolve the bed target');
+  const bedRaycast = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.targetDiagnostics('bed'));
+  assert.equal(aimedTarget, 'bed', `The live raycaster did not resolve the bed target: ${JSON.stringify(bedRaycast)}`);
   await page.locator('#prompt').waitFor({ state: 'visible' });
   assert.match(await page.locator('#prompt').textContent(), /침대/);
   await page.keyboard.press('KeyE');
