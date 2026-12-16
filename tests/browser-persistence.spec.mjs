@@ -55,6 +55,17 @@ try {
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
   const initialPlayer = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
 
+  // Walk within the game's 3.2m interaction range before testing the bed.
+  // The starting position is intentionally farther away than a valid interaction distance.
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('KeyW');
+  await delay(480);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyA');
+  await delay(520);
+  await page.keyboard.up('KeyA');
+  await page.keyboard.up('Shift');
+
   // Exercise the real raycaster → target prompt → E-key route, not the direct inspect bridge.
   const aimedTarget = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.aimAtInteractable('bed'));
   assert.equal(aimedTarget, 'bed', 'The live raycaster did not resolve the bed target');
@@ -67,15 +78,14 @@ try {
   await page.locator('#sleep').waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
 
-  // Navigate through the open central aisle with real WASD + sprint input,
-  // then approach the clock from its unobstructed front side.
+  // Move away from the bed through the open center aisle with real WASD input.
   await page.keyboard.down('Shift');
+  await page.keyboard.down('KeyD');
+  await delay(520);
+  await page.keyboard.up('KeyD');
   await page.keyboard.down('KeyW');
-  await delay(11500);
+  await delay(2800);
   await page.keyboard.up('KeyW');
-  await page.keyboard.down('KeyA');
-  await delay(5000);
-  await page.keyboard.up('KeyA');
   await page.keyboard.up('Shift');
 
   // N opens and closes the compact progress panel without trapping pointer lock.
