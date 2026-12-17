@@ -8,7 +8,7 @@ import { getPanelAudioPolicy, createGameAudio, getDistantFootstepDelay, getDista
 import { loadGameSettings, saveGameSettings, sanitizeGameSettings, type GameSettings } from './settings.ts';
 import { createCollisionSystem } from './collision';
 import { createPlayerMotor } from './player';
-import { findInteractableAncestor, isWithinInteractionRange } from './targeting';
+import { findInteractableAncestor, isWithinInteractionRange, isRefreshDue } from './targeting';
 import { getMissionProgress, getDailyMission, canOpenFinalDoor, recordDailyInspection, getDayAtmosphere, getDailyRoomEvent, getCorridorReaction, getUnobservedPropDriftProgress } from './campaign';
 import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
 import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
@@ -185,6 +185,10 @@ const dialogueLines = [
   '마지막으로 하나만 물을게. 지금 누구의 말을 믿기로 했어?'
 ];
 const TARGET_FRAME_MS = 1000 / 60;
+const TARGET_REFRESH_INTERVAL_MS = 1000 / 30;
+const HUD_REFRESH_INTERVAL_MS = 250;
+let nextTargetRefreshAt = 0;
+let nextHudRefreshAt = 0;
 const velocity = new THREE.Vector3();
 const npcController = createNpcController({ outsideFigure, figureBody, figureArms, figureHead, camera, startX: outsideFigureStartX, startZ: outsideFigureStartZ });
 const raycaster = new THREE.Raycaster();
@@ -603,7 +607,7 @@ if (import.meta.env.MODE === 'e2e') {
       const position = target.mesh.getWorldPosition(new THREE.Vector3());
       camera.lookAt(position);
       camera.updateMatrixWorld(true);
-      updateTarget();
+      updateTarget(time);
       return currentTarget?.id ?? null;
     },
     facePoint: (x, z) => {
@@ -986,7 +990,9 @@ function choose(value: 'help' | 'leave') {
   // The decision begins a multi-scene story; it is not an immediate ending.
   beginStory();
 }
-function updateTarget() {
+function updateTarget(time: number) {
+  if (!isRefreshDue(time, nextTargetRefreshAt)) return;
+  nextTargetRefreshAt = time + TARGET_REFRESH_INTERVAL_MS;
   raycaster.setFromCamera(centerScreen, camera);
   // Reuse the cached interactable list; only the scene occlusion check is dynamic.
   const targetHit = raycaster.intersectObjects(targetRaycastObjects, true)[0];
@@ -999,7 +1005,10 @@ function updateTarget() {
     const blocked = !!sceneHit && sceneOwner !== candidate && sceneHit.distance < targetHit.distance - 0.025;
     currentTarget = candidate && !blocked && isWithinInteractionRange(targetHit.distance) ? candidate : null;
   }
-  updateCampaignHud();
+  if (isRefreshDue(time, nextHudRefreshAt)) {
+    updateCampaignHud();
+    nextHudRefreshAt = time + HUD_REFRESH_INTERVAL_MS;
+  }
   const canShowPrompt = !!currentTarget && gameActive && !paused && !inspecting && !choosing;
   if (currentTarget?.id === 'bed') {
     const progress=getMissionProgress(state.day,state.dayInspected);
