@@ -309,7 +309,7 @@ try {
     assert.match(await page.locator('#sleep-title').textContent(), new RegExp(`DAY ${day} 완료`));
     await page.locator('#sleep-action').click();
     await page.locator('#sleep-title').waitFor({ state: 'visible' });
-    assert.match(await page.locator('#sleep-title').textContent(), new RegExp(`DAY ${day + 1}\\d?\\d? —|DAY ${day + 1}\\d? —`));
+    assert.match(await page.locator('#sleep-title').textContent(), new RegExp(`DAY ${String(day + 1).padStart(2, '0')}`));
   }
 
   // DAY 10 must reject the final door until all eight daily clues are inspected again.
