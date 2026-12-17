@@ -25,5 +25,5 @@ export function isWithinInteractionRange(distance: number, maxDistance = 3.2): b
 
 /** Avoids repeating high-cost pointer targeting work more often than its schedule allows. */
 export function isRefreshDue(now: number, nextRefreshAt: number): boolean {
-  return Number.isFinite(now) && Number.isFinite(nextRefreshAt) && now >= nextRefreshAt;
+  return Number.isFinite(now) && Number.isFinite(nextRefreshAt) && now + 0.01 >= nextRefreshAt;
 }
