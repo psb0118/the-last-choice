@@ -99,9 +99,9 @@ test('audio context resumes after suspension without creating a second context',
     constructor() { this.state = 'suspended'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; this.resumeCalls = 0; this.nodes = []; contexts.push(this); }
     resume() { this.resumeCalls++; this.state = 'running'; return Promise.resolve(); }
     createOscillator() { const node = new FakeNode(); this.nodes.push(node); return node; }
-    createGain() { return new FakeNode(); }
-    createStereoPanner() { return new FakeNode(); }
-    createBiquadFilter() { return new FakeNode(); }
+    createGain() { const node = new FakeNode(); this.nodes.push(node); return node; }
+    createStereoPanner() { const node = new FakeNode(); this.nodes.push(node); return node; }
+    createBiquadFilter() { const node = new FakeNode(); this.nodes.push(node); return node; }
     createBuffer() { return { getChannelData: () => new Float32Array(32) }; }
     createBufferSource() { const node = new FakeNode(); this.nodes.push(node); return node; }
   }
