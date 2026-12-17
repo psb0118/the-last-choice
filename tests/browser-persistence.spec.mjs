@@ -278,22 +278,80 @@ try {
   assert.equal(saved.inspectionCounts.mirror, 1);
   assert.deepEqual(errors, [], 'Browser runtime errors occurred during real inspection/sleep flow');
 
-  // Resume an unfinished DAY 10 conversation after a real browser reload.
-  const finalSave = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
-  finalSave.day = 10;
-  finalSave.choice = 'help';
-  finalSave.storyStep = 1;
-  finalSave.storyChoices = ['truth'];
-  finalSave.storyDialogueHistory = ['0:truth'];
-  finalSave.ending = null;
-  finalSave.completedRunRecorded = false;
-  await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: saveKey, value: finalSave });
+  // Exercise every remaining authored mission through the real day briefing,
+  // inspection state transition, sleep gate, and next-day transition.
+  const remainingMissions = [
+    ['boarded-window', 'desk-drawer', 'archive-recorder'],
+    ['drawer-paper', 'photo'],
+    ['clock', 'note'],
+    ['mirror', 'archive-files'],
+    ['desk-drawer', 'drawer-paper'],
+    ['photo', 'archive-recorder'],
+    ['clock', 'drawer-paper']
+  ];
+  const startBriefedDay = async () => {
+    await page.locator('#day-choice-options button').first().click();
+    await page.locator('#sleep-action').click();
+    await page.locator('#sleep').waitFor({ state: 'hidden' });
+  };
+  const inspectThroughGameState = async id => {
+    await page.evaluate(targetId => window.__THE_LAST_CHOICE_TEST__.inspect(targetId), id);
+    await page.locator('#inspect').waitFor({ state: 'visible' });
+    await page.locator('#close-inspect').click();
+    await page.locator('#inspect').waitFor({ state: 'hidden' });
+  };
+  for (let index = 0; index < remainingMissions.length; index += 1) {
+    const day = index + 3;
+    await startBriefedDay();
+    for (const id of remainingMissions[index]) await inspectThroughGameState(id);
+    await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.attemptSleep());
+    await page.locator('#sleep-title').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#sleep-title').textContent(), new RegExp(`DAY ${day} 완료`));
+    await page.locator('#sleep-action').click();
+    await page.locator('#sleep-title').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#sleep-title').textContent(), new RegExp(`DAY ${day + 1}\\d?\\d? —|DAY ${day + 1}\\d? —`));
+  }
+
+  // DAY 10 must reject the final door until all eight daily clues are inspected again.
+  await startBriefedDay();
+  await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.inspect('door'));
+  assert.equal(await page.locator('#puzzle').isVisible(), false);
+  assert.match(await page.locator('#message').textContent(), /임무 0\/8/);
+  const finalTargets = ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'drawer-paper', 'archive-recorder', 'archive-files'];
+  for (const id of finalTargets) await inspectThroughGameState(id);
+  saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+  assert.equal(saved.day, 10);
+  assert.deepEqual(saved.dayInspected, finalTargets);
+  await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.attemptSleep());
+  await page.locator('#sleep-title').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#sleep-title').textContent(), /마지막 날은 잠들 수 없다/);
+  await page.locator('#sleep-action').click();
+  await page.locator('#sleep').waitFor({ state: 'hidden' });
+
+  // The actual final-door route opens the puzzle only after the campaign gate passes.
+  await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.inspect('door'));
+  await page.locator('#puzzle').waitFor({ state: 'visible' });
+  await page.locator('#puzzle-code').fill('317');
+  await page.locator('#puzzle-submit').click();
+  await page.locator('#story').waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('#story-eyebrow').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#story-eyebrow').textContent(), /DAY 10 · 1\/3/);
+
+  // Start the final conversation with no initial choice set, then reload mid-dialogue.
+  await page.locator('#story-options button').first().click();
+  await page.waitForFunction(() => {
+    const saved = JSON.parse(localStorage.getItem('the-last-choice-campaign-v4') || 'null');
+    return saved?.storyStep === 1 && saved?.finalConversationStarted === true;
+  }, null, { timeout: 15000 });
+  saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+  assert.equal(saved.choice, null);
+  assert.equal(saved.finalConversationStarted, true);
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('#start').click();
   await page.locator('#story-eyebrow').waitFor({ state: 'visible' });
   assert.match(await page.locator('#story-eyebrow').textContent(), /DAY 10 · 2\/3/);
 
-  // Make the next dialogue choice through the actual story UI, then reload mid-conversation.
+  // Advance again, reload, and confirm the last step is restored rather than reset.
   await page.locator('#story-options button').first().click();
   await page.waitForFunction(() => {
     const saved = JSON.parse(localStorage.getItem('the-last-choice-campaign-v4') || 'null');
@@ -334,7 +392,7 @@ try {
   assert.equal(endingHistory.length, 1);
   assert.equal(endingHistory[0].run, 1);
   assert.equal(endingHistory[0].ending, 'stay');
-  assert.equal(endingHistory[0].clues, 4);
+  assert.equal(endingHistory[0].clues, 8);
   assert.equal(endingHistory[0].firstInspected, 'clock');
   assert.equal(endingHistory[0].mostInspected, 'clock');
   assert.deepEqual(endingHistory[0].uninspectedOptional, ['maintenance-log', 'maintenance-breaker']);
@@ -346,7 +404,7 @@ try {
   assert.match(await page.locator('#sleep-title').textContent(), /DAY 01/);
   const returnBriefing = await page.locator('#sleep-copy').textContent();
   assert.match(returnBriefing, /지난번에는 이곳에 남기로 했지/);
-  assert.match(returnBriefing, /핵심 흔적은 4개/);
+  assert.match(returnBriefing, /핵심 흔적은 8개/);
   assert.match(returnBriefing, /처음 확인한 건 시계/);
   assert.match(returnBriefing, /가장 여러 번 살펴본 건 시계/);
   assert.match(returnBriefing, /작업 일지와 분전반은 끝내 확인하지 않았지/);
@@ -355,7 +413,7 @@ try {
   const productionPage = await browser.newPage();
   await productionPage.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
   assert.equal(await productionPage.evaluate(() => Boolean(window.__THE_LAST_CHOICE_TEST__)), false, 'Production build must not expose the E2E bridge');
-  console.log('Gameplay persistence passed: inspect → save → reload → sleep → DAY 2 → inspect → reload → sleep → DAY 3.');
+  console.log('Gameplay persistence passed: DAY 1–10 missions → final door gate → final conversation reload → ending archive → new run.');
 } finally {
   if (browser) await browser.close();
   server.kill('SIGTERM');
