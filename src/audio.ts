@@ -19,6 +19,7 @@ export function getRoomReturnAudioProfile(returnCount: number): { frequencyOffse
 
 export function createGameAudio() {
   let context: AudioContext | null = null;
+  let resumePending = false;
   let enabled = true;
   let ambientGain: GainNode | null = null;
   let ambientOscillator: OscillatorNode | null = null;
@@ -35,7 +36,10 @@ export function createGameAudio() {
         if (!window.AudioContext) return;
         context = new window.AudioContext();
       }
-      if (context.state === 'suspended') void context.resume().catch(() => undefined);
+      if (context.state === 'suspended' && !resumePending) {
+        resumePending = true;
+        void context.resume().catch(() => undefined).finally(() => { resumePending = false; });
+      }
     } catch {
       context = null;
     }
