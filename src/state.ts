@@ -6,6 +6,7 @@ export type StoryState = {
   choice: StoryChoice;
   inspected: string[];
   completedRunRecorded: boolean;
+  finalConversationStarted: boolean;
   storyStep: number;
   storyChoices: StoryDecision[];
   /** Optional for compatibility with existing v4 saves. */
@@ -27,7 +28,7 @@ export const SAVE_KEY = 'the-last-choice-campaign-v4';
 export const COMPLETED_RUNS_KEY = 'the-last-choice-completed-runs-v1';
 export const createInitialState = (): StoryState => ({
   version: 4, choice: null, inspected: [], completedRunRecorded: false,
-  storyStep: 0, storyChoices: [], truth: false, ending: null,
+  finalConversationStarted: false, storyStep: 0, storyChoices: [], truth: false, ending: null,
   day: 1, dayInspected: [], dailyChoices: [], trust: 0, doubt: 0, morningBriefed: false
 });
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -112,6 +113,7 @@ function normalizeState(value: unknown): StoryState {
     choice,
     inspected: normalizeStringArray(value.inspected),
     completedRunRecorded: typeof value.completedRunRecorded === 'boolean' ? value.completedRunRecorded : false,
+    finalConversationStarted: typeof value.finalConversationStarted === 'boolean' ? value.finalConversationStarted : false,
     storyStep: Number.isInteger(value.storyStep) && Number(value.storyStep) >= 0 && Number(value.storyStep) <= 4
       ? Number(value.storyStep)
       : 0,
@@ -132,7 +134,8 @@ function normalizeState(value: unknown): StoryState {
   };
 }
 export function shouldResumeFinalConversation(state: StoryState): boolean {
-  return state.day === 10 && state.choice !== null && state.ending === null;
+  // Keep legacy v4 saves resumable, but do not require an unrelated initial-choice field.
+  return state.day === 10 && (state.finalConversationStarted || state.choice !== null) && state.ending === null;
 }
 
 export const SAVE_RECOVERY_KEY = 'the-last-choice-save-recovery-v1';
