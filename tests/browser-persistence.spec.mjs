@@ -46,6 +46,21 @@ try {
   await page.locator('#day-choice-options button').first().click();
   await page.locator('#sleep-action').click();
   await page.locator('#sleep').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+
+  // Holding Escape and pressing it repeatedly must leave the game in one stable
+  // pause state; it must not cascade into a failed start or a broken input state.
+  await page.keyboard.down('Escape');
+  await delay(350);
+  await page.keyboard.up('Escape');
+  await page.locator('#pause').waitFor({ state: 'visible' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('#pause').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#intro').isVisible(), false);
+  await page.locator('#resume').click();
+  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().locked, null, { timeout: 5000 });
 
   // The bridge is read-only for input verification; inspection must happen through
   // pointer lock, WASD movement, mouse look, the live raycaster, and the E key.
