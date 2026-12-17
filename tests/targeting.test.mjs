@@ -93,6 +93,8 @@ test('main throttles target raycasts and campaign HUD refresh independently', as
   assert.match(main, /const TARGET_REFRESH_INTERVAL_MS = 1000 \/ 30/);
   assert.match(main, /const HUD_REFRESH_INTERVAL_MS = 250/);
   assert.match(main, /if \(!isRefreshDue\(time, nextTargetRefreshAt\)\) return/);
+  assert.match(main, /function updateTarget\(time: number, force = false\)/);
+  assert.match(main, /refreshCurrentTarget: \(\) => updateTarget\(performance\.now\(\), true\)/);
   assert.match(main, /if \(isRefreshDue\(time, nextHudRefreshAt\)\) \{\s*updateCampaignHud\(\)/);
   assert.match(main, /updateTarget\(time\)/);
 });
