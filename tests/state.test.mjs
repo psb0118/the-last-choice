@@ -319,23 +319,39 @@ test('completed-run counter failure rolls back the saved completion flag', () =>
 });
 
 
-test('final conversation resumes after reload only when DAY 10 has an active unfinished choice', () => {
+test('final conversation resumes after reload from its own marker without requiring an unrelated choice', () => {
   const state = createInitialState();
   state.day = 10;
-  state.choice = 'help';
-  state.storyStep = 2;
+  state.finalConversationStarted = true;
+  state.storyStep = 0;
   assert.equal(shouldResumeFinalConversation(state), true);
 
   state.ending = 'truth';
   assert.equal(shouldResumeFinalConversation(state), false);
 
   state.ending = null;
-  state.choice = null;
+  state.finalConversationStarted = false;
   assert.equal(shouldResumeFinalConversation(state), false);
 
+  // Older v4 saves used the initial choice as an indirect resume marker.
   state.choice = 'leave';
+  assert.equal(shouldResumeFinalConversation(state), true);
+
   state.day = 9;
   assert.equal(shouldResumeFinalConversation(state), false);
+});
+
+test('older v4 saves without the final conversation marker remain readable', () => {
+  const state = createInitialState();
+  state.day = 10;
+  state.choice = null;
+  const legacy = { ...state };
+  delete legacy.finalConversationStarted;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(legacy));
+
+  const loaded = loadState();
+  assert.equal(loaded.finalConversationStarted, false);
+  assert.equal(shouldResumeFinalConversation(loaded), false);
 });
 
 test('game startup restores the saved final conversation instead of returning to free movement', async () => {
