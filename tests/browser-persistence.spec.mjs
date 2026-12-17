@@ -143,8 +143,8 @@ try {
   // Confirm real keyboard movement and investigate the DAY 1 clues through E.
   // Approach from the open center aisle. The previous waypoint grazed the bed collider,
   // making the browser test depend on tiny differences in movement timing.
-  await inspectWithControls('clock', [0.2, -1.3], /멈춰 있는 시계/);
-  await inspectWithControls('photo', [0.2, -1.3], /낡은 사진/);
+  await inspectWithControls('clock', [0.2, -1.8], /멈춰 있는 시계/);
+  await inspectWithControls('photo', [0.2, -1.8], /낡은 사진/);
   const player = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
   assert.ok(Math.hypot(player.x - initialPlayer.x, player.z - initialPlayer.z) > 0.5, 'WASD input did not move the player');
 
