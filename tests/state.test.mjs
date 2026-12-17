@@ -302,3 +302,44 @@ test('game startup restores the saved final conversation instead of returning to
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /if \(shouldResumeFinalConversation\(state\)\)\s*\{\s*openPanel\(ui\.story\);\s*renderStory\(\);\s*document\.exitPointerLock\(\);\s*return;/);
 });
+
+
+test('ending history rejects out-of-range required fields and repairs malformed optional memory', () => {
+  const valid = {
+    ending: 'truth', run: 2, day: 10, clues: 8, trust: 5, doubt: 1,
+    choice: 'help', firstInspected: 'photo', mostInspected: 'archive-files',
+    uninspectedOptional: ['maintenance-log', 'maintenance-log', 'unknown'],
+    timestamp: 123456
+  };
+  localStorage.setItem(ENDING_HISTORY_KEY, JSON.stringify([
+    valid,
+    { ...valid, run: 0 },
+    { ...valid, day: 11 },
+    { ...valid, clues: 9 },
+    { ...valid, trust: 2.5 },
+    { ...valid, doubt: 101 },
+    { ...valid, choice: 'maybe' },
+    { ...valid, timestamp: -1 },
+    { ...valid, firstInspected: 'not-a-clue', mostInspected: 42, uninspectedOptional: ['unknown'] }
+  ]));
+
+  const history = getEndingHistory();
+  assert.equal(history.length, 2);
+  assert.equal(history[0].run, 2);
+  assert.deepEqual(history[0].uninspectedOptional, ['maintenance-log']);
+  assert.equal(history[1].firstInspected, undefined);
+  assert.equal(history[1].mostInspected, undefined);
+  assert.deepEqual(history[1].uninspectedOptional, []);
+});
+
+test('ending history keeps legacy records when optional memory fields are absent', () => {
+  localStorage.setItem(ENDING_HISTORY_KEY, JSON.stringify([{
+    ending: 'escape', run: 1, day: 9, clues: 3, trust: 0, doubt: 4,
+    choice: 'leave', timestamp: 123456
+  }]));
+  const history = getEndingHistory();
+  assert.equal(history.length, 1);
+  assert.equal(history[0].ending, 'escape');
+  assert.equal(history[0].firstInspected, undefined);
+  assert.equal(history[0].uninspectedOptional, undefined);
+});
