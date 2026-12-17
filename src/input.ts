@@ -57,6 +57,16 @@ export function shouldPauseAfterPointerUnlock(
   return gameActive && !paused && !hasBlockingPanelOpen;
 }
 
+export function shouldPauseFromEscape(
+  gameActive: boolean,
+  paused: boolean,
+  activeModal: string,
+  inspecting: boolean,
+  choosing: boolean
+): boolean {
+  return gameActive && !paused && activeModal === 'none' && !inspecting && !choosing;
+}
+
 export function registerGameInput(options: GameInputOptions): void {
   const {
     canvas, camera, keys, pitchLimit, getState, setLocked, getCurrentTarget,
@@ -110,7 +120,7 @@ export function registerGameInput(options: GameInputOptions): void {
         if (getState().gameActive) canvas.requestPointerLock();
         return;
       }
-      if (state.gameActive && !state.paused && activeModal === 'none' && !state.inspecting && !state.choosing) {
+      if (shouldPauseFromEscape(state.gameActive, state.paused, activeModal, state.inspecting, state.choosing)) {
         onPause();
         document.exitPointerLock();
       }
