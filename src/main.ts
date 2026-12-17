@@ -1397,6 +1397,12 @@ registerGameInput({
   onResetClock: () => { lastTime = performance.now(); },
   onMouseDebug: value => { mouseDebug = value; }
 });
+// Browsers may suspend Web Audio after a tab is backgrounded. Resume only inside a real user gesture.
+const resumeAudioFromUserGesture = () => {
+  if (gameActive && !paused) audio.resumeFromGesture();
+};
+window.addEventListener('pointerdown', resumeAudioFromUserGesture, true);
+window.addEventListener('keydown', resumeAudioFromUserGesture, true);
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   applyGameSettings();
