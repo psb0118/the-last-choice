@@ -323,7 +323,8 @@ test('ending history rejects out-of-range required fields and repairs malformed 
     { ...valid, day: 11 },
     { ...valid, clues: 9 },
     { ...valid, trust: 2.5 },
-    { ...valid, doubt: 101 },
+    { ...valid, trust: 11 },
+    { ...valid, doubt: 11 },
     { ...valid, choice: 'maybe' },
     { ...valid, timestamp: -1 },
     { ...valid, firstInspected: 'not-a-clue', mostInspected: 42, uninspectedOptional: ['unknown'] }
