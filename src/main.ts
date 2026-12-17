@@ -14,7 +14,7 @@ import { getAmbientOmenDelay, getClockTickDelay } from './horror.ts';
 import { getAmbientHorrorEvent, getClockTickCue, canPlayClockTick, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from './horror-events.ts';
 import { getMirrorEventFrame } from './mirror-event.ts';
 import { getCorridorShadowFrame, getCorridorShadowAppearance } from './corridor-shadow.ts';
-import { getEnvironmentFrameState, getFrameRateIndependentBlend } from './environment.ts';
+import { getEnvironmentFrameState, getFrameRateIndependentBlend, shouldBeginHallwayBlackout } from './environment.ts';
 import { composeNpcDialogueBody } from './dialogue.ts';
 import { getNpcMemory, getNpcMaintenanceMemory, getNpcMaintenanceConfrontation, getMaintenanceDeduction, getNpcDialogueBranch, getNpcConsistencyMemory, getNpcHabitMemory, getNpcEmotionalPose, getNpcResponseTiming, getNpcReplyMemory, getNpcRepetitionMemory, getNpcPreviousRunMemory, getNpcHabitChangeLine, evaluateEnding, getEndingPresentation, getFinalSceneProfile } from './story';
 import { createNpcController } from './npc.ts';
@@ -129,6 +129,8 @@ let corridorReactionDay = 0;
 let corridorReactionUntil = 0;
 let corridorHeadTarget = 0;
 const viewDirection = new THREE.Vector3();
+const doorWorldPosition = new THREE.Vector3();
+const doorDirection = new THREE.Vector3();
 let falseDoorDay = 0;
 let falseDoorUntil = 0;
 let firstInspectionOmenPending = false;
@@ -1138,13 +1140,16 @@ function tick(time: number) {
   $('#vignette').classList.toggle('pressure', pressureActive);
 
   // When the player turns away from the end of the corridor, its light stays off.
-  if (!hallwayBlackout && camera.position.z < -5.2) {
-    const viewDirection = new THREE.Vector3();
+  if (!hallwayBlackoutPending && !hallwayBlackout && camera.position.z < -5.2) {
     camera.getWorldDirection(viewDirection);
-    const doorWorldPosition = new THREE.Vector3();
     door.getWorldPosition(doorWorldPosition);
-    const doorDirection = new THREE.Vector3().subVectors(doorWorldPosition, camera.position).normalize();
-    if (viewDirection.dot(doorDirection) < -0.15) {
+    doorDirection.subVectors(doorWorldPosition, camera.position).normalize();
+    if (shouldBeginHallwayBlackout({
+      hallwayBlackoutPending,
+      hallwayBlackout,
+      playerZ: camera.position.z,
+      facingDot: viewDirection.dot(doorDirection)
+    })) {
       hallwayBlackoutPending = true;
       hallwayFlickerStartedAt = time;
       audio.playTone(110, .34, .18, 'sine');
