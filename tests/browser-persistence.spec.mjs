@@ -38,14 +38,33 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin, { waitUntil: 'networkidle' });
   await page.evaluate(key => localStorage.removeItem(key), saveKey);
-  await page.locator('#start').click();
+  // A rapid duplicate start activation must only enter the opening flow once.
+  await page.evaluate(() => {
+    const start = document.querySelector('#start');
+    start.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    start.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
   assert.match(await page.locator('#sleep-title').textContent(), /DAY 01/);
+  assert.equal(await page.locator('#day-choice-options button').count(), 2);
 
   // Make a real morning choice and begin the day through the game's UI.
   await page.locator('#day-choice-options button').first().click();
+  // Simulate a browser denying pointer lock. The game must recover into pause
+  // instead of leaving an unhandled rejection or a frozen, unresponsive screen.
+  await page.evaluate(() => {
+    window.__originalPointerLockRequest = HTMLCanvasElement.prototype.requestPointerLock;
+    HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new DOMException('Pointer lock denied', 'NotAllowedError'));
+  });
   await page.locator('#sleep-action').click();
   await page.locator('#sleep').waitFor({ state: 'hidden' });
+  await page.locator('#pause').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#message').textContent(), /마우스 잠금이 허용되지 않았다/);
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.requestPointerLock = window.__originalPointerLockRequest;
+    delete window.__originalPointerLockRequest;
+  });
+  await page.locator('#resume').click();
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
 
   // Holding Escape and pressing it repeatedly must leave the game in one stable
