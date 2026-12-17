@@ -199,22 +199,58 @@ export type EndingHistoryRecord = {
 };
 export const ENDING_HISTORY_KEY = 'the-last-choice-ending-history-v1';
 
+const CORE_CLUE_IDS = ['photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'] as const;
+const OPTIONAL_INVESTIGATION_IDS = ['maintenance-log','maintenance-breaker'] as const;
+
+function isValidHistoryScore(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 100;
+}
+
+function normalizeEndingHistoryRecord(value: unknown): EndingHistoryRecord | null {
+  if (!isRecord(value)) return null;
+  if (value.ending !== 'truth' && value.ending !== 'escape' && value.ending !== 'stay') return null;
+  if (!Number.isSafeInteger(value.run) || Number(value.run) < 1) return null;
+  if (!Number.isInteger(value.day) || Number(value.day) < 1 || Number(value.day) > 10) return null;
+  if (!Number.isInteger(value.clues) || Number(value.clues) < 0 || Number(value.clues) > CORE_CLUE_IDS.length) return null;
+  if (!isValidHistoryScore(value.trust) || !isValidHistoryScore(value.doubt)) return null;
+  if (!Number.isSafeInteger(value.timestamp) || Number(value.timestamp) <= 0) return null;
+  if (value.choice !== null && value.choice !== 'help' && value.choice !== 'leave') return null;
+
+  const record: EndingHistoryRecord = {
+    ending: value.ending,
+    run: Number(value.run),
+    day: Number(value.day),
+    clues: Number(value.clues),
+    trust: Number(value.trust),
+    doubt: Number(value.doubt),
+    choice: value.choice,
+    timestamp: Number(value.timestamp)
+  };
+  if (typeof value.firstInspected === 'string' && (CORE_CLUE_IDS as readonly string[]).includes(value.firstInspected)) {
+    record.firstInspected = value.firstInspected;
+  }
+  if (typeof value.mostInspected === 'string' && (CORE_CLUE_IDS as readonly string[]).includes(value.mostInspected)) {
+    record.mostInspected = value.mostInspected;
+  }
+  if (Array.isArray(value.uninspectedOptional)) {
+    record.uninspectedOptional = [...new Set(value.uninspectedOptional.filter(
+      (id): id is typeof OPTIONAL_INVESTIGATION_IDS[number] =>
+        typeof id === 'string' && (OPTIONAL_INVESTIGATION_IDS as readonly string[]).includes(id)
+    ))];
+  }
+  return record;
+}
+
 export function getEndingHistory(): EndingHistoryRecord[] {
   try {
     const raw = localStorage.getItem(ENDING_HISTORY_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is EndingHistoryRecord =>
-      !!item && typeof item === 'object'
-      && (item.ending === 'truth' || item.ending === 'escape' || item.ending === 'stay')
-      && Number.isInteger(item.run) && Number.isInteger(item.day)
-      && Number.isInteger(item.clues) && Number.isFinite(item.trust)
-      && Number.isFinite(item.doubt) && Number.isFinite(item.timestamp)
-      && (item.firstInspected === undefined || typeof item.firstInspected === 'string')
-      && (item.mostInspected === undefined || typeof item.mostInspected === 'string')
-      && (item.uninspectedOptional === undefined || (Array.isArray(item.uninspectedOptional) && item.uninspectedOptional.every((id: unknown) => id === 'maintenance-log' || id === 'maintenance-breaker')))
-    );
+    return parsed
+      .map(normalizeEndingHistoryRecord)
+      .filter((item): item is EndingHistoryRecord => item !== null)
+      .slice(-30);
   } catch { return []; }
 }
 
