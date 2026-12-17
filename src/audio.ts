@@ -291,9 +291,6 @@ export function createGameAudio() {
       gain.connect(panner);
       panner.connect(context.destination);
       oscillator.addEventListener('ended', () => {
-        oscillator.disconnect(); gain.disconnect(); panner.disconnect();
-      }, { once: true });
-      oscillator.addEventListener('ended', () => {
         oscillator.disconnect();
         gain.disconnect();
         panner.disconnect();
