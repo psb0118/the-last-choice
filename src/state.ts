@@ -58,7 +58,8 @@ function normalizeDailyChoices(value: unknown): string[] {
 }
 
 function normalizeScore(value: unknown): number {
-  return Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 100
+  // Each of the ten mornings contributes at most one point to either score.
+  return Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 10
     ? Number(value)
     : 0;
 }
@@ -203,7 +204,7 @@ const CORE_CLUE_IDS = ['photo','clock','note','mirror','boarded-window','drawer-
 const OPTIONAL_INVESTIGATION_IDS = ['maintenance-log','maintenance-breaker'] as const;
 
 function isValidHistoryScore(value: unknown): value is number {
-  return Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 100;
+  return Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 10;
 }
 
 function normalizeEndingHistoryRecord(value: unknown): EndingHistoryRecord | null {
