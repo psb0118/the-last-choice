@@ -99,13 +99,18 @@ export function registerGameInput(options: GameInputOptions): void {
       onToggleNotebook();
     }
     if (event.code === 'Escape') {
+      // Holding Escape must not replay a state transition while pointer-lock
+      // changes are still being delivered by the browser.
+      event.preventDefault();
+      if (event.repeat) return;
       keys.clear();
-      if (getActiveModal() === 'notebook') {
+      const activeModal = getActiveModal();
+      if (activeModal === 'notebook') {
         onCloseNotebook();
         if (getState().gameActive) canvas.requestPointerLock();
         return;
       }
-      if (state.gameActive && getActiveModal() === 'none' && !state.inspecting && !state.choosing) {
+      if (state.gameActive && !state.paused && activeModal === 'none' && !state.inspecting && !state.choosing) {
         onPause();
         document.exitPointerLock();
       }
