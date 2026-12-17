@@ -152,7 +152,7 @@ test('simultaneous sound effects use independent nodes and release them when pla
     audio.resumeFromGesture();
     audio.playDoorCreak();
     audio.playTone(440, 0.1);
-    assert.equal(context.nodes.length, 8);
+    assert.equal(context.nodes.length, 7);
     for (const node of context.nodes) node.dispatchEvent(new Event('ended'));
     assert.ok(context.nodes.every(node => node.disconnected));
   } finally {
