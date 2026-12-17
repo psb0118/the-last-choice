@@ -133,7 +133,11 @@ test('simultaneous sound effects use independent nodes and release them when pla
   let context;
   class FakeParam { setValueAtTime() {} setTargetAtTime() {} cancelScheduledValues() {} exponentialRampToValueAtTime() {} linearRampToValueAtTime() {} }
   class FakeNode extends EventTarget {
-    constructor() { super(); this.frequency = new FakeParam(); this.gain = new FakeParam(); this.pan = new FakeParam(); this.disconnected = false; }
+    constructor() { super(); this.frequency = new FakeParam(); this.gain = new FakeParam(); this.pan = new FakeParam(); this.disconnected = false; this.endedListenerCount = 0; }
+    addEventListener(type, listener, options) {
+      if (type === 'ended') this.endedListenerCount++;
+      super.addEventListener(type, listener, options);
+    }
     connect() {} disconnect() { this.disconnected = true; } start() {} stop() {}
   }
   class FakeAudioContext {
@@ -153,8 +157,10 @@ test('simultaneous sound effects use independent nodes and release them when pla
     audio.playDoorCreak();
     audio.playTone(440, 0.1);
     assert.equal(context.nodes.length, 7);
-    for (const node of context.nodes) node.dispatchEvent(new Event('ended'));
-    assert.ok(context.nodes.every(node => node.disconnected));
+    const playbackSources = context.nodes.filter(node => node.endedListenerCount > 0);
+    assert.equal(playbackSources.length, 2, 'each playback oscillator must own one ended cleanup handler');
+    for (const source of playbackSources) source.dispatchEvent(new Event('ended'));
+    assert.ok(context.nodes.every(node => node.disconnected), 'all nodes belonging to both effects must be disconnected');
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
