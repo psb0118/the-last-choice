@@ -293,7 +293,7 @@ try {
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
   assert.match(await page.locator('#sleep-title').textContent(), /DAY 01/);
   const returnBriefing = await page.locator('#sleep-copy').textContent();
-  assert.match(returnBriefing, /반복 엔딩/);
+  assert.match(returnBriefing, /지난번에는 이곳에 남기로 했지/);
   assert.match(returnBriefing, /핵심 흔적은 4개/);
   assert.match(returnBriefing, /처음 확인한 건 시계/);
   assert.match(returnBriefing, /가장 여러 번 살펴본 건 시계/);
