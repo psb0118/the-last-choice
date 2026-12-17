@@ -90,3 +90,72 @@ test('E refreshes the target from the latest camera direction before reading it'
     else globalThis.window = previousWindow;
   }
 });
+
+test('focus loss clears held movement keys, pauses once, and resets the frame clock', async () => {
+  const { registerGameInput } = await import('../src/input.ts');
+  const previousDocument = globalThis.document;
+  const previousWindow = globalThis.window;
+  const documentListeners = {};
+  const windowListeners = {};
+  const keys = new Set(['KeyW', 'ShiftLeft']);
+  const state = { locked: true, gameActive: true, paused: false, inspecting: false, choosing: false };
+  const calls = { pauses: 0, clockResets: 0, ignoreMouse: [] };
+  const canvas = { addEventListener() {} };
+  globalThis.document = {
+    pointerLockElement: canvas,
+    addEventListener(name, callback) { documentListeners[name] = callback; },
+    exitPointerLock() {}
+  };
+  globalThis.window = {
+    addEventListener(name, callback) { windowListeners[name] = callback; }
+  };
+  try {
+    registerGameInput({
+      canvas,
+      camera: { rotation: { x: 0, y: 0 } },
+      keys,
+      pitchLimit: 1,
+      getState: () => state,
+      setLocked(value) { state.locked = value; },
+      requestPointerLock() {},
+      getCurrentTarget: () => null,
+      refreshCurrentTarget() {},
+      getMouseSensitivity: () => 0.002,
+      getActiveModal: () => state.paused ? 'pause' : 'none',
+      hasBlockingPanelOpen: () => state.paused,
+      consumeIgnoreNextMouseDelta: () => false,
+      setIgnoreNextMouseDelta(value) { calls.ignoreMouse.push(value); },
+      onInspect() {},
+      onToggleNotebook() {},
+      onPause() { calls.pauses++; state.paused = true; },
+      onResumeFromPointerLock() {},
+      onCloseNotebook() {},
+      onResetClock() { calls.clockResets++; },
+      onMouseDebug() {}
+    });
+
+    windowListeners.blur();
+    assert.equal(keys.size, 0, 'blur must release all held movement keys');
+    assert.equal(calls.pauses, 1, 'blur must pause active gameplay');
+    assert.equal(calls.clockResets, 1, 'blur must reset the frame clock');
+    assert.equal(calls.ignoreMouse.at(-1), true, 'blur must discard the first mouse delta after focus returns');
+
+    keys.add('KeyW');
+    document.hidden = true;
+    documentListeners.visibilitychange();
+    assert.equal(keys.size, 0, 'hidden-tab transition must also clear held keys');
+    assert.equal(calls.pauses, 1, 'visibility loss must not open a second pause over the existing pause panel');
+
+    keys.add('KeyW');
+    document.hidden = false;
+    documentListeners.visibilitychange();
+    assert.equal(keys.size, 1, 'returning to a visible tab must not synthesize or clear new key presses');
+    assert.equal(calls.clockResets, 3, 'each focus transition must reset the frame clock');
+    assert.equal(calls.ignoreMouse.at(-1), true);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
