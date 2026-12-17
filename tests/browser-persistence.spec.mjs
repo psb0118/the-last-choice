@@ -62,6 +62,27 @@ try {
   await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
   await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().locked, null, { timeout: 5000 });
 
+  // Focus loss must clear held movement input and allow a clean pointer-lock recovery.
+  await page.keyboard.down('KeyW');
+  await delay(220);
+  const beforeFocusLoss = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.locator('#pause').waitFor({ state: 'visible' });
+  await page.evaluate(() => document.exitPointerLock());
+  await page.waitForFunction(() => document.pointerLockElement === null);
+  const afterFocusLoss = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+  assert.ok(Math.hypot(afterFocusLoss.x - beforeFocusLoss.x, afterFocusLoss.z - beforeFocusLoss.z) > 0.05, 'WASD input did not move before focus loss');
+  await delay(250);
+  const pausedPlayer = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+  assert.ok(Math.hypot(pausedPlayer.x - afterFocusLoss.x, pausedPlayer.z - afterFocusLoss.z) < 0.01, 'Player kept moving after focus loss');
+  await page.keyboard.up('KeyW');
+  await page.locator('#resume').click();
+  await page.waitForFunction(() => document.pointerLockElement !== null, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__THE_LAST_CHOICE_TEST__.playerState().locked, null, { timeout: 5000 });
+  await delay(250);
+  const afterFocusRecovery = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
+  assert.ok(Math.hypot(afterFocusRecovery.x - pausedPlayer.x, afterFocusRecovery.z - pausedPlayer.z) < 0.01, 'Held movement input resumed after focus recovery');
+
   // The bridge is read-only for input verification; inspection must happen through
   // pointer lock, WASD movement, mouse look, the live raycaster, and the E key.
   assert.equal(await page.evaluate(() => Boolean(window.__THE_LAST_CHOICE_TEST__)), true, 'E2E telemetry bridge was not installed');
