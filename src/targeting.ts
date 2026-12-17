@@ -22,3 +22,8 @@ export function findInteractableAncestor<T extends Targetable>(
 export function isWithinInteractionRange(distance: number, maxDistance = 3.2): boolean {
   return Number.isFinite(distance) && distance >= 0 && distance <= maxDistance;
 }
+
+/** Avoids repeating high-cost pointer targeting work more often than its schedule allows. */
+export function isRefreshDue(now: number, nextRefreshAt: number): boolean {
+  return Number.isFinite(now) && Number.isFinite(nextRefreshAt) && now >= nextRefreshAt;
+}
