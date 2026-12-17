@@ -1,0 +1,50 @@
+name: Sync TODO.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      todo_content:
+        description: Complete replacement content for TODO.md
+        required: true
+        type: string
+  repository_dispatch:
+    types: [sync-todo]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-todo-main
+  cancel-in-progress: false
+
+jobs:
+  replace-todo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Replace TODO.md
+        env:
+          TODO_CONTENT: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.todo_content || inputs.todo_content }}
+        run: |
+          if [ -z "$TODO_CONTENT" ]; then
+            echo "::error::TODO content is empty."
+            exit 1
+          fi
+          printf '%s' "$TODO_CONTENT" > TODO.md
+
+      - name: Commit replacement
+        run: |
+          if git diff --quiet -- TODO.md; then
+            echo "TODO.md is already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add TODO.md
+          git commit -m "docs: automatically sync TODO.md"
+          git push origin HEAD:main
