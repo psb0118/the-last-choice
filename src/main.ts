@@ -992,8 +992,8 @@ function choose(value: 'help' | 'leave') {
   // The decision begins a multi-scene story; it is not an immediate ending.
   beginStory();
 }
-function updateTarget(time: number) {
-  if (!isRefreshDue(time, nextTargetRefreshAt)) return;
+function updateTarget(time: number, force = false) {
+  if (!force && !isRefreshDue(time, nextTargetRefreshAt)) return;
   nextTargetRefreshAt = time + TARGET_REFRESH_INTERVAL_MS;
   raycaster.setFromCamera(centerScreen, camera);
   // Reuse the cached interactable list; only the scene occlusion check is dynamic.
@@ -1380,6 +1380,7 @@ registerGameInput({
   setLocked: value => { locked = value; },
   requestPointerLock: requestGameplayPointerLock,
   getCurrentTarget: () => currentTarget,
+  refreshCurrentTarget: () => updateTarget(performance.now(), true),
   getMouseSensitivity: () => mouseSensitivity,
   getActiveModal: () => modal.getActive(),
   hasBlockingPanelOpen: () => modal.getActive() !== 'none',
