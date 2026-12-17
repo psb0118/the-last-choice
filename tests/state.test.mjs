@@ -149,10 +149,16 @@ test('valid relationship scores remain intact while negative scores are reset', 
   assert.equal(loadState().doubt, 3);
 
   saved.trust = -1;
-  saved.doubt = 101;
+  saved.doubt = 11;
   localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
   assert.equal(loadState().trust, 0);
   assert.equal(loadState().doubt, 0);
+
+  saved.trust = 11;
+  saved.doubt = 10;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+  assert.equal(loadState().trust, 0);
+  assert.equal(loadState().doubt, 10);
 });
 
 test('completed run count increments once and is retained in the saved state', () => {
