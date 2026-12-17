@@ -832,6 +832,7 @@ function renderStory() {
     const ending=result.ending;
     npcController.clearMood();
     state.ending=ending;
+    state.finalConversationStarted=false;
     recordEndingHistory(state);
     recordCompletedRun(state);
     save();
@@ -961,7 +962,7 @@ function renderStory() {
     ui.storyOptions.append(button);
   }
 }
-function beginStory(){state.storyStep=0;save();openPanel(ui.story);renderStory();document.exitPointerLock();}
+function beginStory(){state.storyStep=0;state.finalConversationStarted=state.day===10;save();openPanel(ui.story);renderStory();document.exitPointerLock();}
 function choose(value: 'help' | 'leave') {
   window.clearTimeout(choiceHesitationTimer);
   window.clearTimeout(choiceDarknessTimer);
