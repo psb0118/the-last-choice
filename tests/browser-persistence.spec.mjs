@@ -335,13 +335,10 @@ try {
   await page.locator('#puzzle-submit').click();
   await page.locator('#dialogue').waitFor({ state: 'visible', timeout: 10000 });
   for (let line = 0; line < 4; line += 1) {
-    if ((await page.locator('#dialogue-next').textContent()) === '건너뛰기') {
-      await page.locator('#dialogue-next').click();
-    }
     await page.waitForFunction(() => {
       const label = document.querySelector('#dialogue-next')?.textContent;
       return label === '다음' || label === '선택하기';
-    }, null, { timeout: 5000 });
+    }, null, { timeout: 8000 });
     await page.locator('#dialogue-next').click();
   }
   await page.locator('#choice').waitFor({ state: 'visible', timeout: 5000 });
