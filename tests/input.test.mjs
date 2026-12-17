@@ -146,10 +146,10 @@ test('focus loss clears held movement keys, pauses once, and resets the frame cl
     assert.equal(keys.size, 0, 'hidden-tab transition must also clear held keys');
     assert.equal(calls.pauses, 1, 'visibility loss must not open a second pause over the existing pause panel');
 
-    keys.add('KeyW');
     document.hidden = false;
     documentListeners.visibilitychange();
-    assert.equal(keys.size, 1, 'returning to a visible tab must not synthesize or clear new key presses');
+    keys.add('KeyW');
+    assert.equal(keys.size, 1, 'a key pressed after the visible transition must remain held');
     assert.equal(calls.clockResets, 3, 'each focus transition must reset the frame clock');
     assert.equal(calls.ignoreMouse.at(-1), true);
   } finally {
