@@ -47,3 +47,17 @@
 - 코드 변경과 문서 변경을 같은 작업 결과로 기록하되, 테스트하지 않은 항목은 완료로 체크하지 않는다.
 - 작업 보고에는 커밋 SHA, 수정 파일, 테스트 결과, 배포 상태를 포함한다.
 - GitHub 반영이 실패하면 성공했다고 말하지 않고 실패 원인과 미반영 내용을 보고한다.
+
+## 자동 교체 워크플로
+- [x] `.github/workflows/sync-todo.yml` 추가
+- [x] GitHub Actions에서 전달된 Markdown 본문으로 루트 `TODO.md` 전체 교체
+- [x] 교체된 내용이 달라졌을 때만 봇 계정으로 `main`에 자동 커밋
+- [x] GitHub Actions 수동 실행(`workflow_dispatch`) 지원
+- [x] 외부 자동화가 `repository_dispatch`의 `todo_content`로 교체 요청하는 방식 지원
+- [ ] GitHub Actions에서 실제 실행해 교체·커밋 성공 여부 확인
+
+### 자동 실행 방법
+- GitHub 저장소의 Actions 탭에서 **Sync TODO.md**를 선택하고 **Run workflow**를 누른다.
+- `todo_content` 입력란에 새 `TODO.md` 전체 내용을 넣으면 실행 후 `main`의 기존 파일을 교체한다.
+- 외부 자동화는 인증된 GitHub API로 `repository_dispatch` 이벤트 `sync-todo`를 보내고 `client_payload.todo_content`에 전체 Markdown을 전달할 수 있다.
+- 빈 내용은 안전을 위해 거부하며, 내용이 기존 파일과 같으면 불필요한 커밋을 만들지 않는다.
