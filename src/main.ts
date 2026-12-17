@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPerformanceMonitor } from './performance-monitor.ts';
 import './style.css';
 import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, shouldResumeFinalConversation, consumeSaveRecoveryNotice, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
@@ -72,6 +73,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 $('#game').prepend(renderer.domElement);
+const performanceMonitor = createPerformanceMonitor({ enabled: new URLSearchParams(location.search).get('perf') === '1' });
 
 scene.add(new THREE.HemisphereLight(0x9aa9c0, 0x332a22, 0.3));
 const moon = new THREE.DirectionalLight(0x899bbd, 0.12);
@@ -1021,6 +1023,7 @@ function updateTarget(time: number) {
 }
 function tick(time: number) {
   requestAnimationFrame(tick);
+  const tickStartedAt = performanceMonitor.enabled ? performance.now() : 0;
   const dt = Math.min((time - lastTime) / 1000 || 0, .04); lastTime = time;
   if (gameActive && locked && modal.getActive() === 'none' && !paused && !inspecting && !choosing && time > cinematicUntil) {
     const actuallyMoved = playerMotor.move(keys, dt, keys.has('ShiftLeft') ? 4.3 : 2.6);
@@ -1312,7 +1315,17 @@ function tick(time: number) {
     nextOmenAt = ambientEvent.nextAt;
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
+    const updateMs = performanceMonitor.enabled ? performance.now() - tickStartedAt : 0;
+    const renderStartedAt = performanceMonitor.enabled ? performance.now() : 0;
     renderer.render(scene, camera);
+    if (performanceMonitor.enabled) {
+      performanceMonitor.recordFrame({
+        timestamp: time,
+        updateMs,
+        renderSubmitMs: performance.now() - renderStartedAt,
+        renderStats: renderer.info.render,
+      });
+    }
     lastRender = time;
   }
 }
