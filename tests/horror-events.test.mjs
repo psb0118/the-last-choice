@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { getAmbientHorrorEvent, getClockTickCue, canStartCorridorReaction, canStartFalseDoorEvent, canStartArchivePresenceEvent } from '../src/horror-events.ts';
 
@@ -70,4 +71,32 @@ test('major horror event gates fail closed for invalid clock values',()=>{
  assert.equal(canStartCorridorReaction({...common,day:4,reactionDay:0,playerZ:-8}),false);
  assert.equal(canStartFalseDoorEvent({...common,day:5,falseDoorDay:0,playerX:0,playerZ:-9}),false);
  assert.equal(canStartArchivePresenceEvent({...common,day:4,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9}),false);
+});
+
+test('main wires every major apparition to the shared cooldown before the next event can start', async () => {
+ const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+ const corridorGate = main.indexOf('if (canStartCorridorReaction(');
+ const corridorStamp = main.indexOf('lastMajorEventAt = time;', corridorGate);
+ const falseDoorGate = main.indexOf('if (canStartFalseDoorEvent(');
+ const falseDoorStamp = main.indexOf('lastMajorEventAt = time;', falseDoorGate);
+ const archiveGate = main.indexOf('if (canStartArchivePresenceEvent(');
+ const archiveStamp = main.indexOf('lastMajorEventAt = time;', archiveGate);
+ assert.ok(corridorGate >= 0 && corridorStamp > corridorGate && falseDoorGate > corridorStamp);
+ assert.ok(falseDoorStamp > falseDoorGate && archiveGate > falseDoorStamp);
+ assert.ok(archiveStamp > archiveGate);
+ assert.match(main, /lastMajorEventAt = mirrorEventStartedAt/);
+});
+
+test('a mirror event starts the same cooldown used by corridor, false-door, and archive apparitions', () => {
+ const mirrorStartedAt = 50000;
+ const cooldownEnd = mirrorStartedAt + 20000;
+ const corridor = { panelOpen:false, day:4, reactionDay:0, playerZ:-8, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
+ const door = { panelOpen:false, day:5, falseDoorDay:0, playerX:0, playerZ:-9, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
+ const archive = { panelOpen:false, day:4, archiveEventDay:0, archiveEvidenceKnown:true, playerX:3.2, playerZ:-9, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
+ assert.equal(canStartCorridorReaction(corridor), false);
+ assert.equal(canStartFalseDoorEvent(door), false);
+ assert.equal(canStartArchivePresenceEvent(archive), false);
+ assert.equal(canStartCorridorReaction({...corridor,time:cooldownEnd}), true);
+ assert.equal(canStartFalseDoorEvent({...door,time:cooldownEnd}), true);
+ assert.equal(canStartArchivePresenceEvent({...archive,time:cooldownEnd}), true);
 });
