@@ -21,6 +21,7 @@ export interface GameInputOptions {
   setLocked: (value: boolean) => void;
   requestPointerLock: () => void;
   getCurrentTarget: () => RoomInteractable | null;
+  refreshCurrentTarget: () => void;
   getMouseSensitivity: () => number;
   getActiveModal: () => string;
   hasBlockingPanelOpen: () => boolean;
@@ -71,7 +72,7 @@ export function shouldPauseFromEscape(
 export function registerGameInput(options: GameInputOptions): void {
   const {
     canvas, camera, keys, pitchLimit, getState, setLocked, getCurrentTarget,
-    getMouseSensitivity, getActiveModal, hasBlockingPanelOpen, requestPointerLock,
+    getMouseSensitivity, getActiveModal, hasBlockingPanelOpen, requestPointerLock, refreshCurrentTarget,
     consumeIgnoreNextMouseDelta, setIgnoreNextMouseDelta, onInspect,
     onToggleNotebook, onPause, onResumeFromPointerLock,
     onCloseNotebook, onResetClock, onMouseDebug
@@ -101,7 +102,10 @@ export function registerGameInput(options: GameInputOptions): void {
       event.preventDefault();
       keys.add(event.code);
     }
-    if (event.code === 'KeyE' && state.gameActive && state.locked && !state.paused && getActiveModal() === 'none' && getCurrentTarget() && !state.inspecting && !state.choosing) {
+    if (event.code === 'KeyE' && state.gameActive && state.locked && !state.paused && getActiveModal() === 'none' && !state.inspecting && !state.choosing) {
+      // The 30 Hz prompt cache may be one frame behind a fast mouse turn.
+      // Resolve the ray against the latest camera rotation at the moment E is pressed.
+      refreshCurrentTarget();
       const target = getCurrentTarget();
       if (target) onInspect(target);
     }
