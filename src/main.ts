@@ -609,7 +609,7 @@ if (import.meta.env.MODE === 'e2e') {
       const position = target.mesh.getWorldPosition(new THREE.Vector3());
       camera.lookAt(position);
       camera.updateMatrixWorld(true);
-      updateTarget(time);
+      updateTarget(performance.now(), true);
       return currentTarget?.id ?? null;
     },
     facePoint: (x, z) => {
@@ -1126,7 +1126,7 @@ function tick(time: number) {
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
     if (import.meta.env.DEV) { ui.debug.textContent = `입력: ${pressed || '없음'} | 위치: ${camera.position.x.toFixed(2)}, ${camera.position.z.toFixed(2)} | 상태: ${!gameActive ? '시작 전' : paused ? '일시정지' : pressed ? (actuallyMoved ? '이동 중' : '이동 차단') : '대기'}`; ui.debug.textContent += ` | ${mouseDebug}`; }
     camera.position.y = 1.65 + Math.sin(time * .008) * (actuallyMoved ? .018 : .004);
-    updateTarget();
+    updateTarget(time);
   } else {
     nextDistantFootstepAt = 0;
     const pressed = ['KeyW','KeyA','KeyS','KeyD'].filter(code => keys.has(code)).map(code => code.slice(3)).join('');
