@@ -214,7 +214,7 @@ function normalizeEndingHistoryRecord(value: unknown): EndingHistoryRecord | nul
   if (!Number.isInteger(value.clues) || Number(value.clues) < 0 || Number(value.clues) > CORE_CLUE_IDS.length) return null;
   if (!isValidHistoryScore(value.trust) || !isValidHistoryScore(value.doubt)) return null;
   if (!Number.isSafeInteger(value.timestamp) || Number(value.timestamp) <= 0) return null;
-  if (value.choice !== null && value.choice !== 'help' && value.choice !== 'leave') return null;
+  if (value.choice !== undefined && value.choice !== null && value.choice !== 'help' && value.choice !== 'leave') return null;
 
   const record: EndingHistoryRecord = {
     ending: value.ending,
@@ -223,7 +223,7 @@ function normalizeEndingHistoryRecord(value: unknown): EndingHistoryRecord | nul
     clues: Number(value.clues),
     trust: Number(value.trust),
     doubt: Number(value.doubt),
-    choice: value.choice,
+    choice: value.choice === 'help' || value.choice === 'leave' ? value.choice : null,
     timestamp: Number(value.timestamp)
   };
   if (typeof value.firstInspected === 'string' && (CORE_CLUE_IDS as readonly string[]).includes(value.firstInspected)) {
