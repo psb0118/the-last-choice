@@ -139,9 +139,9 @@ test('simultaneous sound effects use independent nodes and release them when pla
   class FakeAudioContext {
     constructor() { context = this; this.state = 'running'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; this.nodes = []; }
     createOscillator() { const node = new FakeNode(); this.nodes.push(node); return node; }
-    createGain() { return new FakeNode(); }
-    createStereoPanner() { return new FakeNode(); }
-    createBiquadFilter() { return new FakeNode(); }
+    createGain() { const node = new FakeNode(); this.nodes.push(node); return node; }
+    createStereoPanner() { const node = new FakeNode(); this.nodes.push(node); return node; }
+    createBiquadFilter() { const node = new FakeNode(); this.nodes.push(node); return node; }
     createBuffer() { return { getChannelData: () => new Float32Array(64) }; }
     createBufferSource() { const node = new FakeNode(); this.nodes.push(node); return node; }
   }
@@ -152,7 +152,7 @@ test('simultaneous sound effects use independent nodes and release them when pla
     audio.resumeFromGesture();
     audio.playDoorCreak();
     audio.playTone(440, 0.1);
-    assert.equal(context.nodes.length, 2);
+    assert.equal(context.nodes.length, 8);
     for (const node of context.nodes) node.dispatchEvent(new Event('ended'));
     assert.ok(context.nodes.every(node => node.disconnected));
   } finally {
