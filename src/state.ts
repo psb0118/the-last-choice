@@ -135,13 +135,58 @@ export function shouldResumeFinalConversation(state: StoryState): boolean {
   return state.day === 10 && state.choice !== null && state.ending === null;
 }
 
-export function loadState(): StoryState {
+export const SAVE_RECOVERY_KEY = 'the-last-choice-save-recovery-v1';
+let saveRecoveryNotice: 'preserved' | 'unavailable' | null = null;
+
+/** Returns and clears the one-time notice produced while loading a damaged or unsupported save. */
+export function consumeSaveRecoveryNotice(): 'preserved' | 'unavailable' | null {
+  const notice = saveRecoveryNotice;
+  saveRecoveryNotice = null;
+  return notice;
+}
+
+function preserveUnrecognizedSave(raw: string): void {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return createInitialState();
-    const parsed: unknown = JSON.parse(raw);
-    return normalizeState(parsed);
-  } catch { return createInitialState(); }
+    const previousRaw = localStorage.getItem(SAVE_RECOVERY_KEY);
+    const previous: unknown = previousRaw ? JSON.parse(previousRaw) : [];
+    const entries = Array.isArray(previous) ? previous.filter((entry) =>
+      isRecord(entry) && typeof entry.raw === 'string' && typeof entry.reason === 'string'
+    ) : [];
+    entries.push({
+      reason: 'unrecognized-save',
+      timestamp: Date.now(),
+      raw
+    });
+    localStorage.setItem(SAVE_RECOVERY_KEY, JSON.stringify(entries.slice(-3)));
+    saveRecoveryNotice = 'preserved';
+  } catch {
+    saveRecoveryNotice = 'unavailable';
+  }
+}
+
+export function loadState(): StoryState {
+  saveRecoveryNotice = null;
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(SAVE_KEY);
+  } catch {
+    return createInitialState();
+  }
+  if (!raw) return createInitialState();
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    preserveUnrecognizedSave(raw);
+    return createInitialState();
+  }
+
+  if (!isRecord(parsed) || parsed.version !== 4) {
+    preserveUnrecognizedSave(raw);
+    return createInitialState();
+  }
+  return normalizeState(parsed);
 }
 export function saveState(state: StoryState): boolean {
   try {
