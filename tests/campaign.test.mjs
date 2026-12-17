@@ -814,5 +814,5 @@ test('DAY 10 final door is reachable from the corridor, correctly gated, and ope
   assert.match(main, /function revealDoor\(\)/);
   assert.match(main, /outsideFigure\.visible = true/);
   assert.match(main, /colliders\.splice\(index, 1\)/);
-  assert.match(main, /window\.setTimeout\(\(\) => beginStory\(\), 650\)/);
+  assert.match(main, /window\.setTimeout\(\(\) => beginDialogue\(\), 650\)/);
 });

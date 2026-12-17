@@ -9,6 +9,23 @@ test('story chapter selection clamps to the available range', () => {
   assert.equal(getStoryChapter(state, 99).chapter, 'CHAPTER 05 — THE LAST CHOICE');
 });
 
+test('door flow records the first choice before the final conversation', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const revealDoor = main.slice(main.indexOf('function revealDoor()'), main.indexOf('function submitPuzzle()'));
+  assert.match(revealDoor, /window\.setTimeout\(\(\) => beginDialogue\(\), 650\)/);
+  assert.doesNotMatch(revealDoor, /beginStory\(\)/);
+  const advanceDialogue = main.slice(main.indexOf('function advanceDialogue()'), main.indexOf('function revealDoor()'));
+  assert.match(advanceDialogue, /closePanel\(ui\.dialogue\)/);
+  assert.match(advanceDialogue, /openPanel\(ui\.choice\)/);
+  assert.match(advanceDialogue, /startChoiceHesitation\(\)/);
+  assert.match(main, /ui\.chooseHelp\.addEventListener\('click', \(\) => choose\('help'\)\)/);
+  assert.match(main, /ui\.chooseLeave\.addEventListener\('click', \(\) => choose\('leave'\)\)/);
+  const choose = main.slice(main.indexOf('function choose('), main.indexOf('function updateTarget('));
+  assert.match(choose, /state\.choice = value;/);
+  assert.ok(choose.indexOf('state.choice = value;') < choose.indexOf('beginStory();'), 'the choice must be saved before the story starts');
+});
+
 test('first story chapter responds to the recorded first choice', () => {
   const state = createInitialState();
   state.choice = 'help';

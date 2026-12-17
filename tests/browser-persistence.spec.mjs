@@ -333,18 +333,33 @@ try {
   await page.locator('#puzzle').waitFor({ state: 'visible' });
   await page.locator('#puzzle-code').fill('317');
   await page.locator('#puzzle-submit').click();
-  await page.locator('#story').waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('#dialogue').waitFor({ state: 'visible', timeout: 10000 });
+  for (let line = 0; line < 4; line += 1) {
+    if ((await page.locator('#dialogue-next').textContent()) === '건너뛰기') {
+      await page.locator('#dialogue-next').click();
+    }
+    await page.waitForFunction(() => {
+      const label = document.querySelector('#dialogue-next')?.textContent;
+      return label === '다음' || label === '선택하기';
+    }, null, { timeout: 5000 });
+    await page.locator('#dialogue-next').click();
+  }
+  await page.locator('#choice').waitFor({ state: 'visible', timeout: 5000 });
+  saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+  assert.equal(saved.choice, null);
+  await page.locator('#choose-help').click();
+  await page.locator('#story').waitFor({ state: 'visible', timeout: 5000 });
   await page.locator('#story-eyebrow').waitFor({ state: 'visible' });
   assert.match(await page.locator('#story-eyebrow').textContent(), /DAY 10 · 1\/3/);
 
-  // Start the final conversation with no initial choice set, then reload mid-dialogue.
+  // Start the final conversation with the recorded first choice, then reload mid-dialogue.
   await page.locator('#story-options button').first().click();
   await page.waitForFunction(() => {
     const saved = JSON.parse(localStorage.getItem('the-last-choice-campaign-v4') || 'null');
     return saved?.storyStep === 1 && saved?.finalConversationStarted === true;
   }, null, { timeout: 15000 });
   saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
-  assert.equal(saved.choice, null);
+  assert.equal(saved.choice, 'help');
   assert.equal(saved.finalConversationStarted, true);
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('#start').click();

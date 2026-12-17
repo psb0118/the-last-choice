@@ -712,7 +712,7 @@ function revealDoor() {
     else {
       const index = colliders.indexOf(doorCollider);
       if (index >= 0) colliders.splice(index, 1);
-      window.setTimeout(() => beginStory(), 650);
+      window.setTimeout(() => beginDialogue(), 650);
     }
   };
   requestAnimationFrame(animateDoor);
