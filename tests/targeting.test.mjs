@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { findInteractableAncestor, isWithinInteractionRange } from '../src/targeting.ts';
+import { findInteractableAncestor, isWithinInteractionRange, isRefreshDue } from '../src/targeting.ts';
 import { createRoom } from '../src/room.ts';
 
 test('target resolution recognizes a registered object through multiple child levels', () => {
@@ -67,4 +67,31 @@ test('interaction range rejects distant, negative, and invalid ray distances', (
   assert.equal(isWithinInteractionRange(Number.NaN), false);
   assert.equal(isWithinInteractionRange(2.5, 2.4), false);
   assert.equal(isWithinInteractionRange(2.4, 2.4), true);
+});
+
+test('target refresh scheduler limits expensive targeting work to the configured cadence', () => {
+  const interval = 1000 / 30;
+  let nextRefreshAt = 0;
+  let refreshCount = 0;
+  for (let frame = 0; frame <= 60; frame++) {
+    const now = frame * (1000 / 60);
+    if (isRefreshDue(now, nextRefreshAt)) {
+      refreshCount++;
+      nextRefreshAt = now + interval;
+    }
+  }
+  assert.equal(refreshCount, 31);
+  assert.equal(isRefreshDue(100, 100), true);
+  assert.equal(isRefreshDue(99, 100), false);
+  assert.equal(isRefreshDue(Number.NaN, 0), false);
+  assert.equal(isRefreshDue(1, Number.POSITIVE_INFINITY), false);
+});
+
+test('main throttles target raycasts and campaign HUD refresh independently', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /const TARGET_REFRESH_INTERVAL_MS = 1000 \/ 30/);
+  assert.match(main, /const HUD_REFRESH_INTERVAL_MS = 250/);
+  assert.match(main, /if \(!isRefreshDue\(time, nextTargetRefreshAt\)\) return/);
+  assert.match(main, /if \(isRefreshDue\(time, nextHudRefreshAt\)\) \{\s*updateCampaignHud\(\)/);
+  assert.match(main, /updateTarget\(time\)/);
 });
