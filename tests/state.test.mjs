@@ -343,3 +343,26 @@ test('ending history keeps legacy records when optional memory fields are absent
   assert.equal(history[0].firstInspected, undefined);
   assert.equal(history[0].uninspectedOptional, undefined);
 });
+
+
+test('NPC previous-run memory uses only normalized ending history facts', async () => {
+  const { getNpcPreviousRunMemory } = await import('../src/story.ts');
+  const valid = {
+    ending: 'truth', run: 2, day: 10, clues: 8, trust: 5, doubt: 1,
+    choice: 'help', firstInspected: 'photo', mostInspected: 'archive-files',
+    uninspectedOptional: ['maintenance-log'], timestamp: 123456
+  };
+  localStorage.setItem(ENDING_HISTORY_KEY, JSON.stringify([valid]));
+
+  const memory = getNpcPreviousRunMemory(getEndingHistory(), 2, 0, [], 0, 0);
+  assert.match(memory.line, /진실에 도달했지/);
+  assert.match(memory.line, /핵심 흔적은 8개/);
+  assert.match(memory.line, /처음 확인한 건 사진/);
+  assert.match(memory.line, /가장 여러 번 살펴본 건 기록철/);
+  assert.match(memory.line, /작업 일지 확인하지 않았어/);
+
+  localStorage.setItem(ENDING_HISTORY_KEY, JSON.stringify([{ ...valid, clues: 99 }]));
+  const rejectedMemory = getNpcPreviousRunMemory(getEndingHistory(), 2, 0, [], 0, 0);
+  assert.equal(rejectedMemory.line, '');
+  assert.equal(rejectedMemory.previousEnding, null);
+});
