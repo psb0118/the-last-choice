@@ -41,11 +41,16 @@ The environment is still made primarily from procedural geometry and lightweight
 
 The renderer uses a low-power profile intended to remain usable on integrated graphics:
 - Antialiasing is disabled.
-- Device pixel ratio is capped at 0.85.
-- Real-time shadow maps are disabled.
+- Device pixel ratio is capped at 0.7 in Performance mode and 0.9 in Balanced mode.
+- Real-time shadow maps are disabled in Performance mode and enabled in Balanced mode.
 - Lighting and textures are kept relatively lightweight.
 
 Performance depends on the device, browser, resolution, and background applications. A stable 60 FPS is not guaranteed. Close demanding browser tabs and plug in a laptop when performance is poor.
+
+
+### Optional performance measurement
+
+Append `?perf=1` to the game URL to print a rolling 10-second performance summary in the browser developer console. It reports rendered FPS, average and 95th-percentile frame interval, average JavaScript update time, CPU render-submission time, draw calls, and triangles. The render-submission value is not GPU execution time; use the browser's performance/GPU profiling tools for actual GPU timing. Compare Performance and Balanced quality modes on the same device, browser, resolution, and scene, and record the results separately. This diagnostic is opt-in and does not add an in-game HUD or alter gameplay.
 
 ## Save data
 
