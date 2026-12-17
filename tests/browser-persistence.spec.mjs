@@ -260,10 +260,29 @@ try {
   assert.deepEqual(errors, [], 'Browser runtime errors occurred during final dialogue');
   saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
   assert.equal(saved.ending, 'stay');
+
+  // The ending archive and completed-run counter must agree, and must retain
+  // the actual evidence order/counts used by the next-run NPC memory.
+  const endingHistory = await page.evaluate(() => JSON.parse(localStorage.getItem('the-last-choice-ending-history-v1') || '[]'));
+  assert.equal(endingHistory.length, 1);
+  assert.equal(endingHistory[0].run, 1);
+  assert.equal(endingHistory[0].ending, 'stay');
+  assert.equal(endingHistory[0].clues, 4);
+  assert.equal(endingHistory[0].firstInspected, 'clock');
+  assert.equal(endingHistory[0].mostInspected, 'clock');
+  assert.deepEqual(endingHistory[0].uninspectedOptional, ['maintenance-log', 'maintenance-breaker']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('the-last-choice-completed-runs-v1')), '1');
+
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('#start').click();
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
   assert.match(await page.locator('#sleep-title').textContent(), /DAY 01/);
+  const returnBriefing = await page.locator('#sleep-copy').textContent();
+  assert.match(returnBriefing, /반복 엔딩/);
+  assert.match(returnBriefing, /핵심 흔적은 4개/);
+  assert.match(returnBriefing, /처음 확인한 건 시계/);
+  assert.match(returnBriefing, /가장 여러 번 살펴본 건 시계/);
+  assert.match(returnBriefing, /작업 일지와 분전반은 끝내 확인하지 않았지/);
 
   // Production output must not expose the E2E-only bridge.
   const productionPage = await browser.newPage();
