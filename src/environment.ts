@@ -26,6 +26,18 @@ export type EnvironmentFrameState = {
   hallwayLightIntensity: number;
 };
 
+/** Starts the corridor blackout once, only after the player looks away from the exit. */
+export function shouldBeginHallwayBlackout(input: {
+  hallwayBlackoutPending: boolean;
+  hallwayBlackout: boolean;
+  playerZ: number;
+  facingDot: number;
+}): boolean {
+  return !input.hallwayBlackoutPending && !input.hallwayBlackout
+    && Number.isFinite(input.playerZ) && Number.isFinite(input.facingDot)
+    && input.playerZ < -5.2 && input.facingDot < -0.15;
+}
+
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** Converts a smoothing rate into a blend amount that is stable across frame rates. */
