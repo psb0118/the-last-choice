@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMouseLook, canToggleNotebook, shouldPauseAfterPointerUnlock } from '../src/input.ts';
+import { applyMouseLook, canToggleNotebook, shouldPauseAfterPointerUnlock, shouldPauseFromEscape } from '../src/input.ts';
 
 test('mouse look preserves horizontal sensitivity and clamps vertical pitch', () => {
   const rotation = { x: 0.2, y: 0.4 };
@@ -28,4 +28,15 @@ test('N toggles progress while playing and can close it after pointer lock is re
   assert.equal(canToggleNotebook(true, false, 'notebook'), true);
   assert.equal(canToggleNotebook(true, false, 'pause'), false);
   assert.equal(canToggleNotebook(false, true, 'none'), false);
+});
+
+
+test('Escape pauses only active gameplay and never overrides an existing modal or pause state', () => {
+  assert.equal(shouldPauseFromEscape(true, false, 'none', false, false), true);
+  assert.equal(shouldPauseFromEscape(true, true, 'none', false, false), false);
+  assert.equal(shouldPauseFromEscape(true, false, 'pause', false, false), false);
+  assert.equal(shouldPauseFromEscape(true, false, 'notebook', false, false), false);
+  assert.equal(shouldPauseFromEscape(true, false, 'none', true, false), false);
+  assert.equal(shouldPauseFromEscape(true, false, 'none', false, true), false);
+  assert.equal(shouldPauseFromEscape(false, false, 'none', false, false), false);
 });
