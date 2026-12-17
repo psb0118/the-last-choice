@@ -19,6 +19,7 @@ export interface GameInputOptions {
   pitchLimit: number;
   getState: () => GameInputState;
   setLocked: (value: boolean) => void;
+  requestPointerLock: () => void;
   getCurrentTarget: () => RoomInteractable | null;
   getMouseSensitivity: () => number;
   getActiveModal: () => string;
@@ -70,7 +71,7 @@ export function shouldPauseFromEscape(
 export function registerGameInput(options: GameInputOptions): void {
   const {
     canvas, camera, keys, pitchLimit, getState, setLocked, getCurrentTarget,
-    getMouseSensitivity, getActiveModal, hasBlockingPanelOpen,
+    getMouseSensitivity, getActiveModal, hasBlockingPanelOpen, requestPointerLock,
     consumeIgnoreNextMouseDelta, setIgnoreNextMouseDelta, onInspect,
     onToggleNotebook, onPause, onResumeFromPointerLock,
     onCloseNotebook, onResetClock, onMouseDebug
@@ -117,7 +118,7 @@ export function registerGameInput(options: GameInputOptions): void {
       const activeModal = getActiveModal();
       if (activeModal === 'notebook') {
         onCloseNotebook();
-        if (getState().gameActive) canvas.requestPointerLock();
+        if (getState().gameActive) requestPointerLock();
         return;
       }
       if (shouldPauseFromEscape(state.gameActive, state.paused, activeModal, state.inspecting, state.choosing)) {
@@ -163,6 +164,6 @@ export function registerGameInput(options: GameInputOptions): void {
   });
   canvas.addEventListener('click', () => {
     const state = getState();
-    if (state.gameActive && !state.locked && !state.paused && !state.inspecting && !state.choosing) canvas.requestPointerLock();
+    if (state.gameActive && !state.locked && !state.paused && !state.inspecting && !state.choosing) requestPointerLock();
   });
 }
