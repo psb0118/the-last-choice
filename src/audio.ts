@@ -293,6 +293,11 @@ export function createGameAudio() {
       oscillator.addEventListener('ended', () => {
         oscillator.disconnect(); gain.disconnect(); panner.disconnect();
       }, { once: true });
+      oscillator.addEventListener('ended', () => {
+        oscillator.disconnect();
+        gain.disconnect();
+        panner.disconnect();
+      }, { once: true });
       oscillator.start(now);
       oscillator.stop(now + duration + 0.02);
     } catch {
