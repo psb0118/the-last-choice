@@ -83,3 +83,80 @@ test('mirror-only muting never disables sound effects', async () => {
   assert.equal(policy.muteEffects, false);
   assert.equal(policy.muteAmbient, true);
 });
+
+test('audio context resumes after suspension without creating a second context', async () => {
+  const previousWindow = globalThis.window;
+  const contexts = [];
+  class FakeParam {
+    setValueAtTime() {} setTargetAtTime() {} cancelScheduledValues() {}
+    exponentialRampToValueAtTime() {} linearRampToValueAtTime() {}
+  }
+  class FakeNode extends EventTarget {
+    constructor() { super(); this.frequency = new FakeParam(); this.gain = new FakeParam(); this.pan = new FakeParam(); this.type = 'sine'; }
+    connect() {} disconnect() {} start() {} stop() {}
+  }
+  class FakeAudioContext {
+    constructor() { this.state = 'suspended'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; this.resumeCalls = 0; this.nodes = []; contexts.push(this); }
+    resume() { this.resumeCalls++; this.state = 'running'; return Promise.resolve(); }
+    createOscillator() { const node = new FakeNode(); this.nodes.push(node); return node; }
+    createGain() { return new FakeNode(); }
+    createStereoPanner() { return new FakeNode(); }
+    createBiquadFilter() { return new FakeNode(); }
+    createBuffer() { return { getChannelData: () => new Float32Array(32) }; }
+    createBufferSource() { const node = new FakeNode(); this.nodes.push(node); return node; }
+  }
+  globalThis.window = { AudioContext: FakeAudioContext };
+  try {
+    const { createGameAudio } = await import('../src/audio.ts');
+    const audio = createGameAudio();
+    audio.resumeFromGesture();
+    await Promise.resolve();
+    assert.equal(contexts.length, 1);
+    assert.equal(contexts[0].state, 'running');
+    assert.equal(contexts[0].resumeCalls, 1);
+    contexts[0].state = 'suspended';
+    audio.resumeFromGesture();
+    await Promise.resolve();
+    assert.equal(contexts.length, 1);
+    assert.equal(contexts[0].state, 'running');
+    assert.equal(contexts[0].resumeCalls, 2);
+    audio.startAmbient();
+    assert.equal(contexts.length, 1);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
+
+test('simultaneous sound effects use independent nodes and release them when playback ends', async () => {
+  const previousWindow = globalThis.window;
+  let context;
+  class FakeParam { setValueAtTime() {} setTargetAtTime() {} exponentialRampToValueAtTime() {} linearRampToValueAtTime() {} }
+  class FakeNode extends EventTarget {
+    constructor() { super(); this.frequency = new FakeParam(); this.gain = new FakeParam(); this.pan = new FakeParam(); this.disconnected = false; }
+    connect() {} disconnect() { this.disconnected = true; } start() {} stop() {}
+  }
+  class FakeAudioContext {
+    constructor() { context = this; this.state = 'running'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; this.nodes = []; }
+    createOscillator() { const node = new FakeNode(); this.nodes.push(node); return node; }
+    createGain() { return new FakeNode(); }
+    createStereoPanner() { return new FakeNode(); }
+    createBiquadFilter() { return new FakeNode(); }
+    createBuffer() { return { getChannelData: () => new Float32Array(64) }; }
+    createBufferSource() { const node = new FakeNode(); this.nodes.push(node); return node; }
+  }
+  globalThis.window = { AudioContext: FakeAudioContext };
+  try {
+    const { createGameAudio } = await import('../src/audio.ts');
+    const audio = createGameAudio();
+    audio.resumeFromGesture();
+    audio.playDoorCreak();
+    audio.playTone(440, 0.1);
+    assert.equal(context.nodes.length, 2);
+    for (const node of context.nodes) node.dispatchEvent(new Event('ended'));
+    assert.ok(context.nodes.every(node => node.disconnected));
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
