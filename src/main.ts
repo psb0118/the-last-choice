@@ -264,6 +264,22 @@ function showMessage(text: string) {
   window.clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => ui.message.classList.remove('visible'), 3200);
 }
+function handlePointerLockRequestFailure() {
+  if (document.pointerLockElement === renderer.domElement || !gameActive || modal.getActive() !== 'none') return;
+  keys.clear();
+  locked = false;
+  paused = true;
+  openPanel(ui.pause);
+  showMessage('마우스 잠금이 허용되지 않았다. 계속하려면 다시 시도하자.');
+}
+function requestGameplayPointerLock() {
+  try {
+    const request = renderer.domElement.requestPointerLock() as unknown as Promise<void> | void;
+    if (request && typeof request.then === 'function') void request.catch(handlePointerLockRequestFailure);
+  } catch {
+    handlePointerLockRequestFailure();
+  }
+}
 function modalName(panel: HTMLElement): Exclude<ActiveModal, 'none'> {
   const entry = Object.entries({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, settings: ui.settings, story: ui.story }).find(([, element]) => element === panel);
   if (!entry) throw new Error('Unknown modal panel');
@@ -380,7 +396,7 @@ function toggleNotebook() {
   if (!gameActive || paused || inspecting || choosing || !['none', 'notebook'].includes(modal.getActive())) return;
   notebookOpen = modal.getActive() !== 'notebook';
   if (notebookOpen) { renderNotebook(); openPanel(ui.notebook); document.exitPointerLock(); }
-  else { closePanel(ui.notebook); if (gameActive) renderer.domElement.requestPointerLock(); }
+  else { closePanel(ui.notebook); if (gameActive) requestGameplayPointerLock(); }
 }
 function animateDrawer() {
   const drawer = scene.getObjectByName('desk-drawer');
@@ -507,7 +523,7 @@ function showDayBriefing() {
     state.morningBriefed = true;
     save();
     closePanel(ui.sleep);
-    renderer.domElement.requestPointerLock();
+    requestGameplayPointerLock();
     showMessage(`DAY ${state.day} · 오늘 할 일을 확인하자.`);
   };
   openPanel(ui.sleep);
@@ -523,7 +539,7 @@ function attemptSleep() {
     ui.sleepCopy.textContent='여덟 가지 핵심 흔적을 확인하고 복도 끝의 문으로 가자.';
     ui.sleepAction.textContent='문으로 향한다';
     ui.sleepAction.disabled=false;
-    ui.sleepAction.onclick=()=>{closePanel(ui.sleep);showMessage('마지막 기록을 완성하고 복도 끝의 문으로 가자.');renderer.domElement.requestPointerLock();};
+    ui.sleepAction.onclick=()=>{closePanel(ui.sleep);showMessage('마지막 기록을 완성하고 복도 끝의 문으로 가자.');requestGameplayPointerLock();};
     return;
   }
   const mission=getDailyMission(state.day);
@@ -533,7 +549,7 @@ function attemptSleep() {
     ui.sleepCopy.textContent = `남은 조사: ${sleepGate.missing.map(id => labels[id] ?? id).join(' · ')}\n진행도 ${sleepGate.complete}/${sleepGate.required}`;
     ui.sleepAction.textContent='계속 조사하기';
     ui.sleepAction.disabled=false;
-    ui.sleepAction.onclick=()=>{closePanel(ui.sleep);renderer.domElement.requestPointerLock();};
+    ui.sleepAction.onclick=()=>{closePanel(ui.sleep);requestGameplayPointerLock();};
     return;
   }
   ui.sleepTitle.textContent=`DAY ${state.day} 완료`;
@@ -1281,6 +1297,7 @@ function tick(time: number) {
 requestAnimationFrame(tick);
 
 ui.start.addEventListener('click', () => {
+  if (gameActive || modal.getActive() !== 'intro') return;
   gameActive = true;
   paused = false;
   closePanel(ui.intro);
@@ -1300,18 +1317,18 @@ ui.start.addEventListener('click', () => {
     return;
   }
   if (!state.morningBriefed) showDayBriefing();
-  else renderer.domElement.requestPointerLock();
+  else requestGameplayPointerLock();
 });
 ui.notebookClose.addEventListener('click', toggleNotebook);
-ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); renderer.domElement.requestPointerLock(); });
+ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); requestGameplayPointerLock(); });
 ui.chooseHelp.addEventListener('click', () => choose('help'));
 ui.chooseLeave.addEventListener('click', () => choose('leave'));
 ui.puzzleSubmit.addEventListener('click', submitPuzzle);
 ui.dialogueNext.addEventListener('click', advanceDialogue);
 ui.dialogue.addEventListener('keydown', event => { if (event.key === 'Enter' || event.code === 'Space') { event.preventDefault(); advanceDialogue(); } });
 ui.puzzleCode.addEventListener('keydown', event => { if (event.key === 'Enter') submitPuzzle(); });
-ui.puzzleClose.addEventListener('click', () => { closePanel(ui.puzzle); renderer.domElement.requestPointerLock(); });
-ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); renderer.domElement.requestPointerLock(); });
+ui.puzzleClose.addEventListener('click', () => { closePanel(ui.puzzle); requestGameplayPointerLock(); });
+ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); requestGameplayPointerLock(); });
 ui.settingsOpen.addEventListener('click', () => { syncSettingsUI(); openPanel(ui.settings); });
 ui.settingsBack.addEventListener('click', () => { closePanel(ui.settings); openPanel(ui.pause); });
 ui.settingsQuality.addEventListener('change', () => commitGameSettings({ quality: ui.settingsQuality.value === 'balanced' ? 'balanced' : 'performance' }));
@@ -1326,6 +1343,7 @@ registerGameInput({
   pitchLimit: PITCH_LIMIT,
   getState: () => ({ locked, gameActive, paused, inspecting, choosing }),
   setLocked: value => { locked = value; },
+  requestPointerLock: requestGameplayPointerLock,
   getCurrentTarget: () => currentTarget,
   getMouseSensitivity: () => mouseSensitivity,
   getActiveModal: () => modal.getActive(),
