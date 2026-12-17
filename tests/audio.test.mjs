@@ -110,13 +110,13 @@ test('audio context resumes after suspension without creating a second context',
     const { createGameAudio } = await import('../src/audio.ts');
     const audio = createGameAudio();
     audio.resumeFromGesture();
-    await Promise.resolve();
+    await new Promise(resolve => setImmediate(resolve));
     assert.equal(contexts.length, 1);
     assert.equal(contexts[0].state, 'running');
     assert.equal(contexts[0].resumeCalls, 1);
     contexts[0].state = 'suspended';
     audio.resumeFromGesture();
-    await Promise.resolve();
+    await new Promise(resolve => setImmediate(resolve));
     assert.equal(contexts.length, 1);
     assert.equal(contexts[0].state, 'running');
     assert.equal(contexts[0].resumeCalls, 2);
@@ -131,7 +131,7 @@ test('audio context resumes after suspension without creating a second context',
 test('simultaneous sound effects use independent nodes and release them when playback ends', async () => {
   const previousWindow = globalThis.window;
   let context;
-  class FakeParam { setValueAtTime() {} setTargetAtTime() {} exponentialRampToValueAtTime() {} linearRampToValueAtTime() {} }
+  class FakeParam { setValueAtTime() {} setTargetAtTime() {} cancelScheduledValues() {} exponentialRampToValueAtTime() {} linearRampToValueAtTime() {} }
   class FakeNode extends EventTarget {
     constructor() { super(); this.frequency = new FakeParam(); this.gain = new FakeParam(); this.pan = new FakeParam(); this.disconnected = false; }
     connect() {} disconnect() { this.disconnected = true; } start() {} stop() {}
