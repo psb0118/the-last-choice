@@ -133,7 +133,7 @@ test('simultaneous sound effects use independent nodes and release them when pla
   let context;
   class FakeParam { setValueAtTime() {} setTargetAtTime() {} cancelScheduledValues() {} exponentialRampToValueAtTime() {} linearRampToValueAtTime() {} }
   class FakeNode extends EventTarget {
-    constructor() { super(); this.frequency = new FakeParam(); this.gain = new FakeParam(); this.pan = new FakeParam(); this.disconnected = false; this.endedListenerCount = 0; }
+    constructor() { super(); this.frequency = new FakeParam(); this.gain = new FakeParam(); this.pan = new FakeParam(); this.Q = new FakeParam(); this.disconnected = false; this.endedListenerCount = 0; }
     addEventListener(type, listener, options) {
       if (type === 'ended') this.endedListenerCount++;
       super.addEventListener(type, listener, options);
