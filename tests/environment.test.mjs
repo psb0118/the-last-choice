@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getEnvironmentFrameState } from '../src/environment.ts';
+import { getEnvironmentFrameState, shouldBeginHallwayBlackout } from '../src/environment.ts';
 
 const base = { day: 1, environmentStage: 0, time: 0, lightStressUntil: -1, hallwayFlickerStartedAt: -Infinity, hallwayBlackoutPending: false, hallwayBlackout: false, choiceDarkness: false, omenLightUntil: -1, panelBlend: 0, pressureActive: false, baseFov: 58, roomReturnLevel: 0 };
 
@@ -72,4 +72,15 @@ test('environment smoothing safely handles invalid and negative timing values', 
   assert.equal(getFrameRateIndependentBlend(Infinity, 3), 0);
   assert.equal(getFrameRateIndependentBlend(1, NaN), 0);
   assert.equal(getFrameRateIndependentBlend(1, -3), 0);
+});
+
+test('hallway blackout begins once and cannot restart its flicker timer every frame', () => {
+  const trigger = { hallwayBlackoutPending: false, hallwayBlackout: false, playerZ: -8, facingDot: -0.5 };
+  assert.equal(shouldBeginHallwayBlackout(trigger), true);
+  assert.equal(shouldBeginHallwayBlackout({ ...trigger, hallwayBlackoutPending: true }), false);
+  assert.equal(shouldBeginHallwayBlackout({ ...trigger, hallwayBlackout: true }), false);
+  assert.equal(shouldBeginHallwayBlackout({ ...trigger, playerZ: -5.2 }), false);
+  assert.equal(shouldBeginHallwayBlackout({ ...trigger, facingDot: -0.15 }), false);
+  assert.equal(shouldBeginHallwayBlackout({ ...trigger, playerZ: NaN }), false);
+  assert.equal(shouldBeginHallwayBlackout({ ...trigger, facingDot: Infinity }), false);
 });
