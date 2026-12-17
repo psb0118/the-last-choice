@@ -40,3 +40,53 @@ test('Escape pauses only active gameplay and never overrides an existing modal o
   assert.equal(shouldPauseFromEscape(true, false, 'none', false, true), false);
   assert.equal(shouldPauseFromEscape(false, false, 'none', false, false), false);
 });
+
+test('E refreshes the target from the latest camera direction before reading it', async () => {
+  const { registerGameInput } = await import('../src/input.ts');
+  const previousDocument = globalThis.document;
+  const previousWindow = globalThis.window;
+  const listeners = {};
+  const calls = [];
+  const canvas = { addEventListener() {} };
+  const target = { id: 'mirror' };
+  globalThis.document = {
+    pointerLockElement: canvas,
+    addEventListener() {},
+    exitPointerLock() {}
+  };
+  globalThis.window = {
+    addEventListener(name, callback) { listeners[name] = callback; }
+  };
+  try {
+    registerGameInput({
+      canvas,
+      camera: { rotation: { x: 0, y: 0 } },
+      keys: new Set(),
+      pitchLimit: 1,
+      getState: () => ({ locked: true, gameActive: true, paused: false, inspecting: false, choosing: false }),
+      setLocked() {},
+      requestPointerLock() {},
+      getCurrentTarget: () => { calls.push('read'); return target; },
+      refreshCurrentTarget: () => { calls.push('refresh'); },
+      getMouseSensitivity: () => 0.002,
+      getActiveModal: () => 'none',
+      hasBlockingPanelOpen: () => false,
+      consumeIgnoreNextMouseDelta: () => false,
+      setIgnoreNextMouseDelta() {},
+      onInspect: value => calls.push(value === target ? 'inspect' : 'wrong-target'),
+      onToggleNotebook() {},
+      onPause() {},
+      onResumeFromPointerLock() {},
+      onCloseNotebook() {},
+      onResetClock() {},
+      onMouseDebug() {}
+    });
+    listeners.keydown({ code: 'KeyE', repeat: false, preventDefault() {} });
+    assert.deepEqual(calls, ['refresh', 'read', 'inspect']);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
