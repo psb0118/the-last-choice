@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, shouldResumeFinalConversation, type StoryState } from './state';
+import { loadState, saveState, getCompletedRuns, recordCompletedRun, createInitialState, getEndingHistory, recordEndingHistory, shouldResumeFinalConversation, consumeSaveRecoveryNotice, type StoryState } from './state';
 import { createModalController, mountGameUI, type ActiveModal } from './ui';
 import { createRoom, applyRoomReturnChanges, getDrawerTraceRestZ, type RoomInteractable } from './room';
 import { applyRoomState } from './room-state.ts';
@@ -263,6 +263,13 @@ function showMessage(text: string) {
   ui.message.textContent = text; ui.message.classList.add('visible');
   window.clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => ui.message.classList.remove('visible'), 3200);
+}
+
+const saveRecoveryNotice = consumeSaveRecoveryNotice();
+if (saveRecoveryNotice === 'preserved') {
+  showMessage('저장 데이터를 읽을 수 없어 새 진행을 시작했다. 이전 원본은 복구용으로 보관했다.');
+} else if (saveRecoveryNotice === 'unavailable') {
+  showMessage('저장 데이터를 읽을 수 없어 새 진행을 시작했다. 브라우저 저장 공간 문제로 원본 보관에는 실패했다.');
 }
 function handlePointerLockRequestFailure() {
   if (document.pointerLockElement === renderer.domElement || !gameActive || modal.getActive() !== 'none') return;
