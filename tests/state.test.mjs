@@ -2,10 +2,12 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SAVE_KEY,
+  SAVE_RECOVERY_KEY,
   COMPLETED_RUNS_KEY,
   ENDING_HISTORY_KEY,
   createInitialState,
   loadState,
+  consumeSaveRecoveryNotice,
   saveState,
   getCompletedRuns,
   recordCompletedRun,
@@ -75,6 +77,39 @@ test('malformed JSON and unsupported save versions safely fall back to a fresh s
 
   localStorage.setItem(SAVE_KEY, JSON.stringify({ ...createInitialState(), version: 3 }));
   assert.deepEqual(loadState(), createInitialState());
+});
+
+test('unrecognized saves are preserved separately before a fresh state is returned', () => {
+  const malformed = '{broken campaign save';
+  localStorage.setItem(SAVE_KEY, malformed);
+
+  assert.deepEqual(loadState(), createInitialState());
+  assert.equal(consumeSaveRecoveryNotice(), 'preserved');
+  const recovery = JSON.parse(localStorage.getItem(SAVE_RECOVERY_KEY));
+  assert.equal(recovery.length, 1);
+  assert.equal(recovery[0].reason, 'unrecognized-save');
+  assert.equal(recovery[0].raw, malformed);
+
+  const unsupported = JSON.stringify({ ...createInitialState(), version: 3 });
+  localStorage.setItem(SAVE_KEY, unsupported);
+  assert.deepEqual(loadState(), createInitialState());
+  assert.equal(consumeSaveRecoveryNotice(), 'preserved');
+  const updatedRecovery = JSON.parse(localStorage.getItem(SAVE_RECOVERY_KEY));
+  assert.equal(updatedRecovery.length, 2);
+  assert.equal(updatedRecovery[1].raw, unsupported);
+});
+
+test('recovery backup failure is reported without preventing a fresh game state', () => {
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem(key) { return key === SAVE_KEY ? '{broken save' : null; },
+      setItem() { throw new Error('QuotaExceededError'); }
+    }
+  });
+
+  assert.deepEqual(loadState(), createInitialState());
+  assert.equal(consumeSaveRecoveryNotice(), 'unavailable');
 });
 
 test('partially damaged v4 saves recover valid progress and reset only invalid fields', () => {
