@@ -31,6 +31,7 @@ jobs:
       - run: node tests/browser-persistence.spec.mjs
       - run: node tests/browser-truth-ending.spec.mjs
       - run: node tests/browser-escape-ending.spec.mjs
+      - run: node tests/browser-recovery.spec.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

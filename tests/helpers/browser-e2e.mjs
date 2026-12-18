@@ -47,8 +47,9 @@ export function launchGameBrowser() {
 }
 
 /** Opens a game page with an empty campaign save and collects browser runtime errors. */
-export async function openGamePage(browser, origin) {
+export async function openGamePage(browser, origin, { initScript } = {}) {
   const page = await browser.newPage();
+  if (initScript) await page.addInitScript(initScript);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin, { waitUntil: 'networkidle' });

@@ -1380,7 +1380,11 @@ registerGameInput({
   setLocked: value => { locked = value; },
   requestPointerLock: requestGameplayPointerLock,
   getCurrentTarget: () => currentTarget,
-  refreshCurrentTarget: () => updateTarget(performance.now(), true),
+  refreshCurrentTarget: () => {
+    // Fast mouse turns change rotation before the next render updates the world matrix.
+    camera.updateMatrixWorld(true);
+    updateTarget(performance.now(), true);
+  },
   getMouseSensitivity: () => mouseSensitivity,
   getActiveModal: () => modal.getActive(),
   hasBlockingPanelOpen: () => modal.getActive() !== 'none',

@@ -94,7 +94,11 @@ test('main throttles target raycasts and campaign HUD refresh independently', as
   assert.match(main, /const HUD_REFRESH_INTERVAL_MS = 250/);
   assert.match(main, /if \(!force && !isRefreshDue\(time, nextTargetRefreshAt\)\) return/);
   assert.match(main, /function updateTarget\(time: number, force = false\)/);
-  assert.match(main, /refreshCurrentTarget: \(\) => updateTarget\(performance\.now\(\), true\)/);
   assert.match(main, /if \(isRefreshDue\(time, nextHudRefreshAt\)\) \{\s*updateCampaignHud\(\)/);
   assert.match(main, /updateTarget\(time\)/);
+});
+
+test('E target refresh updates the camera world matrix before the fast-turn raycast', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /refreshCurrentTarget: \(\) => \{[^}]*camera\.updateMatrixWorld\(true\);\s*updateTarget\(performance\.now\(\), true\);\s*\}/);
 });
