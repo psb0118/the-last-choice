@@ -31,10 +31,12 @@
 - [x] CI 오류 수정 및 재검증: 오디오 테스트 더블에 필터 Q 파라미터 반영, 효과음 재생 종료 시 오디오 노드 정리, `updateTarget` 호출에 올바른 타임스탬프 전달
 
 ## 검증 원칙
-- [x] `npm test` — GitHub Actions에서 234개 테스트 통과
+- [x] `npm test` — GitHub Actions에서 236개 테스트 통과
 - [x] `npm run build` — TypeScript 검사 및 Vite 프로덕션 빌드 통과
 - [x] `npm run build:e2e` — E2E 빌드 통과
 - [x] `node tests/browser-persistence.spec.mjs` — 브라우저 저장·진행 E2E 통과
+- [x] `node tests/browser-truth-ending.spec.mjs` — 문 퍼즐 → help 선택 → 진실 엔딩 E2E 통과
+- [x] `node tests/browser-escape-ending.spec.mjs` — 문 퍼즐 → leave 선택 → 탈출 엔딩 E2E 통과
 - [x] Three.js 타깃 갱신과 Web Audio 노드 정리 관련 회귀 테스트 통과
 - [ ] GitHub Actions 성공과 실제 사용자 PC 플레이 테스트를 구분
 - [ ] 실제 사용자 PC에서 그래픽 품질별 성능 및 장시간 플레이 확인
@@ -60,7 +62,10 @@
 - [x] 효과음 재생 종료 시 발진기·게인·패너 노드 정리 보장
 - [x] E2E 테스트 훅은 `performance.now()`와 강제 갱신으로 타깃을 즉시 재조회
 - [x] 게임 루프는 requestAnimationFrame의 `time`을 타깃 갱신 함수에 전달
-- [x] CI 결과: 234/234 테스트, 프로덕션 빌드, E2E 빌드, 브라우저 저장 테스트 통과
+- [x] 문 퍼즐부터 help 선택과 진실 엔딩까지 검증하는 브라우저 E2E 추가
+- [x] 문 퍼즐부터 leave 선택과 탈출 엔딩까지 검증하는 브라우저 E2E 추가
+- [x] 서버 기동·DAY 1~10 진행·최종 문 흐름을 `tests/helpers/browser-e2e.mjs` 공통 헬퍼로 정리
+- [x] CI 결과: 236/236 테스트, 프로덕션 빌드, E2E 빌드, 브라우저 E2E 3종(persistence·truth-ending·escape-ending) 통과
 - [x] GitHub Pages 배포 작업 성공
 
 ## 자동 교체 워크플로
