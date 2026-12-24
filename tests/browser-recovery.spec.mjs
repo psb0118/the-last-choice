@@ -63,19 +63,24 @@ try {
   assert.ok(moveDistance(hiddenPosition, pausedPosition) < 0.01, 'Held movement input must stop when the tab is hidden');
   await page.keyboard.up('KeyW');
 
-  // Returning to the tab keeps the pause guard; only the next pointer or keyboard gesture resumes.
+  // Returning to the tab keeps the pause guard, and the resume button is itself a user gesture
+  // that must resume audio immediately without waiting for the next gameplay input.
   await setVisibility(false);
   assert.equal(await page.locator('#pause').isVisible(), true);
   assert.deepEqual(await audioStates(), ['suspended']);
   await page.locator('#resume').click();
   await page.waitForFunction(() => document.pointerLockElement !== null && window.__THE_LAST_CHOICE_TEST__.playerState().locked, null, { timeout: 5000 });
-  assert.deepEqual(await audioStates(), ['suspended'], 'The resume click happens while paused and must not consume the gameplay audio resume gesture');
+  await page.waitForFunction(() => window.__e2eAudioContexts.length === 1 && window.__e2eAudioContexts[0].state === 'running', null, { timeout: 5000 });
+  assert.deepEqual(await audioStates(), ['running'], 'The resume button must resume audio immediately');
+  assert.equal(await audioCount(), 1, 'Resume button audio recovery must reuse the existing AudioContext');
   const resumedPosition = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
   await delay(250);
   const stillPosition = await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.playerState());
   assert.ok(moveDistance(resumedPosition, stillPosition) < 0.01, 'A movement key held before hiding must not resume movement after returning');
 
-  // Keyboard input after returning resumes the existing audio context and restores movement.
+  // Suspend again during active play so pressing W proves keyboard resume and movement recovery.
+  await suspendAudio();
+  assert.deepEqual(await audioStates(), ['suspended']);
   await page.keyboard.down('KeyW');
   await page.waitForFunction(() => window.__e2eAudioContexts.length === 1 && window.__e2eAudioContexts[0].state === 'running', null, { timeout: 5000 });
   await page.waitForFunction(({ x, z }) => {
@@ -85,7 +90,8 @@ try {
   await page.keyboard.up('KeyW');
   assert.equal(await audioCount(), 1, 'Keyboard audio resume must reuse the existing AudioContext');
 
-  // A second background cycle resumes audio through a pointer input on the game canvas.
+  // A second background cycle resumes immediately from the resume button, then proves a
+  // pointer gesture resumes a suspended context without creating another context.
   await setVisibility(true);
   await suspendAudio();
   await page.evaluate(() => document.exitPointerLock());
@@ -94,6 +100,9 @@ try {
   await setVisibility(false);
   await page.locator('#resume').click();
   await page.waitForFunction(() => document.pointerLockElement !== null && window.__THE_LAST_CHOICE_TEST__.playerState().locked, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__e2eAudioContexts.length === 1 && window.__e2eAudioContexts[0].state === 'running', null, { timeout: 5000 });
+  assert.deepEqual(await audioStates(), ['running'], 'The second resume button click must resume audio immediately');
+  await suspendAudio();
   assert.deepEqual(await audioStates(), ['suspended']);
   await page.locator('#game canvas').click();
   await page.waitForFunction(() => window.__e2eAudioContexts.length === 1 && window.__e2eAudioContexts[0].state === 'running', null, { timeout: 5000 });

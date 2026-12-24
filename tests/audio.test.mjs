@@ -84,6 +84,11 @@ test('mirror-only muting never disables sound effects', async () => {
   assert.equal(policy.muteAmbient, true);
 });
 
+test('resume button click resumes suspended audio immediately while paused', async () => {
+  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /ui\.resume\.addEventListener\('click', \(\) => \{[^}]*paused = false;[^}]*closePanel\(ui\.pause\);[^}]*audio\.resumeFromGesture\(\);/);
+});
+
 test('audio context resumes after suspension without creating a second context', async () => {
   const previousWindow = globalThis.window;
   const contexts = [];

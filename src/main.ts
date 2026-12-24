@@ -1363,7 +1363,13 @@ ui.dialogueNext.addEventListener('click', advanceDialogue);
 ui.dialogue.addEventListener('keydown', event => { if (event.key === 'Enter' || event.code === 'Space') { event.preventDefault(); advanceDialogue(); } });
 ui.puzzleCode.addEventListener('keydown', event => { if (event.key === 'Enter') submitPuzzle(); });
 ui.puzzleClose.addEventListener('click', () => { closePanel(ui.puzzle); requestGameplayPointerLock(); });
-ui.resume.addEventListener('click', () => { paused = false; closePanel(ui.pause); requestGameplayPointerLock(); });
+ui.resume.addEventListener('click', () => {
+  paused = false;
+  closePanel(ui.pause);
+  // The resume button click is a user gesture; resume now instead of waiting for the next gameplay input.
+  audio.resumeFromGesture();
+  requestGameplayPointerLock();
+});
 ui.settingsOpen.addEventListener('click', () => { syncSettingsUI(); openPanel(ui.settings); });
 ui.settingsBack.addEventListener('click', () => { closePanel(ui.settings); openPanel(ui.pause); });
 ui.settingsQuality.addEventListener('change', () => commitGameSettings({ quality: ui.settingsQuality.value === 'balanced' ? 'balanced' : 'performance' }));
