@@ -53,8 +53,9 @@
 - [x] `node tests/browser-recovery.spec.mjs` — 탭 복구·오디오 재개·빠른 회전 E 입력 E2E 통과(로컬 headless 저프레임 웨이포인트 타임아웃 1회 후 재실행 통과)
 - [x] `node tests/browser-anomaly.spec.mjs` — 보고 필수화·새로고침 선택 복구·놓친 거울 잔상·노트북 기록·DAY 3 일정·기록실 안전지대 E2E 통과
 - [x] Three.js 타깃 갱신과 Web Audio 노드 정리 관련 회귀 테스트 통과
-- [ ] GitHub Actions 성공과 실제 사용자 PC 플레이 테스트를 구분
-- [ ] 이번 커밋의 GitHub Actions build+deploy 및 E2E 5종 결과 확인
+- [x] GitHub Actions 성공과 실제 사용자 PC 플레이 테스트를 구분
+- [x] GitHub Actions `973e413` 실행(`51630695512`) 성공: `npm test` 256개, build, build:e2e, 브라우저 E2E 5종(persistence·truth-ending·escape-ending·recovery·anomaly), GitHub Pages 배포 완료
+- [ ] 실제 사용자 PC 플레이 테스트
 - [ ] 실제 사용자 PC에서 그래픽 품질별 성능 및 장시간 플레이 확인
 
 ## 개발 기준
@@ -80,6 +81,7 @@
 - [x] 기존 DAY 조건 테스트를 새 일정에 맞게 갱신하고 이상/안전지대/잔상/기록 단위 테스트 추가
 - [x] 브라우저 E2E(`tests/browser-anomaly.spec.mjs`) 추가 및 CI 워크플로에 연결
 - [x] 로컬 검증: 256/256 단위 테스트, build, build:e2e, 브라우저 E2E 5종 통과
+- [x] GitHub Actions 실행 `51630695512` 성공: build·E2E 5종·deploy 모두 통과
 - [x] 주요 공포 이벤트의 공유 쿨다운 통합 테스트 완료
 - [x] 창 포커스 상실 및 탭 숨김/복귀 시 입력 상태 복구 회귀 테스트 추가
 - [x] 오디오 테스트 더블의 Web Audio 필터 `Q` 파라미터 누락 수정
@@ -92,7 +94,7 @@
 - [x] 문 퍼즐부터 help 선택과 진실 엔딩까지 검증하는 브라우저 E2E 추가
 - [x] 문 퍼즐부터 leave 선택과 탈출 엔딩까지 검증하는 브라우저 E2E 추가
 - [x] 서버 기동·DAY 1~10 진행·최종 문 흐름을 `tests/helpers/browser-e2e.mjs` 공통 헬퍼로 정리
-- [x] CI 결과: 238/238 테스트, 프로덕션 빌드, E2E 빌드, 브라우저 E2E 4종(persistence·truth-ending·escape-ending·recovery) 통과
+- [x] CI 결과: 256/256 테스트, 프로덕션 빌드, E2E 빌드, 브라우저 E2E 5종(persistence·truth-ending·escape-ending·recovery·anomaly) 통과
 - [x] GitHub Pages 배포 작업 성공
 
 ## 자동 교체 워크플로
