@@ -1,6 +1,17 @@
 # THE LAST CHOICE — TODO
 
 ## 완료
+- [x] 이상 판정 루프 구현
+  - [x] DAY 2~9 침대 보고(이상 없음/이상 있음), 하루 하나·보고 전 잠들기 차단, `anomalyReports` 선택 필드 저장·정규화·기존 v4 호환
+  - [x] 일별 이상 일정 고정: DAY 2 거울 · DAY 3 복도 그림자 · DAY 5 물건 이동 · DAY 6 거짓 문 · DAY 8 기록실 존재(안전지대 균열), DAY 1·4·7·9·10은 새로운 물리적 이상 없음
+  - [x] 첫 조사 오멘을 DAY 3로 게이트하고 주변음·조명 깜빡임·복도 블랙아웃·방 복귀 변화는 기준 상태/정상 규칙으로 정리
+  - [x] `getDailyRoomEvent`의 DAY 1·4·7·9와 일반 조사 문구를 기준 상태 관찰로 정리
+  - [x] 기록실 본실 안전지대(`src/safe-zone.ts`): DAY 1~7 주변 공포 이벤트·시계 째깍임·복도 블랙아웃 시작 차단, DAY 8 균열, DAY 9 이후 보호 없음, 정비실 제외
+  - [x] 놓친 이상 다음 날 잔상: 거울 형체, 더 가까운 복도 그림자, 더 어긋난 물건, 거짓 문, 기록실 존재·물건 이동·조명 어두움
+  - [x] 오경보 시 물리적 이상 없이 주변 불안정(ambient omen 간격)만 소폭 증가
+  - [x] 방 상태 레이어 순서 `daily → choice → return → anomaly aftermath` 적용 및 멱등성 테스트
+  - [x] 노트북에 DAY 1 기준 상태·정상 규칙과 날짜별 보고 기록 표시(정답 여부 미노출)
+  - [x] 단위 테스트 및 브라우저 E2E(`tests/browser-anomaly.spec.mjs`) 추가, `.github/workflows/deploy.yml`에 E2E 단계 추가
 - [x] DAY 10 최종 대화 중 새로고침해도 대화 진행 상태 복구
 - [x] 기존 v4 저장 데이터 호환성 유지
 - [x] DAY 1~10 전체 진행 및 엔딩 저장 E2E 검증
@@ -33,15 +44,17 @@
 - [x] CI 오류 수정 및 재검증: 오디오 테스트 더블에 필터 Q 파라미터 반영, 효과음 재생 종료 시 오디오 노드 정리, `updateTarget` 호출에 올바른 타임스탬프 전달
 
 ## 검증 원칙
-- [x] `npm test` — GitHub Actions에서 238개 테스트 통과
+- [x] `npm test` — 로컬 256개 테스트 통과
 - [x] `npm run build` — TypeScript 검사 및 Vite 프로덕션 빌드 통과
 - [x] `npm run build:e2e` — E2E 빌드 통과
 - [x] `node tests/browser-persistence.spec.mjs` — 브라우저 저장·진행 E2E 통과
 - [x] `node tests/browser-truth-ending.spec.mjs` — 문 퍼즐 → help 선택 → 진실 엔딩 E2E 통과
 - [x] `node tests/browser-escape-ending.spec.mjs` — 문 퍼즐 → leave 선택 → 탈출 엔딩 E2E 통과
-- [x] `node tests/browser-recovery.spec.mjs` — 탭 복구·오디오 재개·빠른 회전 E 입력 E2E 통과
+- [x] `node tests/browser-recovery.spec.mjs` — 탭 복구·오디오 재개·빠른 회전 E 입력 E2E 통과(로컬 headless 저프레임 웨이포인트 타임아웃 1회 후 재실행 통과)
+- [x] `node tests/browser-anomaly.spec.mjs` — 보고 필수화·새로고침 선택 복구·놓친 거울 잔상·노트북 기록·DAY 3 일정·기록실 안전지대 E2E 통과
 - [x] Three.js 타깃 갱신과 Web Audio 노드 정리 관련 회귀 테스트 통과
 - [ ] GitHub Actions 성공과 실제 사용자 PC 플레이 테스트를 구분
+- [ ] 이번 커밋의 GitHub Actions build+deploy 및 E2E 5종 결과 확인
 - [ ] 실제 사용자 PC에서 그래픽 품질별 성능 및 장시간 플레이 확인
 
 ## 개발 기준
@@ -59,6 +72,14 @@
 - GitHub 반영이 실패하면 성공했다고 말하지 않고 실패 원인과 미반영 내용을 보고한다.
 
 ## 최근 작업 결과
+- [x] 이상 판정 스케줄·보고 정규화·놓침 잔상·오경보 계산 모듈(`src/anomaly.ts`)과 안전지대 모듈(`src/safe-zone.ts`) 추가
+- [x] 일별 이상 일정에 맞춰 거울(DAY 2)·복도 그림자(DAY 3)·물건 이동(DAY 5)·거짓 문(DAY 6)·기록실 존재(DAY 8) 게이트 고정
+- [x] 기록실 안전지대 보호 중 ambient omen·clock tick·복도 블랙아웃 시작 차단, DAY 8 기록실 존재만 허용
+- [x] 놓친 이상 잔상과 오경보 주변 불안정을 저장 상태에서 멱등하게 재계산해 새로고침 후에도 유지
+- [x] 노트북 기준 상태·정상 규칙·날짜별 보고 기록 표시 및 정답 비노출
+- [x] 기존 DAY 조건 테스트를 새 일정에 맞게 갱신하고 이상/안전지대/잔상/기록 단위 테스트 추가
+- [x] 브라우저 E2E(`tests/browser-anomaly.spec.mjs`) 추가 및 CI 워크플로에 연결
+- [x] 로컬 검증: 256/256 단위 테스트, build, build:e2e, 브라우저 E2E 5종 통과
 - [x] 주요 공포 이벤트의 공유 쿨다운 통합 테스트 완료
 - [x] 창 포커스 상실 및 탭 숨김/복귀 시 입력 상태 복구 회귀 테스트 추가
 - [x] 오디오 테스트 더블의 Web Audio 필터 `Q` 파라미터 누락 수정

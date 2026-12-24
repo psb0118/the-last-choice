@@ -309,6 +309,7 @@ addInteractable(recorder, 'archive-recorder', '오래된 녹음기', '녹음기�
 const archiveFile = box('archive-files', [.72, .08, .48], [6.95, 1.15, -8.65], new THREE.MeshStandardMaterial({ color: 0x9b8060, roughness: 1 }), false);
 addInteractable(archiveFile, 'archive-files', '분류되지 않은 기록철', '기록철에는 아홉 개의 날짜와 열 개의 아침이 적혀 있다. 마지막 페이지에는 “관찰자와 관찰 대상은 같은 사람”이라는 문장이 있다.');
 const archivePresence = new THREE.Group();
+archivePresence.name = 'archive-presence';
 archivePresence.position.set(6.25, 0, -11.7);
 const archiveShade = new THREE.MeshBasicMaterial({ color: 0x010203 });
 const archiveBody = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .92, 4, 8), archiveShade);
@@ -481,7 +482,7 @@ const mirrorFrame = box('mirror-frame', [1.12, 1.72, .10], [2.55, 1.62, -3.82], 
 const mirror = box('mirror', [.94, 1.48, .035], [2.55, 1.62, -3.75], materials.glass, false);
 const mirrorInnerLip = box('mirror-inner-lip', [1.0, 1.54, .025], [2.55, 1.62, -3.69], materials.woodEdge, false);
 // A delayed silhouette appears on the mirror only while the player is looking at it.
-const mirrorSilhouette = new THREE.Group(); mirrorSilhouette.position.set(2.55, 1.55, -3.715); scene.add(mirrorSilhouette);
+const mirrorSilhouette = new THREE.Group(); mirrorSilhouette.name = 'mirror-silhouette'; mirrorSilhouette.position.set(2.55, 1.55, -3.715); scene.add(mirrorSilhouette);
 const silhouetteMat = new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: .92, depthWrite: false });
 const silhouetteBody = new THREE.Mesh(new THREE.BoxGeometry(.28, .72, .025), silhouetteMat); silhouetteBody.position.y = -.12; mirrorSilhouette.add(silhouetteBody);
 const silhouetteHead = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), silhouetteMat); silhouetteHead.position.y = .38; mirrorSilhouette.add(silhouetteHead);
@@ -625,7 +626,8 @@ const ceilingLamp = pointLight(0xffc184, 4.0, [-2.5, 2.8, -1.1], 9);
 ceilingLamp.name = 'bedroom-ceiling-light';
 const hallwayLight = pointLight(0x8999bd, 3.2, [0, 2.5, -8.8], 8);
 hallwayLight.name = 'hallway-light';
-pointLight(0x8791a8, 1.45, [4.9, 2.5, -10], 6.5);
+const archiveLight = pointLight(0x8791a8, 1.45, [4.9, 2.5, -10], 6.5);
+archiveLight.name = 'archive-light';
 pointLight(0xa5b3c8, 1.25, [10.4, 2.65, -11.8], 5.2);
 void knob;
 
@@ -652,6 +654,7 @@ createMemoryFingerprint(scene, 'archive-recorder', [2.55, 1.13, -3.724]);
     mirrorSilhouette,
     ceilingLamp,
     hallwayLight,
+    archiveLight,
     archivePresence,
     corridorShadow,
     corridorShadowHead,

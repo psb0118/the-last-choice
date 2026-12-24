@@ -1,4 +1,5 @@
 import { getAmbientOmenDelay, getAmbientOmenIndex, getClockTickDelay } from './horror.ts';
+import { getDailyAnomaly } from './anomaly.ts';
 
 export const MAJOR_EVENT_COOLDOWN_MS = 20000;
 
@@ -12,9 +13,10 @@ export function canTriggerAmbientHorrorEvent(input: {
   gameActive: boolean; locked: boolean; paused: boolean; modalOpen: boolean; storyVisible: boolean;
   corridorShadowVisible: boolean; archivePresenceVisible: boolean;
   falseDoorVisible: boolean; mirrorEventActive: boolean; time: number; nextAt: number;
+  inSafeZone?: boolean;
 }): boolean {
   return input.gameActive && input.locked && !input.paused && !input.modalOpen && !input.storyVisible
-    && !input.corridorShadowVisible && !input.archivePresenceVisible && !input.falseDoorVisible
+    && !input.inSafeZone && !input.corridorShadowVisible && !input.archivePresenceVisible && !input.falseDoorVisible
     && !input.mirrorEventActive && input.time >= input.nextAt;
 }
 
@@ -22,6 +24,7 @@ export function getAmbientHorrorEvent(input: {
   gameActive: boolean; locked: boolean; paused: boolean; modalOpen: boolean; storyVisible: boolean;
   corridorShadowVisible: boolean; archivePresenceVisible: boolean;
   falseDoorVisible: boolean; mirrorEventActive: boolean; time: number; nextAt: number;
+  inSafeZone?: boolean;
   randomValue: number; delayRandomValue: number;
 }): AmbientHorrorEvent | null {
   if (!canTriggerAmbientHorrorEvent(input)) return null;
@@ -32,13 +35,13 @@ export function getAmbientHorrorEvent(input: {
     nextAt: input.time + getAmbientOmenDelay(input.delayRandomValue) };
 }
 
-export function canPlayClockTick(input: { gameActive: boolean; paused: boolean; modalOpen: boolean; time: number; nextAt: number; }): boolean {
-  return input.gameActive && !input.paused && !input.modalOpen && input.time >= input.nextAt;
+export function canPlayClockTick(input: { gameActive: boolean; paused: boolean; modalOpen: boolean; time: number; nextAt: number; inSafeZone?: boolean; }): boolean {
+  return input.gameActive && !input.paused && !input.modalOpen && !input.inSafeZone && input.time >= input.nextAt;
 }
 
 export function getClockTickCue(input: {
   gameActive: boolean; paused: boolean; modalOpen: boolean; time: number;
-  nextAt: number; environmentStage: number; randomValue: number;
+  nextAt: number; environmentStage: number; randomValue: number; inSafeZone?: boolean;
 }): { strength: number; nextAt: number } | null {
   if (!canPlayClockTick(input)) return null;
   const stage = Number.isFinite(input.environmentStage) ? Math.max(0, Math.min(2, Math.floor(input.environmentStage))) : 0;
@@ -51,7 +54,7 @@ export function canStartCorridorReaction(input: {
   time: number; lastMajorEventAt: number; cooldownMs?: number;
 }): boolean {
   const cooldown = input.cooldownMs ?? MAJOR_EVENT_COOLDOWN_MS;
-  return !input.panelOpen && input.day >= 2 && input.reactionDay !== input.day
+  return !input.panelOpen && getDailyAnomaly(input.day)?.id === 'corridor-shadow' && input.reactionDay !== input.day
     && input.playerZ < -5.5 && input.playerZ > -14.8
     && input.time - input.lastMajorEventAt >= cooldown;
 }
@@ -61,7 +64,7 @@ export function canStartFalseDoorEvent(input: {
   playerX: number; playerZ: number; time: number; lastMajorEventAt: number; cooldownMs?: number;
 }): boolean {
   const cooldown = input.cooldownMs ?? MAJOR_EVENT_COOLDOWN_MS;
-  return !input.panelOpen && input.day >= 5 && input.falseDoorDay !== input.day
+  return !input.panelOpen && getDailyAnomaly(input.day)?.id === 'false-door' && input.falseDoorDay !== input.day
     && input.playerZ < -7.4 && input.playerZ > -12.2
     && input.playerX > -1.25 && input.playerX < 1.25
     && input.time - input.lastMajorEventAt >= cooldown;
@@ -72,7 +75,7 @@ export function canStartArchivePresenceEvent(input: {
   playerX: number; playerZ: number; time: number; lastMajorEventAt: number; cooldownMs?: number;
 }): boolean {
   const cooldown = input.cooldownMs ?? MAJOR_EVENT_COOLDOWN_MS;
-  return !input.panelOpen && input.archiveEvidenceKnown && input.day >= 4 && input.day <= 9
+  return !input.panelOpen && input.archiveEvidenceKnown && getDailyAnomaly(input.day)?.id === 'archive-presence'
     && input.archiveEventDay !== input.day && input.playerX > 3.15
     && input.playerZ < -7 && input.playerZ > -13.2
     && input.time - input.lastMajorEventAt >= cooldown;

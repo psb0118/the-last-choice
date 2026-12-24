@@ -80,7 +80,7 @@ test('corridor and outside figures use irregular human silhouettes rather than c
 test('corridor false doorway is the only remaining impossible-corridor event', async () => {
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   const events = await readFile(new URL('../src/horror-events.ts', import.meta.url), 'utf8');
-  assert.match(events, /input\.day >= 5 && input\.falseDoorDay !== input\.day/);
+  assert.match(events, /getDailyAnomaly\(input\.day\)\?\.id === 'false-door' && input\.falseDoorDay !== input\.day/);
   assert.match(main, /corridorFalseDoor\.visible = true/);
   assert.match(main, /falseDoorUntil = time \+ 2200/);
   assert.match(main, /corridorFalseDoor\.visible = false/);

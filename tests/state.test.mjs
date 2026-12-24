@@ -424,3 +424,32 @@ test('NPC previous-run memory uses only normalized ending history facts', async 
   assert.equal(rejectedMemory.line, '');
   assert.equal(rejectedMemory.previousEnding, null);
 });
+
+test('optional anomaly reports are saved, loaded, and normalized independently', () => {
+  const state = createInitialState();
+  state.day = 5;
+  state.anomalyReports = ['2:flagged', '3:clear', '5:clear'];
+  saveState(state);
+  assert.deepEqual(loadState().anomalyReports, ['2:flagged', '3:clear', '5:clear']);
+
+  localStorage.setItem(SAVE_KEY, JSON.stringify({
+    ...state,
+    anomalyReports: ['5:clear', '2:flagged', '2:clear', '10:flagged', '4:unknown', 7]
+  }));
+  const loaded = loadState();
+  assert.equal(loaded.day, 5);
+  assert.deepEqual(loaded.anomalyReports, ['2:flagged', '5:clear']);
+  assert.equal(loaded.dayInspected.length, 0);
+
+  localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, anomalyReports: 'not-an-array' }));
+  assert.deepEqual(loadState().anomalyReports, []);
+});
+
+test('older v4 saves without anomaly reports keep the optional field absent', () => {
+  const state = createInitialState();
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  const loaded = loadState();
+  assert.equal(loaded.version, 4);
+  assert.equal(loaded.anomalyReports, undefined);
+  assert.equal(loaded.day, 1);
+});

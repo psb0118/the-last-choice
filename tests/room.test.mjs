@@ -83,7 +83,7 @@ test('corridor false doorway is a real scene object but is non-blocking and day-
   assert.match(room, /corridorFalseDoor\.visible = false/);
   assert.match(room, /corridorFalseDoor\s*\n\s*};/);
   assert.match(main, /canStartFalseDoorEvent\(/);
-  assert.match(events, /input\.day >= 5 && input\.falseDoorDay !== input\.day/);
+  assert.match(events, /getDailyAnomaly\(input\.day\)\?\.id === 'false-door' && input\.falseDoorDay !== input\.day/);
   assert.match(main, /falseDoorUntil = time \+ 2200/);
   assert.match(main, /corridorFalseDoor\.visible = false/);
 });

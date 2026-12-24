@@ -1,3 +1,5 @@
+import { normalizeAnomalyReports } from './anomaly.ts';
+
 export type StoryChoice = 'help' | 'leave' | null;
 export type StoryDecision = 'truth' | 'hide';
 export type StoryEnding = 'truth' | 'escape' | 'stay' | null;
@@ -15,6 +17,8 @@ export type StoryState = {
   inspectionCounts?: Record<string, number>;
   /** Number of corridor departures followed by returns during the current day. */
   roomReturnCount?: number;
+  /** Optional per-day anomaly reports, stored as "day:clear" or "day:flagged". */
+  anomalyReports?: string[];
   truth: boolean;
   ending: StoryEnding;
   day: number;
@@ -107,6 +111,9 @@ function normalizeState(value: unknown): StoryState {
     : Number.isInteger(value.roomReturnCount) && Number(value.roomReturnCount) >= 0 && Number(value.roomReturnCount) <= 8
       ? Number(value.roomReturnCount)
       : 0;
+  const anomalyReports = value.anomalyReports === undefined
+    ? undefined
+    : normalizeAnomalyReports(value.anomalyReports);
 
   return {
     ...initial,
@@ -121,6 +128,7 @@ function normalizeState(value: unknown): StoryState {
     ...(value.storyDialogueHistory === undefined ? {} : { storyDialogueHistory: dialogueHistory ?? [] }),
     ...(inspectionCounts === undefined ? {} : { inspectionCounts }),
     ...(roomReturnCount === undefined ? {} : { roomReturnCount }),
+    ...(anomalyReports === undefined ? {} : { anomalyReports }),
     truth: typeof value.truth === 'boolean' ? value.truth : false,
     ending,
     day: Number.isInteger(value.day) && Number(value.day) >= 1 && Number(value.day) <= 10

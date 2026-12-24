@@ -24,6 +24,8 @@ import { getInteractionRoute, isCorrectPuzzleCode } from './interaction.ts';
 import { applyMorningChoice, getMorningChoice, hasMorningChoice } from './morning.ts';
 import { getCoreClueCount, isFirstCoreClueInspection, getMirrorEvidenceCopy, canTriggerMirrorVisitor } from './investigation.ts';
 import { getSleepGate, getAdvancedDayState } from './sleep.ts';
+import { ANOMALY_REPORT_LABELS, getAnomalyReport, isAnomalyReportDay, setAnomalyReport, getAnomalyAftermath, getFalseAlarmCount, getDailyAnomaly, type AnomalyReportDecision } from './anomaly.ts';
+import { getArchiveSafeZoneState, isArchiveAmbientBlocked, isInArchiveSafeZone } from './safe-zone.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const debugMarkup = import.meta.env.DEV ? '<div id="debug" aria-live="off">입력 확인 대기 중</div>' : '';
@@ -40,6 +42,7 @@ const ui = {
   debug: $('#debug'), inspect: $('#inspect'), inspectTitle: $('#inspect-title'), inspectCopy: $('#inspect-copy'),
   closeInspect: $('#close-inspect'), choice: $('#choice'), chooseHelp: $('#choose-help'),
   chooseLeave: $('#choose-leave'), puzzle: $('#puzzle'), puzzleCode: $('#puzzle-code') as HTMLInputElement, puzzleFeedback: $('#puzzle-feedback'), puzzleSubmit: $('#puzzle-submit'), puzzleClose: $('#puzzle-close'), sleep: $('#sleep'), sleepTitle: $('#sleep-title'), sleepCopy: $('#sleep-copy'), sleepAction: $('#sleep-action') as HTMLButtonElement, pause: $('#pause'), resume: $('#resume'),
+  anomalyReport: $('#anomaly-report'), anomalyReportStatus: $('#anomaly-report-status'), anomalyClear: $('#anomaly-clear') as HTMLButtonElement, anomalyFlagged: $('#anomaly-flagged') as HTMLButtonElement,
   dayChoices: $('#day-choice-options'), dayHud: $('#day-hud'), missionHud: $('#mission-hud'), pauseWhisper: $('#pause-whisper'), story: $('#story'), storyEyebrow: $('#story-eyebrow'), storyTitle: $('#story-title'), storyCopy: $('#story-copy'), storyOptions: $('#story-options'), storyNext: $('#story-next'),
 };
 const modal = createModalController({ intro: ui.intro, inspect: ui.inspect, puzzle: ui.puzzle, sleep: ui.sleep, dialogue: ui.dialogue, notebook: ui.notebook, choice: ui.choice, pause: ui.pause, settings: ui.settings, story: ui.story });
@@ -99,7 +102,7 @@ const room = createRoom(scene, colliders, interactables);
 const targetRaycastObjects = interactables.flatMap(item => [item.mesh, ...(item.hitObjects ?? [])]);
 const centerScreen = new THREE.Vector2(0, 0);
 applyRoomState(scene, state);
-const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorFalseDoor } = room;
+const { door, doorPivot, doorCollider, outsideFigure, figureBody, figureArms, figureHead, mirrorSilhouette, ceilingLamp, hallwayLight, archiveLight, archivePresence, corridorShadow, corridorShadowHead, corridorShadowArms, corridorFalseDoor } = room;
 const memoryTraceMarks = ['mirror','desk-drawer','drawer-paper','photo','clock','note','archive-files','archive-recorder']
   .map(id => scene.getObjectByName(`memory-trace-${id}`))
   .filter((mark): mark is THREE.Group => mark instanceof THREE.Group);
@@ -115,6 +118,9 @@ const propWorldPosition = new THREE.Vector3();
 const propToCamera = new THREE.Vector3();
 const propViewDirection = new THREE.Vector3();
 let nextPropObservationCheckAt = 0;
+function resetDriftingProps(): void {
+  for (const prop of driftingProps) { prop.awaySince = -1; prop.progress = 0; }
+}
 // A corridor visit arms a one-time room-return change for the current day.
 let hasLeftBedroom = false;
 let roomReturnTrackingDay = state.day;
@@ -406,6 +412,38 @@ function renderNotebook() {
     item.append(label, status);
     ui.notebookList.append(item);
   }
+  const baselineItem = document.createElement('li');
+  baselineItem.className = 'progress-item notebook-baseline';
+  const baselineLabel = document.createElement('span');
+  baselineLabel.textContent = '기준 상태 · DAY 1 정상 규칙';
+  const baselineStatus = document.createElement('strong');
+  baselineStatus.textContent = '기록됨';
+  baselineStatus.className = 'progress-done';
+  baselineItem.append(baselineLabel, baselineStatus);
+  ui.notebookList.append(baselineItem);
+  const baselineRule = document.createElement('li');
+  baselineRule.className = 'notebook-baseline-rule';
+  baselineRule.textContent = '정상 규칙 · 주변음, 조명 깜빡임, 복도 정전, 방 복귀 변화는 기준 상태로 기록된다.';
+  ui.notebookList.append(baselineRule);
+  if (state.day >= 2) {
+    const historyHeading = document.createElement('li');
+    historyHeading.className = 'notebook-history-heading';
+    historyHeading.textContent = '이상 보고 기록';
+    ui.notebookList.append(historyHeading);
+    const reportLabels: Record<AnomalyReportDecision, string> = { clear: '이상 없음', flagged: '이상 있음' };
+    for (let day = 2; day <= Math.min(9, state.day); day += 1) {
+      const report = getAnomalyReport(state.anomalyReports ?? [], day);
+      const item = document.createElement('li');
+      item.className = 'progress-item notebook-report';
+      const label = document.createElement('span');
+      label.textContent = `DAY ${String(day).padStart(2, '0')}`;
+      const status = document.createElement('strong');
+      status.textContent = report ? reportLabels[report] : '미기록';
+      status.className = report ? 'progress-done' : 'progress-pending';
+      item.append(label, status);
+      ui.notebookList.append(item);
+    }
+  }
 }
 function toggleNotebook() {
   if (!gameActive || paused || inspecting || choosing || !['none', 'notebook'].includes(modal.getActive())) return;
@@ -455,14 +493,15 @@ function inspect(target: typeof interactables[number]) {
   state.inspectionCounts ??= {};
   state.inspectionCounts[target.id] = Math.min(100, (state.inspectionCounts[target.id] ?? 0) + 1);
   state.inspected = [...new Set([...state.inspected, target.id])];
-  if (isFirstCoreInspection) firstInspectionOmenPending = true;
+  if (isFirstCoreInspection && getDailyAnomaly(state.day)?.id === 'corridor-shadow'
+    && !isArchiveAmbientBlocked(camera.position.x, camera.position.z, state.day)) firstInspectionOmenPending = true;
   state.dayInspected = recordDailyInspection(state.dayInspected,target.id);
   applyRoomVisualState();
   if (target.id === 'desk-drawer') animateDrawer();
   save();
   updateCampaignHud();
   if (target.id === 'mirror' || target.id === 'archive-recorder' || target.id === 'archive-files') lightStressUntil = performance.now() + 1900;
-  if (target.id === 'mirror') { mirrorRevealPending = canTriggerMirrorVisitor(state.inspected); mirrorSilhouette.visible = false; }
+  if (target.id === 'mirror') { mirrorRevealPending = canTriggerMirrorVisitor(state.day); mirrorSilhouette.visible = false; }
   const foundCount = getCoreClueCount(state.inspected, ['photo','clock','note','mirror','boarded-window']);
   if (foundCount >= 2 && environmentStage < 1) environmentStage = 1;
   if (foundCount >= 4 && environmentStage < 2) environmentStage = 2;
@@ -486,7 +525,42 @@ function openPuzzle() {
   document.exitPointerLock();
   setTimeout(() => ui.puzzleCode.focus(), 0);
 }
+function hideAnomalyReport() {
+  ui.anomalyReport.classList.add('hidden');
+  for (const [decision, button] of [['clear', ui.anomalyClear], ['flagged', ui.anomalyFlagged]] as const) {
+    button.textContent = ANOMALY_REPORT_LABELS[decision];
+    button.classList.remove('selected');
+    button.setAttribute('aria-pressed', 'false');
+  }
+  ui.anomalyReportStatus.textContent = '';
+}
+
+function renderAnomalyReport() {
+  const report = getAnomalyReport(state.anomalyReports ?? [], state.day);
+  ui.anomalyReport.classList.remove('hidden');
+  for (const [decision, button] of [['clear', ui.anomalyClear], ['flagged', ui.anomalyFlagged]] as const) {
+    const selected = report === decision;
+    button.textContent = selected ? `${ANOMALY_REPORT_LABELS[decision]} ✓` : ANOMALY_REPORT_LABELS[decision];
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  ui.anomalyReportStatus.textContent = report === 'clear'
+    ? '이상 없음으로 기록했다.'
+    : report === 'flagged'
+      ? '이상 있음으로 기록했다.'
+      : '오늘 본 것을 보고해야 잠들 수 있다.';
+  ui.sleepAction.disabled = report === undefined;
+}
+
+function commitAnomalyReport(decision: AnomalyReportDecision) {
+  if (modal.getActive() !== 'sleep' || !isAnomalyReportDay(state.day)) return;
+  state.anomalyReports = setAnomalyReport(state.anomalyReports ?? [], state.day, decision);
+  save();
+  renderAnomalyReport();
+}
+
 function showDayBriefing() {
+  hideAnomalyReport();
   const mission = getDailyMission(state.day);
   const progress = getMissionProgress(state.day, state.dayInspected);
   const clueNames: Record<string, string> = {
@@ -548,6 +622,7 @@ function attemptSleep() {
   document.exitPointerLock();
   openPanel(ui.sleep);
   ui.dayChoices.innerHTML='';
+  hideAnomalyReport();
   const sleepGate = getSleepGate(state.day, state.dayInspected);
   if(sleepGate.kind === 'final-day'){
     ui.sleepTitle.textContent='마지막 날은 잠들 수 없다';
@@ -568,14 +643,20 @@ function attemptSleep() {
     return;
   }
   ui.sleepTitle.textContent=`DAY ${state.day} 완료`;
-  ui.sleepCopy.textContent='임무 완료. 잠들면 다음 날이 시작된다.';
+  const reportRequired = isAnomalyReportDay(state.day);
+  ui.sleepCopy.textContent = reportRequired
+    ? '임무 완료. 오늘 본 것을 보고한 뒤 잠들면 다음 날이 시작된다.'
+    : '임무 완료. 잠들면 다음 날이 시작된다.';
   ui.sleepAction.textContent='잠들기';
-  ui.sleepAction.disabled=false;
+  if (reportRequired) renderAnomalyReport();
+  else ui.sleepAction.disabled=false;
   ui.sleepAction.onclick=()=>{
+    if (reportRequired && !getAnomalyReport(state.anomalyReports ?? [], state.day)) return;
     Object.assign(state, getAdvancedDayState(state.day));
     state.roomReturnCount = 0;
     hasLeftBedroom = false;
     roomReturnTrackingDay = state.day;
+    resetDriftingProps();
     applyRoomVisualState();
     state.dayInspected=[];
     state.morningBriefed=false;
@@ -595,6 +676,19 @@ if (import.meta.env.MODE === 'e2e') {
       snapshot: () => StoryState;
       playerState: () => { x: number; y: number; z: number; yaw: number; pitch: number; locked: boolean; targetId: string | null };
       interactablePosition: (id: string) => { x: number; y: number; z: number } | null;
+      anomalyDiagnostics: () => {
+        reports: string[];
+        carryover: import('./anomaly.ts').AnomalyId | null;
+        falseAlarmCount: number;
+        mirrorSilhouetteVisible: boolean;
+        corridorShadowVisible: boolean;
+        corridorFalseDoorVisible: boolean;
+        archivePresenceVisible: boolean;
+        archiveLightIntensity: number;
+        safeZoneState: import('./safe-zone.ts').ArchiveSafeZoneState;
+        inArchiveSafeZone: boolean;
+        safeZoneCalm: boolean;
+      };
     };
   };
   testWindow.__THE_LAST_CHOICE_TEST__ = {
@@ -643,6 +737,25 @@ if (import.meta.env.MODE === 'e2e') {
       if (!target) return null;
       const position = target.mesh.getWorldPosition(new THREE.Vector3());
       return { x: position.x, y: position.y, z: position.z };
+    },
+    anomalyDiagnostics: () => {
+      const reports = [...(state.anomalyReports ?? [])];
+      const aftermath = getAnomalyAftermath(reports, state.day);
+      const safeZoneState = getArchiveSafeZoneState(state.day);
+      const inArchive = isInArchiveSafeZone(camera.position.x, camera.position.z);
+      return {
+        reports,
+        carryover: aftermath.carryover,
+        falseAlarmCount: aftermath.falseAlarmCount,
+        mirrorSilhouetteVisible: mirrorSilhouette.visible,
+        corridorShadowVisible: corridorShadow.visible,
+        corridorFalseDoorVisible: corridorFalseDoor.visible,
+        archivePresenceVisible: archivePresence.visible,
+        archiveLightIntensity: archiveLight.intensity,
+        safeZoneState,
+        inArchiveSafeZone: inArchive,
+        safeZoneCalm: inArchive && safeZoneState !== 'unprotected'
+      };
     }
   };
 }
@@ -1046,20 +1159,22 @@ function tick(time: number) {
     if (time >= nextPropObservationCheckAt) {
       nextPropObservationCheckAt = time + 100;
       camera.getWorldDirection(propViewDirection);
-      for (const prop of driftingProps) {
-        prop.object.getWorldPosition(propWorldPosition);
-        propToCamera.subVectors(propWorldPosition, camera.position);
-        const distance = propToCamera.length();
-        const observed = distance < 6.5 && distance > 0.001
-          && propViewDirection.dot(propToCamera.multiplyScalar(1 / distance)) > 0.86;
-        if (observed) {
-          prop.awaySince = -1;
-          continue;
+      if (state.day === 5) {
+        for (const prop of driftingProps) {
+          prop.object.getWorldPosition(propWorldPosition);
+          propToCamera.subVectors(propWorldPosition, camera.position);
+          const distance = propToCamera.length();
+          const observed = distance < 6.5 && distance > 0.001
+            && propViewDirection.dot(propToCamera.multiplyScalar(1 / distance)) > 0.86;
+          if (observed) {
+            prop.awaySince = -1;
+            continue;
+          }
+          if (prop.awaySince < 0) prop.awaySince = time;
+          prop.progress = Math.max(prop.progress, getUnobservedPropDriftProgress(time - prop.awaySince));
+          prop.object.position.z = prop.baseZ + prop.maxZ * prop.progress;
+          prop.object.rotation.z = prop.maxRotationZ * prop.progress;
         }
-        if (prop.awaySince < 0) prop.awaySince = time;
-        prop.progress = Math.max(prop.progress, getUnobservedPropDriftProgress(time - prop.awaySince));
-        prop.object.position.z = prop.baseZ + prop.maxZ * prop.progress;
-        prop.object.rotation.z = prop.maxRotationZ * prop.progress;
       }
       // Fingerprints stay faint until the player's light falls on them at close range.
       for (const mark of memoryTraceMarks) {
@@ -1141,6 +1256,12 @@ function tick(time: number) {
     state.inspected.includes('archive-recorder') || state.inspected.includes('archive-files')
   );
   const panelOpen = gameActive && modal.getActive() !== 'none';
+  const anomalyAftermath = getAnomalyAftermath(state.anomalyReports ?? [], state.day);
+  const carryoverAnomaly = anomalyAftermath.carryover;
+  const falseAlarmCount = anomalyAftermath.falseAlarmCount;
+  const archiveSafeZoneState = getArchiveSafeZoneState(state.day);
+  const inArchiveSafeZone = isInArchiveSafeZone(camera.position.x, camera.position.z);
+  const safeZoneCalm = inArchiveSafeZone && archiveSafeZoneState !== 'unprotected';
   const pressureActive = !panelOpen && (inspecting || choosing || !ui.puzzle.classList.contains('hidden') || storyVisible);
   const roomReturnLevel = Math.max(0, Math.min(8, Math.floor(state.roomReturnCount ?? 0)));
   const targetFov = getEnvironmentFrameState({ day: state.day, environmentStage, time, lightStressUntil, hallwayFlickerStartedAt, hallwayBlackoutPending, hallwayBlackout, choiceDarkness, omenLightUntil, panelBlend: panelLightingBlend, pressureActive, baseFov: gameSettings.fov, roomReturnLevel }).targetFov;
@@ -1152,7 +1273,7 @@ function tick(time: number) {
   $('#vignette').classList.toggle('pressure', pressureActive);
 
   // When the player turns away from the end of the corridor, its light stays off.
-  if (!hallwayBlackoutPending && !hallwayBlackout && camera.position.z < -5.2) {
+  if (!hallwayBlackoutPending && !hallwayBlackout && !safeZoneCalm && camera.position.z < -5.2) {
     camera.getWorldDirection(viewDirection);
     door.getWorldPosition(doorWorldPosition);
     doorDirection.subVectors(doorWorldPosition, camera.position).normalize();
@@ -1219,8 +1340,18 @@ function tick(time: number) {
       corridorReactionUntil = 0;
     }
   }
+  if (carryoverAnomaly === 'corridor-shadow' && corridorReactionUntil <= time) {
+    corridorShadow.position.set(0.42, 0, -7.35);
+    corridorShadow.rotation.y = -0.35;
+    corridorShadowHead.rotation.y = 0.6;
+    corridorShadowArms.rotation.z = 0.12;
+    corridorShadow.scale.setScalar(0.98);
+    corridorShadow.visible = true;
+    corridorHeadTarget = 0;
+    corridorReactionUntil = 0;
+  }
 
-  // A brief impossible doorway appears in the corridor from DAY 05 onward.
+  // A brief impossible doorway appears only on the scheduled DAY 6 anomaly.
   // It never blocks the player; looking directly at it does not trigger a forced scare.
   if (canStartFalseDoorEvent({ panelOpen, day: state.day, falseDoorDay, playerX: camera.position.x, playerZ: camera.position.z, time, lastMajorEventAt })) {
     falseDoorDay = state.day;
@@ -1232,6 +1363,13 @@ function tick(time: number) {
   if (corridorFalseDoor.visible && time >= falseDoorUntil) {
     corridorFalseDoor.visible = false;
   }
+  if (carryoverAnomaly === 'false-door' && falseDoorUntil <= time) {
+    corridorFalseDoor.visible = true;
+    falseDoorUntil = Number.POSITIVE_INFINITY;
+  } else if (carryoverAnomaly !== 'false-door' && !Number.isFinite(falseDoorUntil)) {
+    corridorFalseDoor.visible = false;
+    falseDoorUntil = 0;
+  }
 
   if (canStartArchivePresenceEvent({ panelOpen, day: state.day, archiveEventDay, archiveEvidenceKnown: state.inspected.includes('archive-recorder'), playerX: camera.position.x, playerZ: camera.position.z, time, lastMajorEventAt })) {
     archiveEventDay = state.day;
@@ -1242,6 +1380,7 @@ function tick(time: number) {
     audio.playDoorCreak(0.82);
   }
   if (archivePresence.visible && time >= archivePresenceUntil) archivePresence.visible = false;
+  if (carryoverAnomaly === 'archive-presence') archivePresence.visible = inArchiveSafeZone;
 
   // The mirror's delayed visitor is visible only while directly facing the glass.
   if (!panelOpen && mirrorEventTriggered && time < mirrorRevealAt) {
@@ -1262,8 +1401,16 @@ function tick(time: number) {
     mirrorXHistory.length = 0;
     if (!mirrorEndTonePlayed) { audio.playTone(46, .32, 0, 'sawtooth'); mirrorEndTonePlayed = true; }
   }
-  if (canPlayClockTick({ gameActive, paused, modalOpen: modal.getActive() !== 'none', time, nextAt: nextClockTickAt })) {
-    const clockCue = getClockTickCue({ gameActive, paused, modalOpen: false, time, nextAt: nextClockTickAt, environmentStage, randomValue: Math.random() });
+  if (!mirrorEventTriggered) {
+    if (carryoverAnomaly === 'mirror') {
+      mirrorSilhouette.position.x = 2.55;
+      mirrorSilhouette.visible = true;
+    } else if (!panelOpen) {
+      mirrorSilhouette.visible = false;
+    }
+  }
+  if (canPlayClockTick({ gameActive, paused, modalOpen: modal.getActive() !== 'none', time, nextAt: nextClockTickAt, inSafeZone: safeZoneCalm })) {
+    const clockCue = getClockTickCue({ gameActive, paused, modalOpen: false, time, nextAt: nextClockTickAt, environmentStage, randomValue: Math.random(), inSafeZone: safeZoneCalm });
     if (clockCue) {
       audio.playTick(clockCue.strength);
       nextClockTickAt = clockCue.nextAt;
@@ -1293,6 +1440,7 @@ function tick(time: number) {
   ceilingLamp.intensity = environment.ceilingLampIntensity;
   roomFillLight.intensity = 0.16;
   hallwayLight.intensity = environment.hallwayLightIntensity;
+  archiveLight.intensity = carryoverAnomaly === 'archive-presence' ? 0.85 : 1.45;
 
   // DAY 10 drains the room into a pale, desaturated tone without a rapid flash.
   playerLight.color.setHex(atmosphere.playerLightColor);
@@ -1302,7 +1450,7 @@ function tick(time: number) {
   const ambientGate = { gameActive, locked, paused, modalOpen: modal.getActive() !== 'none', storyVisible,
     corridorShadowVisible: corridorShadow.visible, archivePresenceVisible: archivePresence.visible,
     falseDoorVisible: corridorFalseDoor.visible, mirrorEventActive: mirrorEventTriggered,
-    time, nextAt: nextOmenAt };
+    inSafeZone: safeZoneCalm, time, nextAt: nextOmenAt };
   const ambientEvent = getAmbientHorrorEvent({ ...ambientGate, randomValue: Math.random(), delayRandomValue: Math.random() });
   if (ambientEvent) {
     if (ambientEvent.kind === 'light-dim') {
@@ -1313,6 +1461,7 @@ function tick(time: number) {
       audio.playFootstepEcho(Math.random() < .5 ? -.82 : .82);
     }
     nextOmenAt = ambientEvent.nextAt;
+    if (falseAlarmCount > 0) nextOmenAt = Math.max(time + 20000, nextOmenAt - Math.min(12000, falseAlarmCount * 3000));
   }
   if (time - lastRender >= TARGET_FRAME_MS) {
     const updateMs = performanceMonitor.enabled ? performance.now() - tickStartedAt : 0;
@@ -1340,10 +1489,14 @@ ui.start.addEventListener('click', () => {
   audio.startAmbient();
   nextClockTickAt = performance.now() + getClockTickDelay(environmentStage, Math.random());
   nextOmenAt = performance.now() + getAmbientOmenDelay(Math.random());
+  const falseAlarmCount = getFalseAlarmCount(state.anomalyReports ?? []);
+  if (falseAlarmCount > 0) nextOmenAt = Math.max(performance.now() + 20000, nextOmenAt - Math.min(12000, falseAlarmCount * 3000));
   if (state.ending !== null) {
     state = createInitialState();
     save();
     storyStep = 0;
+    resetDriftingProps();
+    applyRoomVisualState();
   }
   if (shouldResumeFinalConversation(state)) {
     openPanel(ui.story);
@@ -1355,6 +1508,8 @@ ui.start.addEventListener('click', () => {
   else requestGameplayPointerLock();
 });
 ui.notebookClose.addEventListener('click', toggleNotebook);
+ui.anomalyClear.addEventListener('click', () => commitAnomalyReport('clear'));
+ui.anomalyFlagged.addEventListener('click', () => commitAnomalyReport('flagged'));
 ui.closeInspect.addEventListener('click', () => { inspecting = false; closePanel(ui.inspect); requestGameplayPointerLock(); });
 ui.chooseHelp.addEventListener('click', () => choose('help'));
 ui.chooseLeave.addEventListener('click', () => choose('leave'));

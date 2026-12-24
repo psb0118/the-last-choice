@@ -30,30 +30,30 @@ test('clock cues preserve original stage strengths and scheduling gates',()=>{
  assert.equal(getClockTickCue({...base,paused:true}),null);
 });
 
-test('corridor reaction gate retains day and position boundaries plus the shared cooldown',()=>{
- const b={panelOpen:false,day:4,reactionDay:0,playerZ:-8,time:50000,lastMajorEventAt:0};
+test('corridor reaction is scheduled only on DAY 3 with position boundaries and shared cooldown',()=>{
+ const b={panelOpen:false,day:3,reactionDay:0,playerZ:-8,time:50000,lastMajorEventAt:0};
  assert.equal(canStartCorridorReaction(b),true);
- for(const patch of [{panelOpen:true},{day:1},{reactionDay:4},{playerZ:-5.5},{playerZ:-14.8},{time:19999}])
+ for(const patch of [{panelOpen:true},{day:2},{day:4},{day:10},{reactionDay:3},{playerZ:-5.5},{playerZ:-14.8},{time:19999}])
   assert.equal(canStartCorridorReaction({...b,...patch}),false);
 });
 
-test('false-door and archive gates retain their original exclusions and bounds',()=>{
- const d={panelOpen:false,day:5,falseDoorDay:0,playerX:0,playerZ:-9,time:50000,lastMajorEventAt:0};
+test('false-door is scheduled only on DAY 6 and archive presence only on DAY 8',()=>{
+ const d={panelOpen:false,day:6,falseDoorDay:0,playerX:0,playerZ:-9,time:50000,lastMajorEventAt:0};
  assert.equal(canStartFalseDoorEvent(d),true);
- for(const patch of [{day:4},{falseDoorDay:5},{playerX:1.25},{playerZ:-7.4},{time:19999}])
+ for(const patch of [{day:4},{day:5},{day:7},{falseDoorDay:6},{playerX:1.25},{playerZ:-7.4},{time:19999}])
   assert.equal(canStartFalseDoorEvent({...d,...patch}),false);
- const a={panelOpen:false,day:4,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9,time:50000,lastMajorEventAt:0};
+ const a={panelOpen:false,day:8,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9,time:50000,lastMajorEventAt:0};
  assert.equal(canStartArchivePresenceEvent(a),true);
- for(const patch of [{day:10},{archiveEventDay:4},{archiveEvidenceKnown:false},{playerX:3.15},{playerZ:-7},{time:19999}])
+ for(const patch of [{day:7},{day:9},{day:10},{archiveEventDay:8},{archiveEvidenceKnown:false},{playerX:3.15},{playerZ:-7},{time:19999}])
   assert.equal(canStartArchivePresenceEvent({...a,...patch}),false);
 });
 
 
 test('major horror events respect the exact cooldown boundary and cannot double-start in one frame',()=>{
  const time=20000;
- const corridor={panelOpen:false,day:4,reactionDay:0,playerZ:-8,time,lastMajorEventAt:0};
- const door={panelOpen:false,day:5,falseDoorDay:0,playerX:0,playerZ:-9,time,lastMajorEventAt:0};
- const archive={panelOpen:false,day:4,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9,time,lastMajorEventAt:0};
+ const corridor={panelOpen:false,day:3,reactionDay:0,playerZ:-8,time,lastMajorEventAt:0};
+ const door={panelOpen:false,day:6,falseDoorDay:0,playerX:0,playerZ:-9,time,lastMajorEventAt:0};
+ const archive={panelOpen:false,day:8,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9,time,lastMajorEventAt:0};
  assert.equal(canStartCorridorReaction(corridor),true);
  assert.equal(canStartFalseDoorEvent(door),true);
  assert.equal(canStartArchivePresenceEvent(archive),true);
@@ -68,9 +68,16 @@ test('major horror events respect the exact cooldown boundary and cannot double-
 
 test('major horror event gates fail closed for invalid clock values',()=>{
  const common={panelOpen:false,time:Number.NaN,lastMajorEventAt:0};
- assert.equal(canStartCorridorReaction({...common,day:4,reactionDay:0,playerZ:-8}),false);
- assert.equal(canStartFalseDoorEvent({...common,day:5,falseDoorDay:0,playerX:0,playerZ:-9}),false);
- assert.equal(canStartArchivePresenceEvent({...common,day:4,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9}),false);
+ assert.equal(canStartCorridorReaction({...common,day:3,reactionDay:0,playerZ:-8}),false);
+ assert.equal(canStartFalseDoorEvent({...common,day:6,falseDoorDay:0,playerX:0,playerZ:-9}),false);
+ assert.equal(canStartArchivePresenceEvent({...common,day:8,archiveEventDay:0,archiveEvidenceKnown:true,playerX:3.2,playerZ:-9}),false);
+});
+
+test('safe-zone calm blocks ambient omens and clock ticks without changing the base inputs',()=>{
+ assert.equal(getAmbientHorrorEvent({...base,inSafeZone:true}),null);
+ assert.equal(getClockTickCue({...base,environmentStage:1,inSafeZone:true}),null);
+ assert.equal(getAmbientHorrorEvent({...base,inSafeZone:false})?.kind,'light-dim');
+ assert.equal(getClockTickCue({...base,environmentStage:1,inSafeZone:false})?.strength,1.15);
 });
 
 test('main wires every major apparition to the shared cooldown before the next event can start', async () => {
@@ -90,9 +97,9 @@ test('main wires every major apparition to the shared cooldown before the next e
 test('a mirror event starts the same cooldown used by corridor, false-door, and archive apparitions', () => {
  const mirrorStartedAt = 50000;
  const cooldownEnd = mirrorStartedAt + 20000;
- const corridor = { panelOpen:false, day:4, reactionDay:0, playerZ:-8, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
- const door = { panelOpen:false, day:5, falseDoorDay:0, playerX:0, playerZ:-9, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
- const archive = { panelOpen:false, day:4, archiveEventDay:0, archiveEvidenceKnown:true, playerX:3.2, playerZ:-9, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
+ const corridor = { panelOpen:false, day:3, reactionDay:0, playerZ:-8, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
+ const door = { panelOpen:false, day:6, falseDoorDay:0, playerX:0, playerZ:-9, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
+ const archive = { panelOpen:false, day:8, archiveEventDay:0, archiveEvidenceKnown:true, playerX:3.2, playerZ:-9, time:cooldownEnd - 1, lastMajorEventAt:mirrorStartedAt };
  assert.equal(canStartCorridorReaction(corridor), false);
  assert.equal(canStartFalseDoorEvent(door), false);
  assert.equal(canStartArchivePresenceEvent(archive), false);

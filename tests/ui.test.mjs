@@ -11,6 +11,13 @@ test('start screen explains the ten-day campaign, controls, platform, and local 
   assert.match(ui, /현재 브라우저에 저장됩니다/);
 });
 
+test('sleep panel includes the anomaly report controls', async () => {
+  const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
+  assert.match(ui, /id="anomaly-report"/);
+  assert.match(ui, /id="anomaly-clear"[^>]*>이상 없음</);
+  assert.match(ui, /id="anomaly-flagged"[^>]*>이상 있음</);
+});
+
 test('intro panels remain scrollable on short and narrow screens', async () => {
   const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
   assert.match(css, /max-height: min\(88vh, 760px\)/);

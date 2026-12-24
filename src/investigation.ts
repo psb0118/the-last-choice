@@ -1,3 +1,5 @@
+import { getDailyAnomaly } from './anomaly.ts';
+
 export const CORE_CLUE_IDS = ['photo', 'clock', 'note', 'mirror', 'boarded-window', 'drawer-paper', 'archive-recorder', 'archive-files'] as const;
 
 /** True only when this is the first core clue inspected in the current run. */
@@ -19,7 +21,7 @@ export function getMirrorEvidenceCopy(inspectedIds: readonly string[]): string |
 }
 
 
-/** The mirror's delayed visitor is only meaningful after the recorder has been found. */
-export function canTriggerMirrorVisitor(inspectedIds: readonly string[]): boolean {
-  return inspectedIds.includes('archive-recorder');
+/** The mirror's delayed visitor is scheduled only for the DAY 2 mirror anomaly. */
+export function canTriggerMirrorVisitor(day: number): boolean {
+  return getDailyAnomaly(day)?.id === 'mirror';
 }

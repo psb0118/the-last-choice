@@ -570,15 +570,37 @@ test('daily mission briefings name every required investigation target and use m
 });
 
 
-test('maintenance annex receives optional day-specific anomalies without changing core ending clues', () => {
+test('maintenance annex receives optional day-specific records without changing core ending clues', () => {
   assert.match(getDailyRoomEvent(4, 'maintenance-log') ?? '', /전원은 꺼져 있었다/);
-  assert.match(getDailyRoomEvent(7, 'maintenance-breaker') ?? '', /반대 방향/);
+  assert.match(getDailyRoomEvent(7, 'maintenance-breaker') ?? '', /어제와 같은 방향/);
   assert.match(getDailyRoomEvent(9, 'maintenance-log') ?? '', /내일의 점검 결과/);
   assert.equal(getDailyRoomEvent(3, 'maintenance-log'), null);
   assert.equal(getDailyRoomEvent(10, 'maintenance-breaker'), null);
   assert.deepEqual(DAILY_MISSIONS[9].required, [
     'photo','clock','note','mirror','boarded-window','drawer-paper','archive-recorder','archive-files'
   ]);
+});
+
+test('normal days describe baseline observations instead of new physical anomalies', () => {
+  const baselineKeys = {
+    1: [['photo', /기준 상태/]],
+    4: [['drawer-paper', /어제와 같다/], ['maintenance-log', /어제의 기록/]],
+    7: [['drawer-paper', /어제와 같다/], ['maintenance-breaker', /어제와 같은 방향/]],
+    9: [['drawer-paper', /오래된 필체/], ['maintenance-log', /내일의 점검 결과는 아직 비어/]]
+  };
+  for (const [day, entries] of Object.entries(baselineKeys)) {
+    for (const [id, pattern] of entries) {
+      const copy = getDailyRoomEvent(Number(day), id) ?? '';
+      assert.match(copy, pattern, `DAY ${day} ${id} should describe a baseline observation`);
+    }
+  }
+  for (const day of [1, 4, 7, 9]) {
+    for (const id of ['photo', 'drawer-paper', 'maintenance-log', 'maintenance-breaker']) {
+      const copy = getDailyRoomEvent(day, id) ?? '';
+      assert.doesNotMatch(copy, /새로 적|추가됐|달라졌|바뀌었다|생겼다|기울어 있다/, `quiet DAY ${day} ${id}`);
+    }
+  }
+  assert.match(getDailyRoomEvent(2, 'mirror') ?? '', /늦게 움직인다/);
 });
 
 

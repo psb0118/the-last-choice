@@ -242,6 +242,8 @@ try {
 
   // Complete DAY 2 and verify DAY 3 briefing is generated with the prior evidence retained.
   await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.attemptSleep());
+  await page.locator('#anomaly-report').waitFor({ state: 'visible' });
+  await page.locator('#anomaly-clear').click();
   await page.locator('#sleep-action').click();
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
   assert.match(await page.locator('#sleep-title').textContent(), /DAY 03/);

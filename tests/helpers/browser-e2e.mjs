@@ -69,7 +69,7 @@ async function inspectThroughGameState(page, id) {
 }
 
 /** Records the first (trust) morning choice, completes the day mission, sleeps, and waits for the next briefing. */
-export async function playBriefedDay(page, day, mission) {
+export async function playBriefedDay(page, day, mission, reportDecision = 'clear') {
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
   assert.match(await page.locator('#sleep-title').textContent(), new RegExp(`DAY ${String(day).padStart(2, '0')}`));
   assert.equal(await page.locator('#day-choice-options button').count(), 2);
@@ -83,6 +83,12 @@ export async function playBriefedDay(page, day, mission) {
   await page.evaluate(() => window.__THE_LAST_CHOICE_TEST__.attemptSleep());
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
   assert.match(await page.locator('#sleep-title').textContent(), new RegExp(`DAY ${day} 완료`));
+  if (day >= 2 && day <= 9) {
+    await page.locator('#anomaly-report').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#sleep-action').isDisabled(), true);
+    await page.locator(reportDecision === 'flagged' ? '#anomaly-flagged' : '#anomaly-clear').click();
+    assert.equal(await page.locator('#sleep-action').isDisabled(), false);
+  }
   await page.locator('#sleep-action').click();
   await page.locator('#sleep-title').waitFor({ state: 'visible' });
   assert.match(await page.locator('#sleep-title').textContent(), new RegExp(`DAY ${String(day + 1).padStart(2, '0')}`));

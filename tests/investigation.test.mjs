@@ -30,9 +30,10 @@ test('mirror description connects to recorder evidence only after it has been di
 });
 
 
-test('mirror visitor is gated by recorder discovery, not by mirror inspection alone', () => {
-  assert.equal(canTriggerMirrorVisitor([]), false);
-  assert.equal(canTriggerMirrorVisitor(['mirror']), false);
-  assert.equal(canTriggerMirrorVisitor(['archive-recorder']), true);
-  assert.equal(canTriggerMirrorVisitor(['mirror', 'archive-recorder']), true);
+test('mirror visitor is scheduled only for the DAY 2 mirror anomaly', () => {
+  assert.equal(canTriggerMirrorVisitor(1), false);
+  assert.equal(canTriggerMirrorVisitor(2), true);
+  assert.equal(canTriggerMirrorVisitor(3), false);
+  assert.equal(canTriggerMirrorVisitor(10), false);
+  assert.equal(canTriggerMirrorVisitor(Number.NaN), false);
 });
